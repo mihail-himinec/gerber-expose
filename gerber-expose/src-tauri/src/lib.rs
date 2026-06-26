@@ -1,0 +1,23 @@
+mod grbl;
+
+use grbl::GrblState;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .manage(GrblState::default())
+        .invoke_handler(tauri::generate_handler![
+            grbl::list_serial_ports,
+            grbl::grbl_connect,
+            grbl::grbl_disconnect,
+            grbl::grbl_is_connected,
+            grbl::grbl_send,
+            grbl::grbl_soft_reset,
+            grbl::grbl_query_status,
+            grbl::grbl_stream_gcode,
+            grbl::grbl_abort_stream,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
