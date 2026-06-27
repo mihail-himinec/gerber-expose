@@ -80,14 +80,6 @@ export function generateCircleConcentricFill(
   return { chains, ringCount };
 }
 
-function centerSpotRect(cx: number, cy: number, spotRadius: number): EngraveChain[] {
-  const d = spotRadius * 0.2;
-  return [
-    { points: [[cx - d, cy], [cx + d, cy]] },
-    { points: [[cx, cy - d], [cx, cy + d]] },
-  ];
-}
-
 function rectRing(x: number, y: number, width: number, height: number): EngraveChain {
   const x2 = x + width;
   const y2 = y + height;
@@ -100,6 +92,45 @@ function rectRing(x: number, y: number, width: number, height: number): EngraveC
       [x, y],
     ],
   };
+}
+
+/**
+ * Line passes through the inner corridor left by concentric rects — not a center dot.
+ * Elongated pads get one medial axis; square-ish pads get a full-span cross.
+ */
+function rectSkeletonFill(
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+  spotRadius: number,
+): EngraveChain[] {
+  const width = right - left;
+  const height = bottom - top;
+  if (width <= 0 || height <= 0) {
+    return [];
+  }
+
+  const maxInner = Math.max(width, height);
+  if (maxInner <= spotRadius * 0.45) {
+    return [];
+  }
+
+  const cx = (left + right) / 2;
+  const cy = (top + bottom) / 2;
+  const aspectThreshold = 1.2;
+
+  if (height >= width * aspectThreshold) {
+    return [{ points: [[cx, top], [cx, bottom]] }];
+  }
+  if (width >= height * aspectThreshold) {
+    return [{ points: [[left, cy], [right, cy]] }];
+  }
+
+  return [
+    { points: [[left, cy], [right, cy]] },
+    { points: [[cx, top], [cx, bottom]] },
+  ];
 }
 
 /**
@@ -119,7 +150,8 @@ export function generateRectConcentricFill(
 
   const pitch = Math.max(params.rowStep, 1e-6);
   const spotRadius = Math.max(params.spotRadius, pitch * 0.25);
-  const stopSize = Math.max(spotRadius * 1.5, pitch * 0.22) * 2;
+  /** Match circle fill — keep insetting until the short side is a sliver. */
+  const centerMinDim = spotRadius * 0.35 * 2;
   const minDim = Math.min(xSize, ySize);
   const chains: EngraveChain[] = [];
   let ringCount = 0;
@@ -150,7 +182,7 @@ export function generateRectConcentricFill(
   }
 
   for (let ring = 0; ring < 5000; ring += 1) {
-    if (width < stopSize || height < stopSize) {
+    if (Math.min(width, height) < centerMinDim) {
       break;
     }
     chains.push(rectRing(left, top, width, height));
@@ -164,17 +196,16 @@ export function generateRectConcentricFill(
   }
 
   if (chains.length === 0) {
-    const fallbackW = Math.max(width, stopSize * 0.5);
-    const fallbackH = Math.max(height, stopSize * 0.5);
+    const fallbackW = Math.max(width, centerMinDim * 0.5);
+    const fallbackH = Math.max(height, centerMinDim * 0.5);
     chains.push(rectRing(left, top, fallbackW, fallbackH));
     ringCount = 1;
   }
 
-  const cx = x + xSize / 2;
-  const cy = y + ySize / 2;
-  if (minDim > spotRadius * 0.9) {
-    chains.push(...centerSpotRect(cx, cy, spotRadius));
-    ringCount += 2;
+  const skeleton = rectSkeletonFill(left, top, right, bottom, spotRadius);
+  if (skeleton.length > 0) {
+    chains.push(...skeleton);
+    ringCount += skeleton.length;
   }
 
   return { chains, ringCount };
