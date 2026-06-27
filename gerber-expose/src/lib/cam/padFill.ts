@@ -17,6 +17,12 @@ function circleRing(cx: number, cy: number, radius: number, pitch: number): Engr
   return { points };
 }
 
+/** Short pass through pad center — ring paths never cover the origin. */
+function centerSpotChain(cx: number, cy: number, spotRadius: number): EngraveChain {
+  const d = spotRadius * 0.2;
+  return { points: [[cx - d, cy], [cx + d, cy]] };
+}
+
 /**
  * Concentric rings from Gerber circle flash — cx, cy, r from plot-tree (no polygon tessellation).
  */
@@ -33,14 +39,18 @@ export function generateCircleConcentricFill(
 
   const pitch = Math.max(params.rowStep, 1e-6);
   const spotRadius = Math.max(params.spotRadius, pitch * 0.25);
-  const stopRadius = Math.max(spotRadius * 1.5, pitch * 0.22);
+  /** Innermost pass radius — spot diameter still covers the pad center. */
+  const centerPathRadius = spotRadius * 0.35;
   const usable = Math.max(0, radius - margin - spotRadius);
   const chains: EngraveChain[] = [];
   let ringCount = 0;
 
   if (usable * 2 <= spotRadius * 1.8) {
     chains.push(circleRing(cx, cy, Math.max(spotRadius, usable), pitch));
-    return { chains, ringCount: 1 };
+    if (usable > spotRadius * 0.45) {
+      chains.push(centerSpotChain(cx, cy, spotRadius));
+    }
+    return { chains, ringCount: chains.length };
   }
 
   let currentR = radius - margin;
@@ -48,21 +58,34 @@ export function generateCircleConcentricFill(
     currentR -= spotRadius;
   }
 
+  let lastPlacedR = NaN;
   for (let ring = 0; ring < 5000; ring += 1) {
-    if (currentR < stopRadius) {
+    if (currentR < centerPathRadius) {
       break;
     }
     chains.push(circleRing(cx, cy, currentR, pitch));
+    lastPlacedR = currentR;
     ringCount += 1;
     currentR -= pitch;
   }
 
-  if (chains.length === 0) {
-    chains.push(circleRing(cx, cy, Math.max(radius - spotRadius, stopRadius), pitch));
-    ringCount = 1;
+  if (!Number.isNaN(lastPlacedR) && lastPlacedR > centerPathRadius * 1.05) {
+    chains.push(circleRing(cx, cy, centerPathRadius, pitch));
+    ringCount += 1;
   }
 
+  chains.push(centerSpotChain(cx, cy, spotRadius));
+  ringCount += 1;
+
   return { chains, ringCount };
+}
+
+function centerSpotRect(cx: number, cy: number, spotRadius: number): EngraveChain[] {
+  const d = spotRadius * 0.2;
+  return [
+    { points: [[cx - d, cy], [cx + d, cy]] },
+    { points: [[cx, cy - d], [cx, cy + d]] },
+  ];
 }
 
 function rectRing(x: number, y: number, width: number, height: number): EngraveChain {
@@ -145,6 +168,13 @@ export function generateRectConcentricFill(
     const fallbackH = Math.max(height, stopSize * 0.5);
     chains.push(rectRing(left, top, fallbackW, fallbackH));
     ringCount = 1;
+  }
+
+  const cx = x + xSize / 2;
+  const cy = y + ySize / 2;
+  if (minDim > spotRadius * 0.9) {
+    chains.push(...centerSpotRect(cx, cy, spotRadius));
+    ringCount += 2;
   }
 
   return { chains, ringCount };

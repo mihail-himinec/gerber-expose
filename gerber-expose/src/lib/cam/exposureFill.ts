@@ -16,7 +16,11 @@ import { clipChainsToPolygon, hasConcaveVertices } from "./polygonTopology";
 import { decomposeRegionAtNecks } from "./regionDecompose";
 import { simplifyRdp } from "./simplifyPolygon";
 import { buildSerpentineChains, type EngraveChain } from "./serpentine";
-import { generateTraceFill } from "./traceFill";
+import {
+  buildTraceJunctionInfo,
+  generateTraceFill,
+  junctionToleranceFromPitch,
+} from "./traceFill";
 
 export interface ExposureFillResult {
   segments: HatchSegment[];
@@ -170,6 +174,9 @@ export function buildExposureFill(
   const margin = options.margin ?? 0;
   const elements = extractExposureElements(plotTree, params.rowStep);
   const elementCounts = countElementsByKind(elements);
+  const junctionTolerance = junctionToleranceFromPitch(params.rowStep);
+  const traceJunctionInfo = buildTraceJunctionInfo(elements, junctionTolerance);
+  const traceJunctionKeys = new Set(traceJunctionInfo.keys());
 
   const componentGroups: EngraveChain[][] = [];
   const allTravel: HatchSegment[] = [];
@@ -185,7 +192,7 @@ export function buildExposureFill(
         element.width,
         params,
         element.closed,
-        { margin },
+        { margin, junctionKeys: traceJunctionKeys, junctionTolerance },
       );
       if (chains.length === 0) {
         continue;
@@ -218,6 +225,23 @@ export function buildExposureFill(
     serpentineRegions += 1;
     componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
     allTravel.push(...travelSegments);
+  }
+
+  for (const junction of traceJunctionInfo.values()) {
+    const hubRadius = junction.maxWidth / 2 + params.spotRadius * 0.55;
+    const { chains, ringCount: junctionRings } = generateCircleConcentricFill(
+      junction.point[0],
+      junction.point[1],
+      hubRadius,
+      params,
+      margin,
+    );
+    if (chains.length === 0) {
+      continue;
+    }
+    concentricRegions += 1;
+    ringCount += junctionRings;
+    componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
   }
 
   const { chains: orderedChains, travelSegments: orderTravel } =

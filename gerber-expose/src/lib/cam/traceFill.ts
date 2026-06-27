@@ -1,4 +1,9 @@
-import { bufferOpenPolyline } from "./clipperGeom";
+import {
+  bufferOpenPolyline,
+  offsetCenterlinePass,
+  offsetPolygons,
+  polygonArea,
+} from "./clipperGeom";
 import type { Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 import { clipChainsToPolygon } from "./polygonTopology";
@@ -6,6 +11,15 @@ import type { EngraveChain } from "./serpentine";
 
 export interface TraceFillOptions {
   margin?: number;
+  /** Endpoints shared by ≥2 trace subchains — no semicircle cap (Y/T junction). */
+  junctionKeys?: Set<string>;
+  /** Must match tolerance used when building junctionKeys. */
+  junctionTolerance?: number;
+}
+
+export function traceEndpointKey(point: Point, tolerance = 1e-4): string {
+  const scale = 1 / tolerance;
+  return `${Math.round(point[0] * scale)},${Math.round(point[1] * scale)}`;
 }
 
 function cumulativeLength(points: Point[], closed: boolean): number[] {
@@ -86,56 +100,87 @@ function resampleCenterline(points: Point[], spacing: number, closed: boolean): 
   return samples;
 }
 
-function turningAngleDeg(p0: Point, p1: Point, p2: Point): number {
-  const v1x = p1[0] - p0[0];
-  const v1y = p1[1] - p0[1];
-  const v2x = p2[0] - p1[0];
-  const v2y = p2[1] - p1[1];
-  const l1 = Math.hypot(v1x, v1y);
-  const l2 = Math.hypot(v2x, v2y);
-  if (l1 < 1e-12 || l2 < 1e-12) {
-    return 0;
+/** Semicircle cap at a dead-end trace tip (not a Y/T junction). */
+function strokeEndCap(
+  endpoint: Point,
+  tangent: Point,
+  halfInset: number,
+  arcStep: number,
+  forward: boolean,
+): Point[] {
+  const len = Math.hypot(tangent[0], tangent[1]);
+  if (len < 1e-12 || halfInset <= 0) {
+    return [];
   }
-  const dot = (v1x * v2x + v1y * v2y) / (l1 * l2);
-  return (Math.acos(Math.min(1, Math.max(-1, dot))) * 180) / Math.PI;
+
+  const tx = tangent[0] / len;
+  const ty = tangent[1] / len;
+  const nx = -ty;
+  const ny = tx;
+  const bulge = forward ? 1 : -1;
+  const angleRight = Math.atan2(ny, nx);
+  const sweepPositive = Math.PI;
+  const sweepNegative = -Math.PI;
+
+  const midPositiveAngle = angleRight + sweepPositive / 2;
+  const midPositiveBulge =
+    Math.cos(midPositiveAngle) * tx + Math.sin(midPositiveAngle) * ty;
+  const sweep = midPositiveBulge * bulge > 0 ? sweepPositive : sweepNegative;
+
+  const steps = Math.max(4, Math.ceil((Math.PI * halfInset) / Math.max(arcStep, 1e-6)));
+  const points: Point[] = [];
+  for (let step = 0; step <= steps; step += 1) {
+    const angle = angleRight + (sweep * step) / steps;
+    points.push([
+      endpoint[0] + Math.cos(angle) * halfInset,
+      endpoint[1] + Math.sin(angle) * halfInset,
+    ]);
+  }
+  return points;
 }
 
-function splitAtSharpCorners(centerline: Point[], minAngleDeg: number): Point[][] {
-  if (centerline.length < 3) {
-    return [centerline];
+function traceEndCaps(
+  centerline: Point[],
+  halfInset: number,
+  arcStep: number,
+  junctionKeys?: Set<string>,
+  junctionTolerance = 1e-4,
+): EngraveChain[] {
+  const n = centerline.length;
+  if (n < 2 || halfInset <= 0) {
+    return [];
   }
 
-  const parts: Point[][] = [];
-  let current: Point[] = [centerline[0]];
+  const outgoingStart: Point = [
+    centerline[1][0] - centerline[0][0],
+    centerline[1][1] - centerline[0][1],
+  ];
+  const incomingEnd: Point = [
+    centerline[n - 1][0] - centerline[n - 2][0],
+    centerline[n - 1][1] - centerline[n - 2][1],
+  ];
 
-  for (let i = 1; i < centerline.length - 1; i += 1) {
-    current.push(centerline[i]);
-    const angle = turningAngleDeg(centerline[i - 1], centerline[i], centerline[i + 1]);
-    if (angle >= minAngleDeg) {
-      parts.push(current);
-      current = [centerline[i]];
+  const caps: EngraveChain[] = [];
+  const startIsJunction = junctionKeys?.has(traceEndpointKey(centerline[0], junctionTolerance));
+  const endIsJunction = junctionKeys?.has(
+    traceEndpointKey(centerline[n - 1], junctionTolerance),
+  );
+
+  if (!startIsJunction) {
+    const startCap = strokeEndCap(centerline[0], outgoingStart, halfInset, arcStep, false);
+    if (startCap.length >= 2) {
+      caps.push({ points: startCap.map(([x, y]) => [x, y] as [number, number]) });
     }
   }
 
-  current.push(centerline[centerline.length - 1]);
-  parts.push(current);
-
-  return parts.filter((part) => part.length >= 2);
-}
-
-function parallelSegment(p0: Point, p1: Point, offset: number): [Point, Point] {
-  const dx = p1[0] - p0[0];
-  const dy = p1[1] - p0[1];
-  const len = Math.hypot(dx, dy);
-  if (len < 1e-12) {
-    return [p0, p1];
+  if (!endIsJunction) {
+    const endCap = strokeEndCap(centerline[n - 1], incomingEnd, halfInset, arcStep, true);
+    if (endCap.length >= 2) {
+      caps.push({ points: endCap.map(([x, y]) => [x, y] as [number, number]) });
+    }
   }
-  const nx = (-dy / len) * offset;
-  const ny = (dx / len) * offset;
-  return [
-    [p0[0] + nx, p0[1] + ny],
-    [p1[0] + nx, p1[1] + ny],
-  ];
+
+  return caps;
 }
 
 function contourOffsets(halfInset: number, pitch: number): number[] {
@@ -169,36 +214,79 @@ function buildCorridor(centerline: Point[], width: number, closed: boolean): Poi
   );
 }
 
-function fillSegmentParts(parts: Point[][], offsets: number[]): EngraveChain[] {
-  const chains: EngraveChain[] = [];
+export interface TraceJunctionInfo {
+  point: Point;
+  maxWidth: number;
+}
 
-  for (const offset of offsets) {
-    for (const part of parts) {
-      for (let i = 0; i < part.length - 1; i += 1) {
-        const [a, b] = parallelSegment(part[i], part[i + 1], offset);
-        chains.push({
-          points: [
-            [a[0], a[1]],
-            [b[0], b[1]],
-          ],
-        });
+export function junctionToleranceFromPitch(pitch: number): number {
+  return Math.max(pitch * 0.45, 5e-5);
+}
+
+export function buildTraceJunctionInfo(
+  elements: { kind: string; centerline?: Point[]; width?: number }[],
+  tolerance = 1e-4,
+): Map<string, TraceJunctionInfo> {
+  const counts = new Map<string, number>();
+  const info = new Map<string, TraceJunctionInfo>();
+
+  for (const element of elements) {
+    if (element.kind !== "trace" || !element.centerline || element.width == null) {
+      continue;
+    }
+    const { centerline, width } = element;
+    if (centerline.length < 2) {
+      continue;
+    }
+    // All centerline vertices — catches T-junctions where one arm bends through the node.
+    for (const point of centerline) {
+      const key = traceEndpointKey(point, tolerance);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const prev = info.get(key);
+      if (!prev || width > prev.maxWidth) {
+        info.set(key, { point, maxWidth: width });
       }
     }
   }
 
-  return chains;
+  const junctions = new Map<string, TraceJunctionInfo>();
+  for (const [key, count] of counts) {
+    if (count >= 2) {
+      const junction = info.get(key);
+      if (junction) {
+        junctions.set(key, junction);
+      }
+    }
+  }
+  return junctions;
+}
+
+/** Slightly inflate corridor so round-join arcs grazing the edge are not clipped away. */
+function corridorClipPolygon(corridor: Point[], margin: number): Point[] {
+  if (margin <= 0 || corridor.length < 3) {
+    return corridor;
+  }
+
+  const inflated = offsetPolygons([corridor], margin);
+  if (inflated.length === 0) {
+    return corridor;
+  }
+
+  return inflated.reduce((best, candidate) =>
+    polygonArea(candidate) > polygonArea(best) ? candidate : best,
+  );
 }
 
 /**
- * Trace fill: parallel passes inside the Gerber stroke corridor (per subchain).
- * Narrow traces → single centerline; wide → inset parallels clipped to corridor.
+ * Trace fill: parallel Clipper offsets inside the Gerber stroke corridor.
+ * Round joins at bends; semicircle caps at dead ends; junction hubs filled separately.
  */
 export function generateTraceFill(
   centerline: Point[],
   width: number,
   params: ExposureCamParams,
   closed: boolean,
-  _options: TraceFillOptions = {},
+  options: TraceFillOptions = {},
 ): EngraveChain[] {
   if (centerline.length < 2 || width <= 0) {
     return [];
@@ -208,11 +296,15 @@ export function generateTraceFill(
   const spotRadius = Math.max(params.spotRadius, pitch * 0.25);
   const spotDiameter = spotRadius * 2;
   const sampleStep = Math.min(pitch, Math.max(width / 4, pitch * 0.5));
+  const arcStep = Math.min(pitch * 0.35, spotRadius * 0.45);
 
   const corridor = buildCorridor(centerline, width, closed);
   if (!corridor) {
     return [];
   }
+
+  const clipMargin = Math.max(spotRadius * 0.4, pitch * 0.12);
+  const clipPolygon = corridorClipPolygon(corridor, clipMargin);
 
   if (width <= spotDiameter * 1.8) {
     const samples = resampleCenterline(centerline, sampleStep, closed);
@@ -221,12 +313,31 @@ export function generateTraceFill(
     }
     return clipChainsToPolygon(
       [{ points: samples.map(([x, y]) => [x, y] as [number, number]) }],
-      corridor,
+      clipPolygon,
     );
   }
 
   const halfInset = Math.max(width / 2 - spotRadius, pitch * 0.05);
-  const parts = splitAtSharpCorners(centerline, 28);
-  const rawChains = fillSegmentParts(parts, contourOffsets(halfInset, pitch));
-  return clipChainsToPolygon(rawChains, corridor);
+  const passChains = contourOffsets(halfInset, pitch)
+    .map((offset) => {
+      const pass = offsetCenterlinePass(centerline, offset, closed);
+      return {
+        points: pass.map(([x, y]) => [x, y] as [number, number]),
+      };
+    })
+    .filter((chain) => chain.points.length >= 2);
+
+  if (!closed) {
+    passChains.push(
+      ...traceEndCaps(
+        centerline,
+        halfInset,
+        arcStep,
+        options.junctionKeys,
+        options.junctionTolerance,
+      ),
+    );
+  }
+
+  return clipChainsToPolygon(passChains, clipPolygon);
 }

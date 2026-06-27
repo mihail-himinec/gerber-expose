@@ -103,6 +103,78 @@ export function bufferOpenPolyline(points: Point[], radiusSource: number): Point
   return fromPaths64(solution);
 }
 
+function pathsFromSolution(solution: Paths64, minLength = 2): Point[][] {
+  return solution
+    .filter((path) => path.length >= minLength)
+    .map((path) => path.map(({ x, y }) => [x / CLIPPER_SCALE, y / CLIPPER_SCALE] as Point));
+}
+
+function pickOffsetSide(
+  centerline: Point[],
+  candidates: Point[][],
+  deltaSource: number,
+): Point[] {
+  if (candidates.length === 0) {
+    return [];
+  }
+  if (candidates.length === 1) {
+    return candidates[0];
+  }
+
+  const midIndex = Math.min(Math.floor((centerline.length - 1) / 2), centerline.length - 2);
+  const [ax, ay] = centerline[midIndex];
+  const [bx, by] = centerline[midIndex + 1];
+  const dx = bx - ax;
+  const dy = by - ay;
+  const wantLeft = deltaSource > 0;
+
+  let best = candidates[0];
+  let bestScore = -Infinity;
+  for (const candidate of candidates) {
+    const sample = candidate[Math.floor(candidate.length / 2)];
+    const cross = dx * (sample[1] - ay) - dy * (sample[0] - ax);
+    const score = wantLeft ? cross : -cross;
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/** Single-sided parallel offset of a centerline — round joins/caps via Clipper. */
+export function offsetCenterlinePass(
+  centerline: Point[],
+  deltaSource: number,
+  closed: boolean,
+): Point[] {
+  if (centerline.length < 2 || Math.abs(deltaSource) < 1e-9) {
+    return centerline.map(([x, y]) => [x, y] as Point);
+  }
+
+  const loop = closed ? [...centerline, centerline[0]] : centerline;
+  const path = toPath64(loop);
+  const delta = Math.round(deltaSource * CLIPPER_SCALE);
+  const arcTol = Math.max(1, Math.round(Math.abs(deltaSource) * CLIPPER_SCALE * 0.04));
+  const co = new ClipperOffset(2, arcTol);
+  co.addPath(path, JoinType.Round, closed ? EndType.Polygon : EndType.Round);
+  const solution: Paths64 = [];
+  co.execute(delta, solution);
+
+  const candidates = pathsFromSolution(solution, 2);
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  if (closed) {
+    return candidates.reduce((best, candidate) =>
+      candidate.length > best.length ? candidate : best,
+    );
+  }
+
+  return pickOffsetSide(centerline, candidates, deltaSource);
+}
+
 export function polygonArea(polygon: Point[]): number {
   if (polygon.length < 3) {
     return 0;
