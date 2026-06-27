@@ -16,7 +16,7 @@ export const ru = {
     project: "Проект",
     projectMenu: "Меню проекта",
     loadSample: "Загрузить пример",
-    grid: "Grid: {{step}}{{unit}}",
+    grid: "Шаг сетки: {{step}}{{unit}}",
     gridStep: "Шаг сетки",
     unit: "Unit:",
     unitPicker: "Единицы измерения",

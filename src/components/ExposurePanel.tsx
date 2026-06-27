@@ -67,10 +67,6 @@ export function ExposurePanel({
         <h2>{t("exposure.title")}</h2>
       </header>
 
-      {previewStale && !generating ? (
-        <p className="exposure-notice">{t("exposure.previewStale")}</p>
-      ) : null}
-
       <div className="form-grid">
         <Select
           className="form-grid__span"

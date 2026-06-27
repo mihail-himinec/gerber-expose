@@ -541,9 +541,11 @@ function App() {
         message={
           generatingExposure
             ? (exposureStatus ?? t("exposure.generatingGcode"))
-            : project
-              ? t("common.ready")
-              : t("status.dropHint")
+            : exposurePreviewStale
+              ? t("exposure.previewStale")
+              : project
+                ? t("common.ready")
+                : t("status.dropHint")
         }
       />
     </main>

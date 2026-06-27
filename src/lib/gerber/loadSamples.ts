@@ -1,6 +1,7 @@
-const SAMPLE_GLOB = import.meta.glob("../../../samples/*", {
+const SAMPLE_GLOB = import.meta.glob("/samples/*", {
   query: "?raw",
   import: "default",
+  eager: true,
 });
 
 export async function fetchSampleFiles(): Promise<File[]> {
@@ -10,13 +11,12 @@ export async function fetchSampleFiles(): Promise<File[]> {
   }
 
   const files: File[] = [];
-  for (const [path, loader] of entries) {
+  for (const [path, content] of entries) {
     const name = path.split("/").pop();
     if (!name || name.startsWith(".")) {
       continue;
     }
-    const content = (await loader()) as string;
-    files.push(new File([content], name, { type: "text/plain" }));
+    files.push(new File([content as string], name, { type: "text/plain" }));
   }
 
   return files;

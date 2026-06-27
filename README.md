@@ -29,7 +29,6 @@ Gerber проекта **GyverControl** лежат в `samples/`.
 ## Run
 
 ```bash
-cd gerber-expose
 npm install
 npm run tauri dev
 ```
