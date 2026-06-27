@@ -6,7 +6,9 @@ import {
   countElementsByKind,
   extractExposureElements,
   padShapeToPolygon,
+  type ExposureElement,
   type PadElement,
+  type TraceElement,
 } from "./exposureElements";
 import { boundingBox, polygonMinDimension, type Point } from "./extractGeometry";
 import { generateCircleConcentricFill, generateRectConcentricFill } from "./padFill";
@@ -16,11 +18,27 @@ import { clipChainsToPolygon, hasConcaveVertices } from "./polygonTopology";
 import { decomposeRegionAtNecks } from "./regionDecompose";
 import { simplifyRdp } from "./simplifyPolygon";
 import { buildSerpentineChains, type EngraveChain } from "./serpentine";
+import { mergeConnectedTraces } from "./traceMerge";
 import {
   buildTraceJunctionInfo,
   generateTraceFill,
   junctionToleranceFromPitch,
 } from "./traceFill";
+
+function prepareExposureElements(elements: ExposureElement[], junctionTolerance: number): ExposureElement[] {
+  const traces: TraceElement[] = [];
+  const rest: ExposureElement[] = [];
+
+  for (const element of elements) {
+    if (element.kind === "trace") {
+      traces.push(element);
+    } else {
+      rest.push(element);
+    }
+  }
+
+  return [...mergeConnectedTraces(traces, junctionTolerance), ...rest];
+}
 
 export interface ExposureFillResult {
   segments: HatchSegment[];
@@ -172,9 +190,10 @@ export function buildExposureFill(
   options: ExposureFillOptions = {},
 ): ExposureFillResult {
   const margin = options.margin ?? 0;
-  const elements = extractExposureElements(plotTree, params.rowStep);
-  const elementCounts = countElementsByKind(elements);
+  const rawElements = extractExposureElements(plotTree, params.rowStep);
   const junctionTolerance = junctionToleranceFromPitch(params.rowStep);
+  const elements = prepareExposureElements(rawElements, junctionTolerance);
+  const elementCounts = countElementsByKind(elements);
   const traceJunctionInfo = buildTraceJunctionInfo(elements, junctionTolerance);
   const traceJunctionKeys = new Set(traceJunctionInfo.keys());
 
@@ -228,7 +247,7 @@ export function buildExposureFill(
   }
 
   for (const junction of traceJunctionInfo.values()) {
-    const hubRadius = junction.maxWidth / 2 + params.spotRadius * 0.55;
+    const hubRadius = junction.maxWidth / 2 + params.spotRadius * 0.25;
     const { chains, ringCount: junctionRings } = generateCircleConcentricFill(
       junction.point[0],
       junction.point[1],
