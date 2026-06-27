@@ -3,17 +3,18 @@ export type TraceOffsetStrategy = "clipper-seam" | "analytic-walk" | "analytic-l
 
 export const DEFAULT_TRACE_OFFSET_STRATEGY: TraceOffsetStrategy = "analytic-walk";
 
-export interface TraceOffsetStrategyOption {
-  value: TraceOffsetStrategy;
-  label: string;
-}
-
-export const TRACE_OFFSET_STRATEGY_OPTIONS: TraceOffsetStrategyOption[] = [
-  { value: "clipper-seam", label: "Clipper + шов на фаске" },
-  { value: "analytic-walk", label: "Аналитический обход" },
-  { value: "analytic-legs", label: "Аналитические участки" },
+export const TRACE_OFFSET_STRATEGIES: TraceOffsetStrategy[] = [
+  "clipper-seam",
+  "analytic-walk",
+  "analytic-legs",
 ];
 
+export const TRACE_OFFSET_STRATEGY_I18N_KEY: Record<TraceOffsetStrategy, string> = {
+  "clipper-seam": "traceOffset.chamferBridge",
+  "analytic-walk": "traceOffset.analyticWalk",
+  "analytic-legs": "traceOffset.analyticLegs",
+};
+
 export function isTraceOffsetStrategy(value: string): value is TraceOffsetStrategy {
-  return TRACE_OFFSET_STRATEGY_OPTIONS.some((option) => option.value === value);
+  return TRACE_OFFSET_STRATEGIES.includes(value as TraceOffsetStrategy);
 }

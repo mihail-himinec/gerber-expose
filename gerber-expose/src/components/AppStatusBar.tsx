@@ -1,4 +1,5 @@
 import { formatCoord, type DisplayUnit, unitLabel } from "../lib/viewer/units";
+import { useI18n } from "../i18n";
 
 interface AppStatusBarProps {
   unit: DisplayUnit;
@@ -8,6 +9,7 @@ interface AppStatusBarProps {
 }
 
 export function AppStatusBar({ unit, cursor, zoom, message }: AppStatusBarProps) {
+  const { t } = useI18n();
   const suffix = unitLabel(unit);
 
   return (
@@ -17,7 +19,7 @@ export function AppStatusBar({ unit, cursor, zoom, message }: AppStatusBarProps)
         {cursor ? formatCoord(cursor.y, unit) : "0.000"} {suffix}
       </span>
       <span className="app-statusbar-message">{message}</span>
-      <span className="app-statusbar-zoom">Масштаб: {Math.round(zoom)}%</span>
+      <span className="app-statusbar-zoom">{t("status.zoom", { zoom: Math.round(zoom) })}</span>
     </footer>
   );
 }

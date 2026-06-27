@@ -16,6 +16,7 @@ import {
   type StreamProgress,
 } from "../lib/grbl/tauriGrbl";
 import { buildFrameGcode, type GcodeJob } from "../lib/cam/gcode";
+import { useI18n } from "../i18n";
 import { Field, Input, Select } from "./ui/FormControls";
 
 interface MachinePanelProps {
@@ -23,6 +24,7 @@ interface MachinePanelProps {
 }
 
 export function MachinePanel({ job }: MachinePanelProps) {
+  const { t } = useI18n();
   const [ports, setPorts] = useState<string[]>([]);
   const [selectedPort, setSelectedPort] = useState("");
   const [baud, setBaud] = useState(115200);
@@ -110,84 +112,80 @@ export function MachinePanel({ job }: MachinePanelProps) {
   return (
     <section className="panel">
       <header className="panel-header">
-        <h2>MKS GRBL</h2>
+        <h2>{t("machine.title")}</h2>
         <span className={connected ? "badge ok" : "badge"}>
-          {connected ? "online" : "offline"}
+          {connected ? t("machine.online") : t("machine.offline")}
         </span>
       </header>
 
       <div className="form-grid">
         <Select
-          label="COM port"
+          label={t("machine.comPort")}
           value={selectedPort}
           options={
             ports.length === 0
-              ? [{ value: "", label: "Нет портов", disabled: true }]
+              ? [{ value: "", label: t("machine.noPorts"), disabled: true }]
               : ports.map((port) => ({ value: port, label: port }))
           }
           onChange={setSelectedPort}
         />
-        <Field label="Baud">
+        <Field label={t("machine.baud")}>
           <Input type="number" value={baud} onChange={(e) => setBaud(Number(e.target.value))} />
         </Field>
       </div>
 
       <div className="button-row">
         <button type="button" onClick={() => void refreshPorts()}>
-          Обновить порты
+          {t("machine.refreshPorts")}
         </button>
         {!connected ? (
           <button type="button" onClick={() => void handleConnect()} disabled={!selectedPort}>
-            Подключить
+            {t("machine.connect")}
           </button>
         ) : (
           <button type="button" onClick={() => void handleDisconnect()}>
-            Отключить
+            {t("machine.disconnect")}
           </button>
         )}
         <button type="button" onClick={() => void grblSoftReset()} disabled={!connected}>
-          Reset
+          {t("machine.reset")}
         </button>
         <button type="button" onClick={() => void grblUnlock()} disabled={!connected}>
-          Unlock $X
+          {t("machine.unlock")}
         </button>
         <button type="button" onClick={() => void handleStatus()} disabled={!connected}>
-          Status
+          {t("machine.status")}
         </button>
       </div>
 
       <div className="button-row">
         <button type="button" onClick={() => void handleFrame()} disabled={!connected || !job}>
-          Frame
+          {t("machine.frame")}
         </button>
         <button
           type="button"
           onClick={() => void handleRunJob()}
           disabled={!connected || !job || streaming}
         >
-          {streaming ? "Экспонирование..." : "Запустить job"}
+          {streaming ? t("machine.streaming") : t("machine.runJob")}
         </button>
         <button type="button" onClick={() => void grblAbortStream()} disabled={!streaming}>
-          Stop
+          {t("machine.stop")}
         </button>
       </div>
 
       {status ? (
         <div className="stats">
-          <span>State: {status.state}</span>
+          <span>{t("machine.state", { state: status.state })}</span>
           {status.mpos ? (
-            <span>
-              MPos: {status.mpos.map((v) => v.toFixed(2)).join(", ")}
-            </span>
+            <span>{t("machine.mpos", { pos: status.mpos.map((v) => v.toFixed(2)).join(", ") })}</span>
           ) : null}
         </div>
       ) : null}
 
       {progress ? (
         <div className="stats">
-          <span>
-            Progress: {progress.sent}/{progress.total}
-          </span>
+          <span>{t("machine.progress", { sent: progress.sent, total: progress.total })}</span>
         </div>
       ) : null}
 
@@ -202,7 +200,7 @@ export function MachinePanel({ job }: MachinePanelProps) {
           }}
         />
         <button type="button" onClick={() => void handleSendManual()} disabled={!connected}>
-          Send
+          {t("machine.send")}
         </button>
       </div>
 

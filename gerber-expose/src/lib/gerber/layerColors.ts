@@ -1,3 +1,4 @@
+import type { TranslateFn } from "../../i18n/types";
 import type { Layer } from "./types";
 
 const TYPE_COLORS: Record<string, string> = {
@@ -20,15 +21,17 @@ export function layerColor(layer: Layer): string {
   return TYPE_COLORS[layer.type ?? "unknown"] ?? TYPE_COLORS.unknown;
 }
 
-export function layerTypeLabel(type: string | null): string {
-  const labels: Record<string, string> = {
-    outline: "outline",
-    copper: "copper",
-    silkscreen: "silkscreen",
-    soldermask: "soldermask",
-    solderpaste: "solderpaste",
-    drill: "drill",
-    drawing: "drawing",
-  };
-  return labels[type ?? ""] ?? "unknown";
+const KNOWN_LAYER_TYPES = new Set([
+  "outline",
+  "copper",
+  "silkscreen",
+  "soldermask",
+  "solderpaste",
+  "drill",
+  "drawing",
+]);
+
+export function layerTypeLabel(type: string | null, t: TranslateFn): string {
+  const key = type && KNOWN_LAYER_TYPES.has(type) ? type : "unknown";
+  return t(`layerType.${key}`);
 }

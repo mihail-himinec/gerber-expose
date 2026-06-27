@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { layerColor, layerTypeLabel } from "../lib/gerber/layerColors";
 import type { Layer } from "../lib/gerber/types";
+import { useI18n } from "../i18n";
 import { SidebarCollapseButton } from "./PanelDockContext";
 
 interface LayerPanelProps {
@@ -29,6 +30,7 @@ export function LayerPanel({
   onSelectLayer,
   onOpacityChange,
 }: LayerPanelProps) {
+  const { t } = useI18n();
   const [settingsLayerId, setSettingsLayerId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,14 +56,16 @@ export function LayerPanel({
   return (
     <section className="layers-panel">
       <header className="layers-panel__header">
-        <span className="layers-panel__title">Слои ({layers.length})</span>
+        <span className="layers-panel__title">
+          {t("panels.layersCount", { count: layers.length })}
+        </span>
         <div className="layers-panel__actions">
           <button
             type="button"
             className="layers-icon-btn"
             onClick={onShowAll}
-            title="Показать все слои"
-            aria-label="Показать все слои"
+            title={t("layers.showAll")}
+            aria-label={t("layers.showAll")}
           >
             <IconEye />
           </button>
@@ -69,8 +73,8 @@ export function LayerPanel({
             type="button"
             className="layers-icon-btn"
             onClick={onHideAll}
-            title="Скрыть все слои"
-            aria-label="Скрыть все слои"
+            title={t("layers.hideAll")}
+            aria-label={t("layers.hideAll")}
           >
             <IconEyeOff />
           </button>
@@ -129,6 +133,8 @@ function LayerRow({
   onToggleSettings: () => void;
   onOpacityChange: (opacity: number) => void;
 }) {
+  const { t } = useI18n();
+
   return (
     <div className={`layer-item-row ${settingsOpen ? "layer-item-row--settings-open" : ""}`}>
       <div
@@ -150,8 +156,8 @@ function LayerRow({
             event.stopPropagation();
             onToggleSettings();
           }}
-          title="Прозрачность слоя"
-          aria-label="Прозрачность слоя"
+          title={t("layers.layerOpacity")}
+          aria-label={t("layers.layerOpacity")}
           aria-expanded={settingsOpen}
         >
           <IconSettings />
@@ -163,8 +169,8 @@ function LayerRow({
             event.stopPropagation();
             onToggleVisibility();
           }}
-          title={visible ? "Скрыть слой" : "Показать слой"}
-          aria-label={visible ? "Скрыть слой" : "Показать слой"}
+          title={visible ? t("layers.hideLayer") : t("layers.showLayer")}
+          aria-label={visible ? t("layers.hideLayer") : t("layers.showLayer")}
         >
           {visible ? <IconEye /> : <IconEyeOff muted />}
         </button>
@@ -175,8 +181,8 @@ function LayerRow({
         />
         <div className="layer-item__text">
           <div className="layer-item__type">
-            {layerTypeLabel(layer.type)}
-            {exposure ? <span className="layer-item__exposure-badge">G-code</span> : null}
+            {layerTypeLabel(layer.type, t)}
+            {exposure ? <span className="layer-item__exposure-badge">{t("layers.gcodeBadge")}</span> : null}
           </div>
           <div className="layer-item__file">{layer.filename}</div>
         </div>
@@ -197,7 +203,7 @@ function LayerRow({
               max={100}
               step={1}
               value={opacity}
-              aria-label={`Прозрачность слоя ${layer.filename}`}
+              aria-label={t("layers.layerOpacityFor", { filename: layer.filename })}
               onChange={(event) => onOpacityChange(Number(event.target.value))}
             />
           </div>

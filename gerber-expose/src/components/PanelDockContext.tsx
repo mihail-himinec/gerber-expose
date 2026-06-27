@@ -1,5 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
+import { useI18n } from "../i18n";
+
 export interface PanelDockContextValue {
   side: "left" | "right";
   collapsed: boolean;
@@ -24,6 +26,7 @@ export function usePanelDock() {
 
 export function SidebarCollapseButton() {
   const dock = usePanelDock();
+  const { t } = useI18n();
   if (!dock) {
     return null;
   }
@@ -31,11 +34,11 @@ export function SidebarCollapseButton() {
   const { side, collapsed, toggleCollapsed } = dock;
   const label = collapsed
     ? side === "left"
-      ? "Показать панель слоёв"
-      : "Показать панель свойств"
+      ? t("panels.showLayers")
+      : t("panels.showProperties")
     : side === "left"
-      ? "Скрыть панель слоёв"
-      : "Скрыть панель свойств";
+      ? t("panels.hideLayers")
+      : t("panels.hideProperties");
 
   return (
     <button

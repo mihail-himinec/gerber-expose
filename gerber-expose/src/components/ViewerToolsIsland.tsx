@@ -1,3 +1,5 @@
+import { useI18n } from "../i18n";
+
 export type ViewerTool = "select" | "pan" | "measure-distance" | "measure-angle";
 
 interface ViewerToolsIslandProps {
@@ -17,14 +19,16 @@ export function ViewerToolsIsland({
   flipHorizontal,
   onFlipHorizontalChange,
 }: ViewerToolsIslandProps) {
+  const { t } = useI18n();
+
   return (
-    <div className="viewer-island viewer-island--tools" role="toolbar" aria-label="Инструменты просмотра">
+    <div className="viewer-island viewer-island--tools" role="toolbar" aria-label={t("viewer.toolbar")}>
       <button
         type="button"
         className="viewer-island__icon-btn"
         onClick={onFitView}
-        title="По размеру экрана"
-        aria-label="По размеру экрана"
+        title={t("viewer.fitView")}
+        aria-label={t("viewer.fitView")}
       >
         <IconMaximize />
       </button>
@@ -32,8 +36,8 @@ export function ViewerToolsIsland({
         type="button"
         className="viewer-island__icon-btn"
         onClick={onResetView}
-        title="Сбросить вид"
-        aria-label="Сбросить вид"
+        title={t("viewer.resetView")}
+        aria-label={t("viewer.resetView")}
       >
         <IconRotateCcw />
       </button>
@@ -41,8 +45,8 @@ export function ViewerToolsIsland({
         type="button"
         className={`viewer-island__icon-btn ${flipHorizontal ? "active" : ""}`}
         onClick={() => onFlipHorizontalChange(!flipHorizontal)}
-        title="Отразить по горизонтали"
-        aria-label="Отразить по горизонтали"
+        title={t("viewer.flipHorizontal")}
+        aria-label={t("viewer.flipHorizontal")}
         aria-pressed={flipHorizontal}
       >
         <IconFlipHorizontal />
@@ -55,8 +59,8 @@ export function ViewerToolsIsland({
         className={`viewer-island__icon-btn ${activeTool === "select" ? "active" : ""}`}
         onClick={() => onToolChange("select")}
         disabled
-        title="Выбор (V)"
-        aria-label="Выбор (V)"
+        title={t("viewer.select")}
+        aria-label={t("viewer.select")}
       >
         <IconPointer />
       </button>
@@ -64,8 +68,8 @@ export function ViewerToolsIsland({
         type="button"
         className={`viewer-island__icon-btn ${activeTool === "pan" ? "active" : ""}`}
         onClick={() => onToolChange("pan")}
-        title="Перемещение (H)"
-        aria-label="Перемещение (H)"
+        title={t("viewer.pan")}
+        aria-label={t("viewer.pan")}
       >
         <IconMove />
       </button>
@@ -74,8 +78,8 @@ export function ViewerToolsIsland({
         className={`viewer-island__icon-btn ${activeTool === "measure-distance" ? "active" : ""}`}
         onClick={() => onToolChange("measure-distance")}
         disabled
-        title="Измерить расстояние (M)"
-        aria-label="Измерить расстояние (M)"
+        title={t("viewer.measureDistance")}
+        aria-label={t("viewer.measureDistance")}
       >
         <IconRuler />
       </button>
@@ -84,8 +88,8 @@ export function ViewerToolsIsland({
         className={`viewer-island__icon-btn ${activeTool === "measure-angle" ? "active" : ""}`}
         onClick={() => onToolChange("measure-angle")}
         disabled
-        title="Измерить угол (A)"
-        aria-label="Измерить угол (A)"
+        title={t("viewer.measureAngle")}
+        aria-label={t("viewer.measureAngle")}
       >
         <IconTriangle />
       </button>

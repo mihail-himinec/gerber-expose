@@ -4,6 +4,8 @@ import {
   unitDisplayName,
   unitLabel,
 } from "../lib/viewer/units";
+import type { Locale } from "../i18n";
+import { useI18n } from "../i18n";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
 
@@ -26,6 +28,7 @@ export function AppToolbar({
   onGridStepChange,
   onUnitChange,
 }: AppToolbarProps) {
+  const { t, locale, setLocale } = useI18n();
   const unitSuffix = unitLabel(displayUnit);
 
   return (
@@ -39,22 +42,22 @@ export function AppToolbar({
         <div className="toolbar-left__actions">
           <button type="button" className="toolbar-text-btn" onClick={onOpen} disabled={loading}>
             <IconFolderOpen />
-            <span>{loading ? "Загрузка..." : "Открыть"}</span>
+            <span>{loading ? t("common.loading") : t("toolbar.open")}</span>
           </button>
 
           <Menu
             triggerClassName="toolbar-text-btn"
-            ariaLabel="Меню проекта"
+            ariaLabel={t("toolbar.projectMenu")}
             trigger={
               <>
                 <IconSave />
-                <span>Проект</span>
+                <span>{t("toolbar.project")}</span>
                 <IconChevronDown />
               </>
             }
             items={[
               {
-                label: "Загрузить пример",
+                label: t("toolbar.loadSample"),
                 onClick: onLoadSamples,
                 disabled: loading,
               },
@@ -68,8 +71,7 @@ export function AppToolbar({
           className="ui-dropdown--toolbar"
           face={
             <>
-              Grid: {gridStep}
-              {unitSuffix}
+              {t("toolbar.grid", { step: gridStep, unit: unitSuffix })}
             </>
           }
           value={gridStep}
@@ -78,14 +80,14 @@ export function AppToolbar({
             label: `${step} ${unitSuffix}`,
           }))}
           onChange={(value) => onGridStepChange(Number(value))}
-          ariaLabel="Шаг сетки"
+          ariaLabel={t("toolbar.gridStep")}
         />
 
         <Picker
           className="ui-dropdown--toolbar ui-dropdown--accent"
           face={
             <>
-              <span className="ui-dropdown__muted">Unit:</span>
+              <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
               <span className="ui-dropdown__value">{unitDisplayName(displayUnit)}</span>
             </>
           }
@@ -97,7 +99,19 @@ export function AppToolbar({
           ]}
           onChange={(value) => onUnitChange(value as DisplayUnit)}
           accent
-          ariaLabel="Единицы измерения"
+          ariaLabel={t("toolbar.unitPicker")}
+        />
+
+        <Picker
+          className="ui-dropdown--toolbar"
+          face={t(`lang.${locale}`)}
+          value={locale}
+          options={[
+            { value: "ru", label: t("lang.ru") },
+            { value: "en", label: t("lang.en") },
+          ]}
+          onChange={(value) => setLocale(value as Locale)}
+          ariaLabel={t("lang.label")}
         />
       </div>
     </header>

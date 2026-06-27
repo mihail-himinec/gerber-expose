@@ -1,4 +1,5 @@
 import type { BoardViewMode } from "../viewer/viewMode";
+import type { TranslateFn } from "../../i18n/types";
 import type { Layer } from "./types";
 
 /** Layers that can be hatched and sent to the laser (same CAM pipeline). */
@@ -119,9 +120,13 @@ export function boardLayerIdsForHatchPreview(
   return preview;
 }
 
-export function exposureLayerLabel(layer: Layer): string {
-  const type = layer.type ?? "unknown";
+export function exposureLayerLabel(layer: Layer, t: TranslateFn): string {
+  const type = t(`layerType.${layer.type ?? "unknown"}`);
   const side =
-    layer.side === "top" ? " · верх" : layer.side === "bottom" ? " · низ" : "";
+    layer.side === "top"
+      ? t("layer.sideTop")
+      : layer.side === "bottom"
+        ? t("layer.sideBottom")
+        : "";
   return `${type}${side} — ${layer.filename}`;
 }

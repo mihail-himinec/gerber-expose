@@ -40,6 +40,7 @@ import {
   toMm,
   type DisplayUnit,
 } from "./lib/viewer/units";
+import { translateError, useI18n } from "./i18n";
 
 const DEFAULT_SETTINGS: ExposurePlanSettings = {
   linePitch: 0.065,
@@ -57,6 +58,7 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
 };
 
 function App() {
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewerActionsRef = useRef<ViewerActions | null>(null);
   const [project, setProject] = useState<GerberProject | null>(null);
@@ -130,11 +132,13 @@ function App() {
       setExposureStatus(null);
       lastGeneratedFingerprintRef.current = null;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось загрузить Gerber");
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.loadGerber"),
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const loadSamples = useCallback(async () => {
     setLoading(true);
@@ -156,11 +160,13 @@ function App() {
       setExposureStatus(null);
       lastGeneratedFingerprintRef.current = null;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось загрузить пример");
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.loadSample"),
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!project || viewMode === "layers") {
@@ -216,20 +222,20 @@ function App() {
 
   const handleGenerate = useCallback(() => {
     if (!project || !exposureLayerId) {
-      setError("Выберите слой для экспонирования (медь, маска, шелк…)");
+      setError(t("errors.pickExposureLayer"));
       return;
     }
 
     const exposureLayer = project.readResult.layers.find((layer) => layer.id === exposureLayerId);
     if (!exposureLayer || !isExposableLayer(exposureLayer)) {
-      setError("Этот слой нельзя экспонировать — выберите медь, маску, шелк или пасту");
+      setError(t("errors.invalidExposureLayer"));
       return;
     }
 
     const requestId = generateRequestRef.current + 1;
     generateRequestRef.current = requestId;
     setGeneratingExposure(true);
-    setExposureStatus("Генерация траектории…");
+    setExposureStatus(t("exposure.generatingPath"));
     setError(null);
 
     try {
@@ -256,7 +262,11 @@ function App() {
       setShowHatch(true);
       lastGeneratedFingerprintRef.current = exposureGeometryFingerprint(exposureLayerId, settings);
       setExposureStatus(
-        `Готово: ${plan.engraveLineCount} линий · ${plan.debug.ringCount} контуров · шаг ${plan.debug.pitchMm.toFixed(3)} мм`,
+        t("exposure.done", {
+          lines: plan.engraveLineCount,
+          rings: plan.debug.ringCount,
+          pitch: plan.debug.pitchMm.toFixed(3),
+        }),
       );
     } catch (err) {
       if (generateRequestRef.current !== requestId) {
@@ -269,13 +279,15 @@ function App() {
       setShowHatch(false);
       setExposureStatus(null);
       lastGeneratedFingerprintRef.current = null;
-      setError(err instanceof Error ? err.message : "Ошибка генерации G-кода");
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.generateGcode"),
+      );
     } finally {
       if (generateRequestRef.current === requestId) {
         setGeneratingExposure(false);
       }
     }
-  }, [project, exposureLayerId, settings]);
+  }, [project, exposureLayerId, settings, t]);
 
   useEffect(() => {
     if (!project || !exposureLayerId || !lastGeneratedFingerprintRef.current) {
@@ -389,7 +401,7 @@ function App() {
         <StartScreen loading={loading} onFiles={(files) => void loadFiles(files)} onLoadSamples={() => void loadSamples()} />
       ) : (
         <div className="workspace">
-          <ResizablePanel side="left" title="Слои" defaultWidth={300}>
+          <ResizablePanel side="left" title={t("panels.layers")} defaultWidth={300}>
             <LayerPanel
               layers={project.readResult.layers}
               visibleLayerIds={visibleLayerIds}
@@ -430,7 +442,7 @@ function App() {
             <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
           </section>
 
-          <ResizablePanel side="right" title="Свойства" defaultWidth={340}>
+          <ResizablePanel side="right" title={t("panels.properties")} defaultWidth={340}>
             <BoardPropertiesPanel project={project} viewMode={viewMode} unit={displayUnit} />
 
             <ExposurePanel
@@ -469,12 +481,10 @@ function App() {
         zoom={project ? viewerZoom : 100}
         message={
           generatingExposure
-            ? (exposureStatus ?? "Генерация G-кода…")
+            ? (exposureStatus ?? t("exposure.generatingGcode"))
             : project
-              ? exposureStatus
-                ? `Экспонирование: ${engraveLineCount} линий`
-                : "Готово"
-              : "Готово — перетащите Gerber файлы для начала"
+              ? exposureStatus ?? t("common.ready")
+              : t("status.dropHint")
         }
       />
     </main>

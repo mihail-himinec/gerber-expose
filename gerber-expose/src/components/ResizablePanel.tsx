@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
+import { useI18n } from "../i18n";
 import { PanelDockProvider, SidebarCollapseButton } from "./PanelDockContext";
 
 const COLLAPSED_WIDTH = 40;
@@ -21,6 +22,7 @@ export function ResizablePanel({
   maxWidth = 560,
   children,
 }: ResizablePanelProps) {
+  const { t } = useI18n();
   const [width, setWidth] = useState(defaultWidth);
   const [collapsed, setCollapsed] = useState(false);
   const lastWidthRef = useRef(defaultWidth);
@@ -86,10 +88,10 @@ export function ResizablePanel({
             <div
               className={`dock-resize-handle dock-resize-handle--${side}`}
               onPointerDown={startResize}
-              title="Потяните для изменения ширины"
+              title={t("panels.resize")}
               role="separator"
               aria-orientation="vertical"
-              aria-label={`Ширина панели «${title}»`}
+              aria-label={t("panels.resizeWidth", { title })}
             />
           </>
         ) : (

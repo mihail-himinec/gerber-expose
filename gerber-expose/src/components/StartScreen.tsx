@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import { useI18n } from "../i18n";
+
 interface StartScreenProps {
   loading: boolean;
   onFiles: (files: FileList | null) => void;
@@ -7,6 +9,7 @@ interface StartScreenProps {
 }
 
 export function StartScreen({ loading, onFiles, onLoadSamples }: StartScreenProps) {
+  const { t } = useI18n();
   const [dragOver, setDragOver] = useState(false);
 
   function handleDrop(event: React.DragEvent) {
@@ -40,11 +43,9 @@ export function StartScreen({ loading, onFiles, onLoadSamples }: StartScreenProp
           </svg>
         </div>
 
-        <h2>Перетащите Gerber файлы сюда</h2>
-        <p className="start-hint">
-          Поддерживаются .gbr, .gtl, .gbl, .gts, .gbs, .gto, .gbo, .drl, .gko и другие
-        </p>
-        <p className="start-subhint">Мгновенный preview · без настройки</p>
+        <h2>{t("start.title")}</h2>
+        <p className="start-hint">{t("start.hint")}</p>
+        <p className="start-subhint">{t("start.subhint")}</p>
 
         <label className="start-button">
           <input
@@ -54,11 +55,11 @@ export function StartScreen({ loading, onFiles, onLoadSamples }: StartScreenProp
             accept=".gbr,.gtl,.gbl,.gko,.gts,.gbs,.gto,.gbo,.drl,.GTL,.GBL,.GKO,.GTS,.GBS,.GTO,.GBO,.DRL"
             onChange={(event) => onFiles(event.target.files)}
           />
-          {loading ? "Загрузка..." : "Выбрать файлы"}
+          {loading ? t("common.loading") : t("start.pickFiles")}
         </label>
 
         <button type="button" className="start-link" onClick={onLoadSamples} disabled={loading}>
-          Или загрузить пример проекта →
+          {t("start.loadSample")}
         </button>
       </div>
     </section>
