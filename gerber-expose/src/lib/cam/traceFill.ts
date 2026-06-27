@@ -1,9 +1,10 @@
 import {
   bufferOpenPolyline,
-  offsetCenterlinePass,
   offsetPolygons,
   polygonArea,
 } from "./clipperGeom";
+import type { TraceOffsetStrategy } from "./traceOffsetStrategy";
+import { buildTraceOffsetPassChains } from "./traceOffsetPass";
 import type { Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 import { clipChainsToPolygon } from "./polygonTopology";
@@ -15,6 +16,8 @@ export interface TraceFillOptions {
   junctionKeys?: Set<string>;
   /** Must match tolerance used when building junctionKeys. */
   junctionTolerance?: number;
+  /** Parallel pass generation strategy for wide traces. */
+  traceOffsetStrategy?: TraceOffsetStrategy;
 }
 
 export function traceEndpointKey(point: Point, tolerance = 1e-4): string {
@@ -183,135 +186,6 @@ function traceEndCaps(
   return caps;
 }
 
-/** 45° Gerber chamfer: horizontal/diagonal kinks where Clipper offset leaves an outer wedge. */
-function isChamferVertex(prev: Point, vertex: Point, next: Point): boolean {
-  const inDx = vertex[0] - prev[0];
-  const inDy = vertex[1] - prev[1];
-  const outDx = next[0] - vertex[0];
-  const outDy = next[1] - vertex[1];
-  const inLen = Math.hypot(inDx, inDy);
-  const outLen = Math.hypot(outDx, outDy);
-  if (inLen < 1e-12 || outLen < 1e-12) {
-    return false;
-  }
-
-  const dot = Math.max(
-    -1,
-    Math.min(1, (inDx / inLen) * (outDx / outLen) + (inDy / inLen) * (outDy / outLen)),
-  );
-  const angle = Math.acos(dot);
-  const chamfer = Math.PI / 4;
-  return Math.abs(angle - chamfer) < 0.15 || Math.abs(angle - (3 * chamfer)) < 0.15;
-}
-
-function vertexTurnCross(prev: Point, vertex: Point, next: Point): number {
-  const ax = vertex[0] - prev[0];
-  const ay = vertex[1] - prev[1];
-  const bx = next[0] - vertex[0];
-  const by = next[1] - vertex[1];
-  return ax * by - ay * bx;
-}
-
-function isOuterCornerForOffset(cross: number, offset: number): boolean {
-  return offset > 0 ? cross < 0 : cross > 0;
-}
-
-function resampleSegment(a: Point, b: Point, step: number): Point[] {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (len < 1e-9) {
-    return [a];
-  }
-
-  const steps = Math.max(2, Math.ceil(len / Math.max(step, 1e-6)));
-  const points: Point[] = [];
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    points.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-  }
-  return points;
-}
-
-/** Clipper open offset can start/end on opposite arms of a 45° chamfer — bridge the outer wedge. */
-function chamferPassSeamBridges(
-  pass: Point[],
-  centerline: Point[],
-  offset: number,
-  width: number,
-  spotRadius: number,
-  arcStep: number,
-  junctionKeys?: Set<string>,
-  junctionTolerance = 1e-4,
-): EngraveChain[] {
-  if (pass.length < 2) {
-    return [];
-  }
-
-  const start = pass[0];
-  const end = pass[pass.length - 1];
-  const seamLen = Math.hypot(end[0] - start[0], end[1] - start[1]);
-  const minGap = spotRadius * 0.75;
-  const maxGap = width * 0.45;
-  if (seamLen < minGap || seamLen > maxGap) {
-    return [];
-  }
-
-  const vtxRadius = width * 0.55;
-
-  for (let i = 1; i < centerline.length - 1; i += 1) {
-    const prev = centerline[i - 1];
-    const vertex = centerline[i];
-    const next = centerline[i + 1];
-
-    if (junctionKeys?.has(traceEndpointKey(vertex, junctionTolerance))) {
-      continue;
-    }
-    if (!isChamferVertex(prev, vertex, next)) {
-      continue;
-    }
-
-    const cross = vertexTurnCross(prev, vertex, next);
-    if (!isOuterCornerForOffset(cross, offset)) {
-      continue;
-    }
-
-    const startNearVtx = Math.hypot(start[0] - vertex[0], start[1] - vertex[1]) <= vtxRadius;
-    const endNearVtx = Math.hypot(end[0] - vertex[0], end[1] - vertex[1]) <= vtxRadius;
-    if (!startNearVtx || !endNearVtx) {
-      continue;
-    }
-
-    const aStart = Math.atan2(start[1] - vertex[1], start[0] - vertex[0]);
-    const aEnd = Math.atan2(end[1] - vertex[1], end[0] - vertex[0]);
-    let armAngle = Math.abs(aEnd - aStart);
-    if (armAngle > Math.PI) {
-      armAngle = 2 * Math.PI - armAngle;
-    }
-    if (armAngle < 0.25 || armAngle > 2.6) {
-      continue;
-    }
-
-    const inDx = vertex[0] - prev[0];
-    const inDy = vertex[1] - prev[1];
-    const inLen = Math.hypot(inDx, inDy);
-    if (inLen < 1e-12) {
-      continue;
-    }
-    const inDir: Point = [inDx / inLen, inDy / inLen];
-
-    const endAlongIncoming =
-      (end[0] - vertex[0]) * inDir[0] + (end[1] - vertex[1]) * inDir[1] <
-      (start[0] - vertex[0]) * inDir[0] + (start[1] - vertex[1]) * inDir[1];
-    const bridgeFrom = endAlongIncoming ? end : start;
-    const bridgeTo = endAlongIncoming ? start : end;
-    const points = resampleSegment(bridgeFrom, bridgeTo, arcStep);
-    if (points.length >= 2) {
-      return [{ points: points.map(([x, y]) => [x, y] as [number, number]) }];
-    }
-  }
-
-  return [];
-}
-
 function contourOffsets(halfInset: number, pitch: number): number[] {
   if (halfInset <= pitch * 0.05) {
     return [0];
@@ -424,6 +298,7 @@ function corridorClipPolygon(corridor: Point[], margin: number): Point[] {
 /**
  * Trace fill: parallel Clipper offsets inside the Gerber stroke corridor.
  * Round joins at bends; semicircle caps at dead ends; junction hubs filled separately.
+ * Offset pass strategy is selectable via {@link TraceFillOptions.traceOffsetStrategy}.
  */
 export function generateTraceFill(
   centerline: Point[],
@@ -463,29 +338,23 @@ export function generateTraceFill(
 
   const halfInset = Math.max(width / 2 - spotRadius, pitch * 0.05);
   const offsets = contourOffsets(halfInset, pitch);
+  const junctionTolerance = options.junctionTolerance ?? junctionToleranceFromPitch(pitch);
+  const skipVertex = (vertex: Point): boolean =>
+    options.junctionKeys?.has(traceEndpointKey(vertex, junctionTolerance)) ?? false;
+
   const passChains: EngraveChain[] = [];
   for (const offset of offsets) {
-    const pass = offsetCenterlinePass(centerline, offset, closed);
-    if (pass.length < 2) {
-      continue;
-    }
-    passChains.push({
-      points: pass.map(([x, y]) => [x, y] as [number, number]),
-    });
-    if (!closed) {
-      passChains.push(
-        ...chamferPassSeamBridges(
-          pass,
-          centerline,
-          offset,
-          width,
-          spotRadius,
-          arcStep,
-          options.junctionKeys,
-          options.junctionTolerance,
-        ),
-      );
-    }
+    passChains.push(
+      ...buildTraceOffsetPassChains(options.traceOffsetStrategy, {
+        centerline,
+        width,
+        offset,
+        arcStep,
+        spotRadius,
+        closed,
+        skipVertex,
+      }),
+    );
   }
 
   if (!closed) {

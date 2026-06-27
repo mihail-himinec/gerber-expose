@@ -876,7 +876,19 @@ select:focus-visible {
   padding: 0.85rem 1rem;
 }
 
-.form-grid label {
+.form-grid__span {
+  grid-column: 1 / -1;
+}
+
+.form-grid__checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.25rem;
+  align-items: center;
+  padding-top: 0.15rem;
+}
+
+.form-grid .ui-field {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
@@ -947,7 +959,7 @@ select:focus-visible {
 
 .stats span {
   padding: 0.25rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--bg-input);
   border: 1px solid var(--border);
 }
@@ -959,6 +971,9 @@ select:focus-visible {
 }
 
 .stats__ok {
+  flex: 1 1 100%;
+  padding: 0.45rem 0.65rem;
+  line-height: 1.4;
   background: rgba(74, 222, 128, 0.12);
   border-color: rgba(74, 222, 128, 0.35);
   color: #86efac;
@@ -1618,11 +1633,6 @@ select:focus-visible {
   user-select: none;
 }
 
-.ui-checkbox--field {
-  align-self: end;
-  padding-bottom: 0.45rem;
-}
-
 .ui-checkbox__input {
   position: absolute;
   opacity: 0;
@@ -1699,8 +1709,7 @@ select:focus-visible {
 }
 
 .form-grid .ui-field,
-.form-grid .ui-dropdown--field,
-.form-grid .ui-checkbox--field {
+.form-grid .ui-dropdown--field {
   min-width: 0;
 }
 

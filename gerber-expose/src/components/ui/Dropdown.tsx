@@ -80,7 +80,7 @@ export function Dropdown({
     accent ? "ui-dropdown--accent" : "",
     open ? "ui-dropdown--open" : "",
     disabled ? "ui-dropdown--disabled" : "",
-    className,
+    variant === "field" && label ? "" : className,
   ]
     .filter(Boolean)
     .join(" ");
@@ -127,7 +127,7 @@ export function Dropdown({
 
   if (variant === "field" && label) {
     return (
-      <div className="ui-field">
+      <div className={["ui-field", className].filter(Boolean).join(" ")}>
         <span className="ui-field__label">{label}</span>
         {dropdown}
       </div>

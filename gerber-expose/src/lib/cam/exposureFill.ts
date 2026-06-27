@@ -24,6 +24,7 @@ import {
   generateTraceFill,
   junctionToleranceFromPitch,
 } from "./traceFill";
+import type { TraceOffsetStrategy } from "./traceOffsetStrategy";
 
 function prepareExposureElements(elements: ExposureElement[], junctionTolerance: number): ExposureElement[] {
   const traces: TraceElement[] = [];
@@ -56,6 +57,7 @@ export interface ExposureFillResult {
 
 export interface ExposureFillOptions {
   margin?: number;
+  traceOffsetStrategy?: TraceOffsetStrategy;
 }
 
 function expectedRingCount(minDim: number, pitch: number, spotRadius: number): number {
@@ -211,7 +213,12 @@ export function buildExposureFill(
         element.width,
         params,
         element.closed,
-        { margin, junctionKeys: traceJunctionKeys, junctionTolerance },
+        {
+          margin,
+          junctionKeys: traceJunctionKeys,
+          junctionTolerance,
+          traceOffsetStrategy: options.traceOffsetStrategy,
+        },
       );
       if (chains.length === 0) {
         continue;

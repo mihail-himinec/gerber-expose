@@ -1,6 +1,7 @@
 import type { ExposurePlanSettings } from "../lib/cam/exposure";
 import type { GcodeJob } from "../lib/cam/gcode";
 import { exposureLayerLabel } from "../lib/gerber/exposureLayer";
+import { TRACE_OFFSET_STRATEGY_OPTIONS, isTraceOffsetStrategy } from "../lib/cam/traceOffsetStrategy";
 import type { Layer } from "../lib/gerber/types";
 import { Checkbox, Field, Input, Select } from "./ui/FormControls";
 
@@ -55,8 +56,10 @@ export function ExposurePanel({
         <p className="exposure-notice">Обновление траектории…</p>
       ) : null}
 
-      <Field label="Слой для G-code">
+      <div className="form-grid">
         <Select
+          className="form-grid__span"
+          label="Слой для G-кода"
           value={exposureLayerId ?? ""}
           disabled={disabled || exposureLayers.length === 0}
           options={exposureLayers.map((layer) => ({
@@ -65,10 +68,23 @@ export function ExposurePanel({
           }))}
           onChange={onExposureLayerChange}
         />
-      </Field>
 
-      <div className="form-grid">
-        <Field label="Диаметр пятна, mm">
+        <Select
+          className="form-grid__span"
+          label="Смещение дорожек"
+          value={settings.traceOffsetStrategy}
+          options={TRACE_OFFSET_STRATEGY_OPTIONS.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          onChange={(value) => {
+            if (isTraceOffsetStrategy(value)) {
+              onChange({ traceOffsetStrategy: value });
+            }
+          }}
+        />
+
+        <Field label="Диаметр пятна, мм">
           <Input
             type="number"
             min={0.01}
@@ -87,13 +103,7 @@ export function ExposurePanel({
             onChange={(e) => onChange({ overlapRatio: Number(e.target.value) / 100 })}
           />
         </Field>
-        <Checkbox
-          className="ui-checkbox--field"
-          label="Авто-шаг от пятна"
-          checked={settings.autoPitch}
-          onChange={(e) => onChange({ autoPitch: e.target.checked })}
-        />
-        <Field label="Шаг, mm">
+        <Field label="Шаг, мм">
           <Input
             type="number"
             min={0.01}
@@ -103,7 +113,7 @@ export function ExposurePanel({
             onChange={(e) => onChange({ linePitch: Number(e.target.value) })}
           />
         </Field>
-        <Field label="Feed, mm/min">
+        <Field label="Подача, мм/мин">
           <Input
             type="number"
             min={100}
@@ -112,7 +122,7 @@ export function ExposurePanel({
             onChange={(e) => onChange({ feedRate: Number(e.target.value) })}
           />
         </Field>
-        <Field label="Power (S)">
+        <Field label="Мощность (S)">
           <Input
             type="number"
             min={0}
@@ -122,7 +132,7 @@ export function ExposurePanel({
             onChange={(e) => onChange({ laserPower: Number(e.target.value) })}
           />
         </Field>
-        <Field label="S-Max ($30)">
+        <Field label="Макс. S ($30)">
           <Input
             type="number"
             min={1}
@@ -131,7 +141,7 @@ export function ExposurePanel({
             onChange={(e) => onChange({ sMax: Number(e.target.value) })}
           />
         </Field>
-        <Field label="Travel feed">
+        <Field label="Быстрая подача, мм/мин">
           <Input
             type="number"
             min={100}
@@ -140,21 +150,28 @@ export function ExposurePanel({
             onChange={(e) => onChange({ travelFeed: Number(e.target.value) })}
           />
         </Field>
-        <Checkbox
-          className="ui-checkbox--field"
-          label="M4 dynamic (не для резиста)"
-          checked={settings.useDynamicPower}
-          onChange={(e) => onChange({ useDynamicPower: e.target.checked })}
-        />
+
+        <div className="form-grid__checkboxes form-grid__span">
+          <Checkbox
+            label="Авто-шаг от пятна"
+            checked={settings.autoPitch}
+            onChange={(e) => onChange({ autoPitch: e.target.checked })}
+          />
+          <Checkbox
+            label="M4 динамика (не для резиста)"
+            checked={settings.useDynamicPower}
+            onChange={(e) => onChange({ useDynamicPower: e.target.checked })}
+          />
+        </div>
       </div>
 
       <div className="stats">
         {generating ? <span className="stats__busy">Генерация…</span> : null}
         {statusMessage && !generating ? <span className="stats__ok">{statusMessage}</span> : null}
-        <span>Шаг: {effectivePitchMm.toFixed(3)} mm</span>
+        <span>Шаг: {effectivePitchMm.toFixed(3)} мм</span>
         <span>Линий G1: {engraveLineCount}</span>
         <span>Цепочек (вкл/выкл): {chainCount}</span>
-        {job ? <span>G-code строк: {job.lineCount}</span> : null}
+        {job ? <span>Строк G-кода: {job.lineCount}</span> : null}
       </div>
 
       {exposureLayerMismatch ? (
@@ -169,7 +186,7 @@ export function ExposurePanel({
           onClick={onGenerate}
           disabled={disabled || !exposureLayerId || generating}
         >
-          {generating ? "Генерация…" : "Сгенерировать G-code"}
+          {generating ? "Генерация…" : "Сгенерировать G-код"}
         </button>
         <button
           type="button"

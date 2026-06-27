@@ -47,6 +47,7 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
   spotDiameterMm: 0.1,
   overlapRatio: 0.3,
   margin: 0,
+  traceOffsetStrategy: "analytic-walk",
   feedRate: 3000,
   laserPower: 800,
   travelFeed: 8000,
@@ -255,7 +256,7 @@ function App() {
       setShowHatch(true);
       lastGeneratedFingerprintRef.current = exposureGeometryFingerprint(exposureLayerId, settings);
       setExposureStatus(
-        `Готово: ${plan.engraveLineCount} линий · ${plan.debug.ringCount} контуров · шаг ${plan.debug.pitchMm.toFixed(3)} mm`,
+        `Готово: ${plan.engraveLineCount} линий · ${plan.debug.ringCount} контуров · шаг ${plan.debug.pitchMm.toFixed(3)} мм`,
       );
     } catch (err) {
       if (generateRequestRef.current !== requestId) {
@@ -268,7 +269,7 @@ function App() {
       setShowHatch(false);
       setExposureStatus(null);
       lastGeneratedFingerprintRef.current = null;
-      setError(err instanceof Error ? err.message : "Ошибка генерации G-code");
+      setError(err instanceof Error ? err.message : "Ошибка генерации G-кода");
     } finally {
       if (generateRequestRef.current === requestId) {
         setGeneratingExposure(false);
@@ -468,7 +469,7 @@ function App() {
         zoom={project ? viewerZoom : 100}
         message={
           generatingExposure
-            ? (exposureStatus ?? "Генерация G-code…")
+            ? (exposureStatus ?? "Генерация G-кода…")
             : project
               ? exposureStatus
                 ? `Экспонирование: ${engraveLineCount} линий`

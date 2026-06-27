@@ -13,12 +13,16 @@ import type { HatchSegment } from "./hatch";
 import { countEngraveLines } from "./serpentine";
 import type { EngraveChain } from "./serpentine";
 
+import type { TraceOffsetStrategy } from "./traceOffsetStrategy";
+import { DEFAULT_TRACE_OFFSET_STRATEGY } from "./traceOffsetStrategy";
+
 export interface ExposurePlanSettings extends ExposureGcodeSettings {
   linePitch: number;
   autoPitch: boolean;
   spotDiameterMm: number;
   overlapRatio: number;
   margin: number;
+  traceOffsetStrategy: TraceOffsetStrategy;
 }
 
 export interface TracePreviewStroke {
@@ -150,6 +154,7 @@ export function planExposureFromLayer(
   const elements = extractExposureElements(tree, pitch);
   const fill = buildExposureFill(tree, camParams, {
     margin: settings.margin ?? 0,
+    traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
   });
   if (fill.chains.length === 0) {
     throw new Error("Нет линий экспонирования — проверьте слой и параметры пятна/шага");
@@ -202,5 +207,6 @@ export function exposureGeometryFingerprint(
     spotDiameterMm: settings.spotDiameterMm,
     overlapRatio: settings.overlapRatio,
     margin: settings.margin,
+    traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
   });
 }
