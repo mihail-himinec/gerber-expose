@@ -1,4 +1,5 @@
 import type { Point } from "./extractGeometry";
+import type { EngraveChain } from "./serpentine";
 
 /** Ray-cast point-in-polygon (even-odd). Works in plot or SVG coords. */
 export function pointInsidePolygon(point: Point, polygon: Point[]): boolean {
@@ -37,6 +38,66 @@ export function segmentInsidePolygon(
   }
 
   return true;
+}
+
+/** Keep only offset loops whose centroid lies inside the source copper polygon. */
+export function filterPathsInsidePolygon(paths: Point[][], parent: Point[]): Point[][] {
+  if (parent.length < 3) {
+    return paths;
+  }
+
+  return paths.filter((path) => {
+    if (path.length < 3) {
+      return false;
+    }
+    let sx = 0;
+    let sy = 0;
+    for (const [x, y] of path) {
+      sx += x;
+      sy += y;
+    }
+    const n = path.length;
+    return pointInsidePolygon([sx / n, sy / n], parent);
+  });
+}
+
+/** Drop toolpath segments that leave the copper polygon (fixes offset loops in voids). */
+export function clipChainsToPolygon(
+  chains: EngraveChain[],
+  polygon: Point[],
+): EngraveChain[] {
+  if (polygon.length < 3) {
+    return chains;
+  }
+
+  const clipped: EngraveChain[] = [];
+
+  for (const chain of chains) {
+    let current: Point[] = [];
+
+    for (let i = 1; i < chain.points.length; i += 1) {
+      const start = chain.points[i - 1];
+      const end = chain.points[i];
+
+      if (segmentInsidePolygon(start, end, polygon, 8)) {
+        if (current.length === 0) {
+          current.push(start);
+        }
+        current.push(end);
+      } else if (current.length >= 2) {
+        clipped.push({ points: current });
+        current = [];
+      } else {
+        current = [];
+      }
+    }
+
+    if (current.length >= 2) {
+      clipped.push({ points: current });
+    }
+  }
+
+  return clipped;
 }
 
 function cross(ax: number, ay: number, bx: number, by: number): number {

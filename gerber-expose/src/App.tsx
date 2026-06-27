@@ -13,14 +13,16 @@ import { StartScreen } from "./components/StartScreen";
 import { ViewSideIsland } from "./components/ViewSideIsland";
 import { ViewerToolsIsland, type ViewerTool } from "./components/ViewerToolsIsland";
 import type { BoardViewMode } from "./lib/viewer/viewMode";
-import type { HatchSegment } from "./lib/cam/hatch";
+import {
+  exposureGeometryFingerprint,
+  planExposureFromLayer,
+  type ExposurePlanSettings,
+} from "./lib/cam/exposure";
 import type { EngraveChain } from "./lib/cam/serpentine";
-import { planExposureFromLayer, type ExposurePlanSettings } from "./lib/cam/exposure";
-import { buildHatchOverlayGroup } from "./lib/cam/hatchOverlay";
 import type { GcodeJob } from "./lib/cam/gcode";
+import { mmToSourceUnits } from "./lib/gerber/sourceUnits";
 import { composeBoardSvg } from "./lib/gerber/composeBoard";
 import {
-  boardLayerIdsForHatchPreview,
   exposureLayerMatchesView,
   exposableLayers,
   isExposableLayer,
@@ -44,10 +46,7 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
   autoPitch: true,
   spotDiameterMm: 0.1,
   overlapRatio: 0.3,
-  rasterDpi: 800,
   margin: 0,
-  hatchAngleDeg: 0,
-  hatchPasses: 1,
   feedRate: 3000,
   laserPower: 800,
   travelFeed: 8000,
@@ -71,7 +70,6 @@ function App() {
   const [engraveLineCount, setEngraveLineCount] = useState(0);
   const [chainCount, setChainCount] = useState(0);
   const [displayChains, setDisplayChains] = useState<EngraveChain[]>([]);
-  const [travelDisplaySegments, setTravelDisplaySegments] = useState<HatchSegment[]>([]);
   const [showHatch, setShowHatch] = useState(false);
   const [generatingExposure, setGeneratingExposure] = useState(false);
   const [exposureStatus, setExposureStatus] = useState<string | null>(null);
@@ -82,6 +80,20 @@ function App() {
   const [viewerZoom, setViewerZoom] = useState(100);
   const [viewerTool, setViewerTool] = useState<ViewerTool>("pan");
   const [flipHorizontal, setFlipHorizontal] = useState(false);
+  const lastGeneratedFingerprintRef = useRef<string | null>(null);
+  const generateRequestRef = useRef(0);
+
+  const exposureGeometryKey = useMemo(() => {
+    if (!exposureLayerId) {
+      return "";
+    }
+    return exposureGeometryFingerprint(exposureLayerId, settings);
+  }, [exposureLayerId, settings]);
+
+  const exposurePreviewStale =
+    lastGeneratedFingerprintRef.current !== null &&
+    exposureGeometryKey !== "" &&
+    lastGeneratedFingerprintRef.current !== exposureGeometryKey;
 
   const handleViewerStatus = useCallback(
     (status: { cursor: { x: number; y: number } | null; zoom: number }) => {
@@ -113,9 +125,9 @@ function App() {
       setEngraveLineCount(0);
       setChainCount(0);
       setDisplayChains([]);
-      setTravelDisplaySegments([]);
       setShowHatch(false);
       setExposureStatus(null);
+      lastGeneratedFingerprintRef.current = null;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось загрузить Gerber");
     } finally {
@@ -139,9 +151,9 @@ function App() {
       setEngraveLineCount(0);
       setChainCount(0);
       setDisplayChains([]);
-      setTravelDisplaySegments([]);
       setShowHatch(false);
       setExposureStatus(null);
+      lastGeneratedFingerprintRef.current = null;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось загрузить пример");
     } finally {
@@ -169,54 +181,115 @@ function App() {
       setEngraveLineCount(0);
       setChainCount(0);
       setDisplayChains([]);
-      setTravelDisplaySegments([]);
       setShowHatch(false);
       setExposureStatus(null);
+      lastGeneratedFingerprintRef.current = null;
     }
     prevExposureLayerIdRef.current = exposureLayerId;
   }, [exposureLayerId]);
-
-  const boardVisibleLayerIds = useMemo(() => {
-    if (!project || !showHatch || !exposureLayerId || displayChains.length === 0) {
-      return visibleLayerIds;
-    }
-
-    return boardLayerIdsForHatchPreview(
-      project.readResult.layers,
-      visibleLayerIds,
-      exposureLayerId,
-      viewMode,
-    );
-  }, [project, showHatch, exposureLayerId, displayChains.length, visibleLayerIds, viewMode]);
 
   const boardSvg = useMemo(() => {
     if (!project) {
       return "";
     }
 
-    const hatchGroup =
-      showHatch && displayChains.length > 0
-        ? buildHatchOverlayGroup({
-            chains: displayChains,
-            travel: travelDisplaySegments,
-          })
-        : undefined;
+    const opacities =
+      showHatch && exposureLayerId
+        ? {
+            ...layerOpacities,
+            [exposureLayerId]: Math.min(layerOpacities[exposureLayerId] ?? 100, 40),
+          }
+        : layerOpacities;
 
-    return composeBoardSvg(project, viewMode, boardVisibleLayerIds, layerOpacities, {
-      hatchOverlay: hatchGroup,
-    });
-  }, [
-    project,
-    viewMode,
-    boardVisibleLayerIds,
-    layerOpacities,
-    showHatch,
-    displayChains,
-    travelDisplaySegments,
-    exposureLayerId,
-    settings.spotDiameterMm,
-    project?.sourceUnits,
-  ]);
+    return composeBoardSvg(project, viewMode, visibleLayerIds, opacities);
+  }, [project, viewMode, visibleLayerIds, layerOpacities, showHatch, exposureLayerId]);
+
+  const camSpotDiameterSource = useMemo(() => {
+    if (!project) {
+      return undefined;
+    }
+    return mmToSourceUnits(settings.spotDiameterMm, project.sourceUnits);
+  }, [project, settings.spotDiameterMm]);
+
+  const camOverlayVisible = showHatch && displayChains.length > 0;
+
+  const handleGenerate = useCallback(() => {
+    if (!project || !exposureLayerId) {
+      setError("Выберите слой для экспонирования (медь, маска, шелк…)");
+      return;
+    }
+
+    const exposureLayer = project.readResult.layers.find((layer) => layer.id === exposureLayerId);
+    if (!exposureLayer || !isExposableLayer(exposureLayer)) {
+      setError("Этот слой нельзя экспонировать — выберите медь, маску, шелк или пасту");
+      return;
+    }
+
+    const requestId = generateRequestRef.current + 1;
+    generateRequestRef.current = requestId;
+    setGeneratingExposure(true);
+    setExposureStatus("Генерация траектории…");
+    setError(null);
+
+    try {
+      const sourceUnits = detectSourceUnits(
+        project.plotResult,
+        project.readResult,
+        project.viewBox,
+      );
+      const plan = planExposureFromLayer(
+        project.plotResult,
+        exposureLayerId,
+        project.viewBox,
+        sourceUnits,
+        settings,
+      );
+      if (generateRequestRef.current !== requestId) {
+        return;
+      }
+
+      setJob(plan.job);
+      setEngraveLineCount(plan.engraveLineCount);
+      setChainCount(plan.job.chainCount);
+      setDisplayChains(plan.displayChains);
+      setShowHatch(true);
+      lastGeneratedFingerprintRef.current = exposureGeometryFingerprint(exposureLayerId, settings);
+      setExposureStatus(
+        `Готово: ${plan.engraveLineCount} линий · ${plan.debug.ringCount} контуров · шаг ${plan.debug.pitchMm.toFixed(3)} mm`,
+      );
+    } catch (err) {
+      if (generateRequestRef.current !== requestId) {
+        return;
+      }
+      setJob(null);
+      setEngraveLineCount(0);
+      setChainCount(0);
+      setDisplayChains([]);
+      setShowHatch(false);
+      setExposureStatus(null);
+      lastGeneratedFingerprintRef.current = null;
+      setError(err instanceof Error ? err.message : "Ошибка генерации G-code");
+    } finally {
+      if (generateRequestRef.current === requestId) {
+        setGeneratingExposure(false);
+      }
+    }
+  }, [project, exposureLayerId, settings]);
+
+  useEffect(() => {
+    if (!project || !exposureLayerId || !lastGeneratedFingerprintRef.current) {
+      return;
+    }
+    if (exposureGeometryKey === lastGeneratedFingerprintRef.current) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void handleGenerate();
+    }, 450);
+
+    return () => window.clearTimeout(timer);
+  }, [project, exposureLayerId, exposureGeometryKey, handleGenerate]);
 
   const exposureLayerMismatch = useMemo(() => {
     if (!project) {
@@ -262,60 +335,6 @@ function App() {
 
   function setLayerOpacity(layerId: string, opacity: number) {
     setLayerOpacities((prev) => ({ ...prev, [layerId]: opacity }));
-  }
-
-  async function handleGenerate() {
-    if (!project || !exposureLayerId) {
-      setError("Выберите слой для экспонирования (медь, маска, шелк…)");
-      return;
-    }
-
-    const exposureLayer = project.readResult.layers.find((layer) => layer.id === exposureLayerId);
-    if (!exposureLayer || !isExposableLayer(exposureLayer)) {
-      setError("Этот слой нельзя экспонировать — выберите медь, маску, шелк или пасту");
-      return;
-    }
-
-    setGeneratingExposure(true);
-    setExposureStatus("Генерация траектории…");
-    setError(null);
-
-    try {
-      const sourceUnits = detectSourceUnits(
-        project.plotResult,
-        project.readResult,
-        project.viewBox,
-      );
-      const plan = await planExposureFromLayer(
-        project.plotResult,
-        project.renderLayersResult,
-        exposureLayerId,
-        project.viewBox,
-        sourceUnits,
-        settings,
-      );
-      setJob(plan.job);
-      setEngraveLineCount(plan.engraveLineCount);
-      setChainCount(plan.job.chainCount);
-      setDisplayChains(plan.displayChains);
-      setTravelDisplaySegments(plan.travelDisplaySegments);
-      setShowHatch(true);
-      setExposureStatus(
-        `Готово: ${plan.engraveLineCount} линий · конц. ${plan.debug.concentricRegions} · змейка ${plan.debug.serpentineRegions} · gap ${plan.debug.gapFillRegions}`,
-      );
-    } catch (err) {
-      setJob(null);
-      setEngraveLineCount(0);
-      setChainCount(0);
-      setDisplayChains([]);
-      setTravelDisplaySegments([]);
-      setShowHatch(false);
-      setExposureStatus(null);
-      setExposureStatus(null);
-      setError(err instanceof Error ? err.message : "Ошибка генерации G-code");
-    } finally {
-      setGeneratingExposure(false);
-    }
   }
 
   function handleDownload() {
@@ -395,6 +414,10 @@ function App() {
             />
             <BoardViewer
               boardSvg={boardSvg}
+              camChains={displayChains}
+              camOverlayVisible={camOverlayVisible}
+              camSpotDiameterSource={camSpotDiameterSource}
+              viewMode={viewMode}
               viewBox={project.viewBox}
               sourceUnits={project.sourceUnits}
               unit={displayUnit}
@@ -428,7 +451,7 @@ function App() {
               onShowHatch={() => setShowHatch((prev) => !prev)}
               showHatch={showHatch}
               exposureLayerMismatch={exposureLayerMismatch}
-              showHatchLegend={showHatch && engraveLineCount > 0}
+              previewStale={exposurePreviewStale}
               generating={generatingExposure}
               statusMessage={exposureStatus}
               disabled={!project}

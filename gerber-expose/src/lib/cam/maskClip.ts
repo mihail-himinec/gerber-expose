@@ -1,4 +1,5 @@
 import type { BitmapMask } from "./bitmapFill";
+import { dilateBinaryGrid } from "./bitmapFill";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
 import { serpentineOrder } from "./serpentine";
@@ -244,4 +245,17 @@ export function clipChainsToMaskGrid(
   }
 
   return clipped;
+}
+
+/** Clip to copper with spot-sized tolerance — keeps boundary contours that sit on pixel edges. */
+export function clipChainsToMaskGridTolerant(
+  chains: EngraveChain[],
+  mask: BitmapMask,
+  grid: Uint8Array,
+  spotRadius: number,
+): EngraveChain[] {
+  const padPx = Math.max(1, Math.ceil(spotRadius * mask.pixelsPerUnit));
+  const tolerant = dilateBinaryGrid(grid, mask.width, mask.height, padPx, padPx);
+  const clipped = clipChainsToMaskGrid(chains, mask, tolerant);
+  return clipped.length > 0 ? clipped : chains;
 }

@@ -4,6 +4,8 @@ import { maxScanlineIntervalCount } from "./polygonTopology";
 
 export interface EngraveChain {
   points: [number, number][];
+  /** Source element type — used to style CAM preview. */
+  kind?: "trace" | "pad" | "pour";
 }
 
 function roundY(y: number, pitch: number): number {

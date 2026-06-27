@@ -1,187 +1,238 @@
 import type { ImageTree } from "@tracespace/plotter";
 
-import type { BitmapMask } from "./bitmapFill";
-import { orderChainsNearestNeighbor, orderComponentGroupsNearestNeighbor } from "./chainOrdering";
-import { extractExposureGeometry } from "./copperRegions";
-import type { Point } from "./extractGeometry";
-import { resolveRegionStrategy } from "./fillStrategy";
-import { fuseHatchSegments } from "./hatchFusion";
-import type { RasterGridParams } from "./exposurePitch";
-import type { HatchSegment } from "./hatch";
-import { buildMaskComponentFill } from "./maskComponentFill";
-import { paintConnectChains } from "./paintConnect";
+import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
 import { generateConcentricFill } from "./concentric";
+import {
+  countElementsByKind,
+  extractExposureElements,
+  padShapeToPolygon,
+  type PadElement,
+} from "./exposureElements";
+import { boundingBox, polygonMinDimension, type Point } from "./extractGeometry";
+import { generateCircleConcentricFill, generateRectConcentricFill } from "./padFill";
+import type { ExposureCamParams } from "./exposurePitch";
+import { generateHatch, type HatchSegment } from "./hatch";
+import { clipChainsToPolygon, hasConcaveVertices } from "./polygonTopology";
+import { decomposeRegionAtNecks } from "./regionDecompose";
+import { simplifyRdp } from "./simplifyPolygon";
 import { buildSerpentineChains, type EngraveChain } from "./serpentine";
-import { generateVectorHatch } from "./vectorHatch";
+import { generateTraceFill } from "./traceFill";
 
 export interface ExposureFillResult {
   segments: HatchSegment[];
+  /** Toolpaths in plot/Gerber coordinates (Y-up). */
   chains: EngraveChain[];
   travelSegments: HatchSegment[];
   concentricRegions: number;
   serpentineRegions: number;
   gapFillRegions: number;
+  traceRegions: number;
   regionCount: number;
+  ringCount: number;
+  elementCounts: Record<"trace" | "pad" | "pour", number>;
 }
 
 export interface ExposureFillOptions {
-  hatchAngleDeg?: number;
-  hatchPasses?: number;
   margin?: number;
 }
 
-const MIN_MASK_COMPONENTS = 2;
+function expectedRingCount(minDim: number, pitch: number, spotRadius: number): number {
+  const usable = Math.max(0, minDim - spotRadius * 2);
+  return Math.max(1, Math.floor(usable / (pitch * 2)) + 1);
+}
 
-function fillRegionSerpentine(
+function prepareRegionPolygon(region: Point[], pitch: number): Point[] {
+  if (hasConcaveVertices(region)) {
+    return region;
+  }
+  const epsilon = Math.max(pitch * 0.08, 1e-6);
+  const simplified = simplifyRdp(region, epsilon, true);
+  return simplified.length >= 3 ? simplified : region;
+}
+
+function fillPadPolygonConcentric(
   region: Point[],
-  params: RasterGridParams,
-  hatchAngleDeg: number,
-  hatchPasses: number,
+  params: ExposureCamParams,
+  margin: number,
 ): {
-  segments: HatchSegment[];
+  chains: EngraveChain[];
+  ringCount: number;
+} {
+  const prepared = prepareRegionPolygon(region, params.rowStep);
+  const minDim = polygonMinDimension(prepared);
+  const expected = expectedRingCount(minDim, params.rowStep, params.spotRadius);
+
+  let { ringGroups, ringCount } = generateConcentricFill(prepared, {
+    pitch: params.rowStep,
+    margin,
+    spotRadius: params.spotRadius,
+    clipParent: region,
+  });
+
+  if (ringCount < expected && prepared !== region) {
+    const retry = generateConcentricFill(region, {
+      pitch: params.rowStep,
+      margin,
+      spotRadius: params.spotRadius,
+      clipParent: region,
+    });
+    if (retry.ringCount > ringCount) {
+      ringGroups = retry.ringGroups;
+      ringCount = retry.ringCount;
+    }
+  }
+
+  const chains: EngraveChain[] = [];
+  for (const ring of ringGroups) {
+    for (const chain of ring) {
+      if (chain.points.length >= 2) {
+        chains.push({ points: [...chain.points] });
+      }
+    }
+  }
+
+  return { chains: clipChainsToPolygon(chains, region), ringCount };
+}
+
+function fillPad(
+  pad: PadElement,
+  params: ExposureCamParams,
+  margin: number,
+): {
+  chains: EngraveChain[];
+  ringCount: number;
+} {
+  const { shape } = pad;
+
+  if (shape.type === "circle") {
+    return generateCircleConcentricFill(shape.cx, shape.cy, shape.r, params, margin);
+  }
+
+  if (shape.type === "rect") {
+    return generateRectConcentricFill(shape.x, shape.y, shape.xSize, shape.ySize, params, margin);
+  }
+
+  const polygon = padShapeToPolygon(shape);
+  return fillPadPolygonConcentric(polygon, params, margin);
+}
+
+function fillPourHatch(
+  region: Point[],
+  params: ExposureCamParams,
+  margin: number,
+): {
   chains: EngraveChain[];
   travelSegments: HatchSegment[];
 } {
-  const pitch = params.rowStep;
-  const passCount = Math.max(1, Math.min(hatchPasses, 4));
-  const angleStep = 180 / passCount;
-  const passChains: EngraveChain[] = [];
-  const passTravel: HatchSegment[] = [];
-  const allSegments: HatchSegment[] = [];
+  const parts = decomposeRegionAtNecks(region, params.rowStep);
+  const chains: EngraveChain[] = [];
+  const travelSegments: HatchSegment[] = [];
 
-  for (let pass = 0; pass < passCount; pass += 1) {
-    const raw = generateVectorHatch(region, {
-      pitch,
-      angleDeg: hatchAngleDeg + angleStep * pass,
-      endpointBleed: params.endpointBleed,
+  for (const part of parts) {
+    if (part.length < 3) {
+      continue;
+    }
+
+    const bbox = boundingBox([part]);
+    const segments = generateHatch([part], bbox, {
+      linePitch: params.rowStep,
+      margin,
+      union: false,
     });
-    allSegments.push(...raw);
-    const fused = fuseHatchSegments(raw, pitch, params.bridgeGap);
-    const { chains, travelSegments } = buildSerpentineChains(
-      fused,
-      pitch,
+    if (segments.length === 0) {
+      continue;
+    }
+
+    const { chains: partChains, travelSegments: partTravel } = buildSerpentineChains(
+      segments,
+      params.rowStep,
       params.bridgeGap,
-      region,
+      part,
     );
-    passChains.push(...chains);
-    passTravel.push(...travelSegments);
+    chains.push(...clipChainsToPolygon(partChains, part));
+    travelSegments.push(...partTravel);
   }
 
-  const connected = paintConnectChains(passChains, region, {
-    spotRadius: params.spotRadius,
-  });
-
-  return {
-    segments: allSegments,
-    chains: connected.chains,
-    travelSegments: [...passTravel, ...connected.travelSegments],
-  };
-}
-
-/** Plot-tree fallback when render mask is unavailable (headless bench). */
-function buildPlotTreeExposureFill(
-  plotTree: ImageTree,
-  params: RasterGridParams,
-  options: ExposureFillOptions,
-): ExposureFillResult {
-  const hatchAngleDeg = options.hatchAngleDeg ?? 0;
-  const hatchPasses = Math.max(1, Math.min(options.hatchPasses ?? 1, 4));
-  const margin = options.margin ?? 0;
-  const { svgPolygons } = extractExposureGeometry(plotTree, params.rowStep);
-
-  const islandChains: EngraveChain[] = [];
-  const islandTravel: HatchSegment[] = [];
-  const allSegments: HatchSegment[] = [];
-  let concentricRegions = 0;
-  let serpentineRegions = 0;
-
-  for (const region of svgPolygons) {
-    if (region.length < 3) {
-      continue;
-    }
-
-    const strategy = resolveRegionStrategy(region, "auto", params.rowStep);
-
-    if (strategy === "concentric") {
-      const { ringGroups } = generateConcentricFill(region, {
-        pitch: params.rowStep,
-        margin,
-        spotRadius: params.spotRadius,
-      });
-      const islandChainsLocal: EngraveChain[] = [];
-      for (const ring of ringGroups) {
-        const connected = paintConnectChains(ring, region, {
-          spotRadius: params.spotRadius,
-          maxWalk: params.rowStep * 4,
-        });
-        islandChainsLocal.push(...connected.chains);
-        islandTravel.push(...connected.travelSegments);
-      }
-      if (islandChainsLocal.length > 0) {
-        concentricRegions += 1;
-        islandChains.push(...islandChainsLocal);
-        continue;
-      }
-    }
-
-    const { segments, chains, travelSegments } = fillRegionSerpentine(
-      region,
-      params,
-      hatchAngleDeg,
-      hatchPasses,
-    );
-    if (chains.length === 0) {
-      continue;
-    }
-
-    serpentineRegions += 1;
-    allSegments.push(...segments);
-    islandChains.push(...chains);
-    islandTravel.push(...travelSegments);
-  }
-
-  const { chains: orderedChains, travelSegments: orderTravel } =
-    orderChainsNearestNeighbor(islandChains);
-
-  return {
-    segments: allSegments,
-    chains: orderedChains,
-    travelSegments: [...islandTravel, ...orderTravel],
-    concentricRegions,
-    serpentineRegions,
-    gapFillRegions: 0,
-    regionCount: svgPolygons.length,
-  };
+  return { chains, travelSegments };
 }
 
 /**
- * WYSIWYG mask islands (primary) + plot-tree fallback for headless bench.
+ * Type-aware CAM from Gerber plot-tree (not SVG render):
+ * - IMAGE_PATH → centerline + width
+ * - CIRCLE/RECT flash → native dimensions
+ * - REGION / complex polygon → hatch
  */
 export function buildExposureFill(
   plotTree: ImageTree,
-  mask: BitmapMask,
-  params: RasterGridParams,
+  params: ExposureCamParams,
   options: ExposureFillOptions = {},
 ): ExposureFillResult {
-  if (mask.filledPixels < MIN_MASK_COMPONENTS) {
-    return buildPlotTreeExposureFill(plotTree, params, options);
-  }
+  const margin = options.margin ?? 0;
+  const elements = extractExposureElements(plotTree, params.rowStep);
+  const elementCounts = countElementsByKind(elements);
 
-  const fill = buildMaskComponentFill(mask, params, options);
-  if (fill.chains.length === 0) {
-    return buildPlotTreeExposureFill(plotTree, params, options);
+  const componentGroups: EngraveChain[][] = [];
+  const allTravel: HatchSegment[] = [];
+  let concentricRegions = 0;
+  let serpentineRegions = 0;
+  let traceRegions = 0;
+  let ringCount = 0;
+
+  for (const element of elements) {
+    if (element.kind === "trace") {
+      const chains = generateTraceFill(
+        element.centerline,
+        element.width,
+        params,
+        element.closed,
+        { margin },
+      );
+      if (chains.length === 0) {
+        continue;
+      }
+      traceRegions += 1;
+      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
+      continue;
+    }
+
+    if (element.kind === "pad") {
+      const { chains, ringCount: regionRings } = fillPad(element, params, margin);
+      if (chains.length === 0) {
+        continue;
+      }
+      concentricRegions += 1;
+      ringCount += regionRings;
+      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pad" as const })));
+      continue;
+    }
+
+    const polygon = element.polygon;
+    if (polygon.length < 3) {
+      continue;
+    }
+
+    const { chains, travelSegments } = fillPourHatch(polygon, params, margin);
+    if (chains.length === 0) {
+      continue;
+    }
+    serpentineRegions += 1;
+    componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
+    allTravel.push(...travelSegments);
   }
 
   const { chains: orderedChains, travelSegments: orderTravel } =
-    orderComponentGroupsNearestNeighbor(fill.componentGroups);
+    orderComponentGroupsNearestNeighbor(componentGroups);
 
   return {
-    segments: fill.segments,
+    segments: [],
     chains: orderedChains,
-    travelSegments: [...fill.travelSegments, ...orderTravel],
-    concentricRegions: fill.concentricRegions,
-    serpentineRegions: fill.serpentineRegions,
+    travelSegments: [...allTravel, ...orderTravel],
+    concentricRegions,
+    serpentineRegions,
+    traceRegions,
     gapFillRegions: 0,
-    regionCount: fill.componentCount,
+    regionCount: elements.length,
+    ringCount,
+    elementCounts,
   };
 }

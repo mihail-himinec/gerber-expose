@@ -2,7 +2,6 @@ import { stringifySvg } from "@tracespace/core";
 import type { RenderLayersResult } from "@tracespace/core";
 import type { Element } from "hast";
 
-import { injectHatchIntoBoardSvg } from "../cam/hatchOverlay";
 import { mmToPx } from "../viewer/displayScale";
 import type { BoardViewMode } from "../viewer/viewMode";
 import { layerColor } from "./layerColors";
@@ -48,21 +47,19 @@ export function composeBoardSvg(
   viewMode: BoardViewMode,
   visibleLayerIds: Set<string>,
   layerOpacities: Record<string, number> = {},
-  options?: { hatchOverlay?: string; hatchLayerId?: string },
 ): string {
   const { readResult } = project;
   const useComposite =
     viewMode !== "layers" &&
     isFullCompositeVisible(readResult.layers, visibleLayerIds) &&
-    !hasCustomOpacity(readResult.layers, layerOpacities) &&
-    !options?.hatchOverlay;
+    !hasCustomOpacity(readResult.layers, layerOpacities);
 
   if (useComposite) {
     const boardSvg = viewMode === "top" ? project.boardTopSvg : project.boardBottomSvg;
     return prepareDisplaySvg(boardSvg, project.viewBox, project.sourceUnits);
   }
 
-  return composeVisibleLayers(project, viewMode, visibleLayerIds, layerOpacities, options);
+  return composeVisibleLayers(project, viewMode, visibleLayerIds, layerOpacities);
 }
 
 function hasCustomOpacity(layers: Layer[], layerOpacities: Record<string, number>): boolean {
@@ -78,7 +75,6 @@ function composeVisibleLayers(
   viewMode: BoardViewMode,
   visibleLayerIds: Set<string>,
   layerOpacities: Record<string, number>,
-  options?: { hatchOverlay?: string; hatchLayerId?: string },
 ): string {
   const { readResult, layerRenderContent, viewBox, sourceUnits } = project;
   const [, , widthMm, heightMm] = viewBoxToMm(viewBox, sourceUnits);
@@ -118,7 +114,7 @@ function composeVisibleLayers(
   ${body}
 </svg>`;
 
-  return options?.hatchOverlay ? injectHatchIntoBoardSvg(svg, options.hatchOverlay) : svg;
+  return svg;
 }
 
 /** Same mirror as tracespace renderBoard bottom (`translate(w,0) scale(-1,1)` when viewBox.x = 0). */

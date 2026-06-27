@@ -1,10 +1,13 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 
+import type { EngraveChain } from "../lib/cam/serpentine";
 import { boardPixelSize, pxToMm } from "../lib/viewer/displayScale";
 import { viewBoxToMm } from "../lib/gerber/sourceUnits";
 import type { SourceUnits } from "../lib/gerber/sourceUnits";
+import { drawCamOverlay } from "../lib/viewer/camCanvas";
 import { drawViewerGrid } from "../lib/viewer/gridCanvas";
 import { toMm, type DisplayUnit } from "../lib/viewer/units";
+import type { BoardViewMode } from "../lib/viewer/viewMode";
 
 export interface ViewerActions {
   fitView: () => void;
@@ -13,6 +16,11 @@ export interface ViewerActions {
 
 interface BoardViewerProps {
   boardSvg: string;
+  camChains?: EngraveChain[];
+  camOverlayVisible?: boolean;
+  /** Laser spot diameter in Gerber/source units. */
+  camSpotDiameterSource?: number;
+  viewMode?: BoardViewMode;
   viewBox: [number, number, number, number];
   sourceUnits: SourceUnits;
   unit: DisplayUnit;
@@ -31,6 +39,10 @@ const BoardSvgLayer = memo(function BoardSvgLayer({ svg }: { svg: string }) {
 
 export function BoardViewer({
   boardSvg,
+  camChains,
+  camOverlayVisible = false,
+  camSpotDiameterSource,
+  viewMode = "top",
   viewBox,
   sourceUnits,
   unit,
@@ -42,6 +54,7 @@ export function BoardViewer({
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const gridCanvasRef = useRef<HTMLCanvasElement>(null);
+  const camCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const fitScaleRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
@@ -57,13 +70,25 @@ export function BoardViewer({
   const { widthPx, heightPx } = boardPixelSize(viewBox, sourceUnits);
   const stepMm = toMm(gridStep, unit);
 
+  const viewBoxRef = useRef(viewBox);
   const viewBoxMmRef = useRef(viewBoxMm);
   const stepMmRef = useRef(stepMm);
   const widthPxRef = useRef(widthPx);
+  const heightPxRef = useRef(heightPx);
+  const camSpotDiameterSourceRef = useRef(camSpotDiameterSource);
+  const camChainsRef = useRef(camChains ?? []);
+  const camOverlayVisibleRef = useRef(camOverlayVisible);
+  const viewModeRef = useRef(viewMode);
   const flipHorizontalRef = useRef(flipHorizontal);
+  viewBoxRef.current = viewBox;
   viewBoxMmRef.current = viewBoxMm;
   stepMmRef.current = stepMm;
   widthPxRef.current = widthPx;
+  heightPxRef.current = heightPx;
+  camSpotDiameterSourceRef.current = camSpotDiameterSource;
+  camChainsRef.current = camChains ?? [];
+  camOverlayVisibleRef.current = camOverlayVisible;
+  viewModeRef.current = viewMode;
   flipHorizontalRef.current = flipHorizontal;
 
   const onStatusChangeRef = useRef(onStatusChange);
@@ -72,7 +97,8 @@ export function BoardViewer({
   const applyView = useCallback(() => {
     const stage = stageRef.current;
     const content = contentRef.current;
-    const canvas = gridCanvasRef.current;
+    const gridCanvas = gridCanvasRef.current;
+    const camCanvas = camCanvasRef.current;
     if (!stage || !content) {
       return;
     }
@@ -82,9 +108,9 @@ export function BoardViewer({
 
     content.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${totalScale})`;
 
-    if (canvas) {
+    if (gridCanvas) {
       drawViewerGrid(
-        canvas,
+        gridCanvas,
         stage.clientWidth,
         stage.clientHeight,
         pan,
@@ -94,6 +120,31 @@ export function BoardViewer({
         flipHorizontalRef.current,
         widthPxRef.current,
       );
+    }
+
+    if (camCanvas) {
+      const spotSource = camSpotDiameterSourceRef.current;
+      const chains = camChainsRef.current;
+      if (camOverlayVisibleRef.current && spotSource != null && spotSource > 0 && chains.length > 0) {
+        drawCamOverlay(camCanvas, stage.clientWidth, stage.clientHeight, {
+          chains,
+          viewBox: viewBoxRef.current,
+          boardWidthPx: widthPxRef.current,
+          boardHeightPx: heightPxRef.current,
+          spotDiameterSource: spotSource,
+          viewMode: viewModeRef.current,
+          flipHorizontal: flipHorizontalRef.current,
+          pan,
+          totalScale,
+        });
+        camCanvas.style.visibility = "visible";
+      } else {
+        const ctx = camCanvas.getContext("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
+        }
+        camCanvas.style.visibility = "hidden";
+      }
     }
   }, []);
 
@@ -160,7 +211,16 @@ export function BoardViewer({
 
   useEffect(() => {
     applyView();
-  }, [viewBoxMm, stepMm, flipHorizontal, applyView]);
+  }, [
+    viewBoxMm,
+    stepMm,
+    flipHorizontal,
+    camChains,
+    camOverlayVisible,
+    camSpotDiameterSource,
+    viewMode,
+    applyView,
+  ]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -302,6 +362,7 @@ export function BoardViewer({
             </div>
           </div>
         </div>
+        <canvas ref={camCanvasRef} className="viewer-stage-cam" aria-hidden />
       </div>
     </section>
   );

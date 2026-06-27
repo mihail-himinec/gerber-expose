@@ -1065,6 +1065,15 @@ select:focus-visible {
   z-index: 0;
 }
 
+.viewer-stage-cam {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .viewer-content {
   position: absolute;
   top: 0;
@@ -1102,13 +1111,54 @@ select:focus-visible {
   shape-rendering: geometricPrecision;
 }
 
-.viewer-board svg .hatch-overlay {
+.viewer-board svg .hatch-overlay,
+.viewer-board svg .cam-layer {
   pointer-events: none;
 }
 
+.viewer-overlay--cam {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.viewer-overlay--cam svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  shape-rendering: auto;
+}
+
+.viewer-overlay--cam .cam-engrave,
+.viewer-overlay--cam .cam-trace-fill {
+  stroke: #ff4466;
+  stroke-width: var(--cam-stroke-source, 0.004);
+  stroke-opacity: 0.38;
+}
+
+.viewer-overlay--cam .cam-stroke-closed {
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  stroke-miterlimit: 4;
+}
+
+.viewer-overlay--cam .cam-stroke-open {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.viewer-overlay--cam .cam-travel {
+  stroke: #8899aa;
+  stroke-width: calc(var(--cam-stroke-source, 0.004) * 0.65);
+  stroke-dasharray: 4 3;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
 .viewer-board svg .hatch-engrave {
-  opacity: 0.95;
-  filter: drop-shadow(0 0 1px rgba(255, 51, 85, 0.8));
+  opacity: 0.72;
 }
 
 .viewer-board svg .hatch-travel {

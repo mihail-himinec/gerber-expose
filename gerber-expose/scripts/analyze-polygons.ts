@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { read, plot } from "@tracespace/core";
 
-import { buildExposureRegions } from "../src/lib/cam/copperRegions.ts";
+import { buildExposureIslands } from "../src/lib/cam/copperRegions.ts";
 import { extractLayerPolygonsFromPlot } from "../src/lib/cam/extractGeometry.ts";
 import { pitchFromSpot } from "../src/lib/cam/exposurePitch.ts";
 
@@ -19,7 +19,7 @@ const tree = plotResult.plotTreesById[top.id];
 
 const raw = extractLayerPolygonsFromPlot(tree);
 const pitchIn = pitchFromSpot(0.1, 0.45) / 25.4;
-const regions = buildExposureRegions(raw, pitchIn);
+const regions = buildExposureIslands(raw, pitchIn);
 
 console.log({
   rawPolygons: raw.length,

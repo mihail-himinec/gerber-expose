@@ -9,7 +9,7 @@ import {
   maxScanlineIntervalCount,
 } from "./polygonTopology";
 
-const MIN_PART_AREA_FACTOR = 6;
+const MIN_PART_AREA_FACTOR = 3;
 
 function splitDistances(polygon: Point[], pitch: number): number[] {
   const cappedWidth = Math.min(polygonMinDimension(polygon), pitch * 6);

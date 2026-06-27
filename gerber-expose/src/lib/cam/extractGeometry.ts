@@ -38,6 +38,53 @@ export function plotPolygonsToSvg(polygons: Point[][]): Point[][] {
   return polygons.map((polygon) => polygon.map(([x, y]) => [x, -y] as Point));
 }
 
+export function plotPointsToSvg(points: Point[]): Point[] {
+  return points.map(([x, y]) => [x, -y] as Point);
+}
+
+export function pathCenterlineFromSegments(segments: PathSegment[]): Point[] {
+  const subchains = pathSubchainsFromSegments(segments);
+  return subchains[0] ?? [];
+}
+
+export function regionPolygonFromSegments(segments: PathSegment[]): Point[] {
+  return segmentsToPolygon(segments);
+}
+
+export function pathIsClosed(centerline: Point[], width: number): boolean {
+  return (
+    centerline.length >= 3 &&
+    distance(centerline[0], centerline[centerline.length - 1]) <= Math.max(width * 0.05, 0.0002)
+  );
+}
+
+export function shapeToPolygon(shape: Shape): Point[] | null {
+  switch (shape.type) {
+    case CIRCLE:
+      return approximateCircle(shape.cx, shape.cy, shape.r, circleSteps(shape.r));
+    case RECTANGLE: {
+      const x2 = shape.x + shape.xSize;
+      const y2 = shape.y + shape.ySize;
+      return [
+        [shape.x, shape.y],
+        [x2, shape.y],
+        [x2, y2],
+        [shape.x, y2],
+      ];
+    }
+    case POLYGON:
+      return shape.points.length >= 3
+        ? shape.points.map(([x, y]) => [x, y] as Point)
+        : null;
+    case OUTLINE: {
+      const closed = segmentsToPolygon(shape.segments);
+      return closed.length >= 3 ? closed : null;
+    }
+    default:
+      return null;
+  }
+}
+
 /** @deprecated Use extractLayerPolygonsFromPlot */
 export function extractCopperPolygons(tree: ImageTree): Point[][] {
   return extractLayerPolygonsFromPlot(tree);
@@ -67,21 +114,24 @@ function appendRegionPolygons(region: ImageRegion, polygons: Point[][]): void {
 function appendPathPolygon(path: ImagePath, polygons: Point[][]): void {
   const width = Math.max(path.width, 0.01);
   const half = width / 2;
-  const points = segmentsToPoints(path.segments);
-  if (points.length < 2) {
-    return;
+  const subchains = pathSubchainsFromSegments(path.segments);
+
+  for (const points of subchains) {
+    if (points.length < 2) {
+      continue;
+    }
+
+    const closed =
+      points.length >= 3 &&
+      distance(points[0], points[points.length - 1]) <= Math.max(width * 0.05, 0.0002);
+
+    if (closed) {
+      polygons.push(closePolygon(points));
+      continue;
+    }
+
+    polygons.push(...bufferOpenPolyline(points, half));
   }
-
-  const closed =
-    points.length >= 3 &&
-    distance(points[0], points[points.length - 1]) <= Math.max(width * 0.05, 0.0002);
-
-  if (closed) {
-    polygons.push(closePolygon(points));
-    return;
-  }
-
-  polygons.push(...bufferOpenPolyline(points, half));
 }
 
 function appendShapePolygons(shape: Shape, polygons: Point[][]): void {
@@ -120,29 +170,62 @@ function appendShapePolygons(shape: Shape, polygons: Point[][]): void {
 }
 
 function circleSteps(radius: number): number {
-  return Math.max(16, Math.min(64, Math.ceil(radius * ARC_STEPS * 8)));
+  return Math.max(24, Math.min(96, Math.ceil(radius * ARC_STEPS * 12)));
 }
 
 function segmentsToPoints(segments: PathSegment[]): Point[] {
+  return pathSubchainsFromSegments(segments).flat();
+}
+
+/**
+ * Split plot path at pen-up gaps. Each subchain is one continuous Gerber stroke.
+ * Without this, disjoint D01 chains become phantom lines through voids.
+ */
+export function pathSubchainsFromSegments(
+  segments: PathSegment[],
+  gapTolerance = 0.0008,
+): Point[][] {
   if (segments.length === 0) {
     return [];
   }
 
-  const points: Point[] = [[segments[0].start[0], segments[0].start[1]]];
+  const chains: Point[][] = [];
+  let current: Point[] = [];
+
+  const flush = (): void => {
+    if (current.length >= 2) {
+      chains.push(current);
+    }
+    current = [];
+  };
 
   for (const segment of segments) {
+    const start: Point = [segment.start[0], segment.start[1]];
+
+    if (current.length === 0) {
+      current.push(start);
+    } else {
+      const last = current[current.length - 1];
+      if (distance(last, start) > gapTolerance) {
+        flush();
+        current.push(start);
+      } else if (distance(last, start) > 0.0005) {
+        current.push(start);
+      }
+    }
+
     if (segment.type === LINE) {
-      points.push([segment.end[0], segment.end[1]]);
+      current.push([segment.end[0], segment.end[1]]);
       continue;
     }
 
-    const arcPoints = approximateArc(segment);
-    for (const point of arcPoints) {
-      points.push(point);
+    for (const point of approximateArc(segment)) {
+      current.push(point);
     }
   }
 
-  return dedupePoints(points);
+  flush();
+  return chains;
 }
 
 function segmentsToPolygon(segments: PathSegment[]): Point[] {
@@ -196,20 +279,6 @@ function approximateCircle(cx: number, cy: number, r: number, steps: number): Po
     points.push([cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]);
   }
   return points;
-}
-
-function dedupePoints(points: Point[]): Point[] {
-  if (points.length === 0) {
-    return points;
-  }
-
-  const result: Point[] = [points[0]];
-  for (let i = 1; i < points.length; i += 1) {
-    if (distance(points[i], result[result.length - 1]) > 0.0005) {
-      result.push(points[i]);
-    }
-  }
-  return result;
 }
 
 function distance(a: Position | Point, b: Position | Point): number {

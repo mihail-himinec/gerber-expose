@@ -19,9 +19,9 @@ interface ExposurePanelProps {
   onShowHatch: () => void;
   showHatch: boolean;
   exposureLayerMismatch?: boolean;
-  showHatchLegend?: boolean;
   generating?: boolean;
   statusMessage?: string | null;
+  previewStale?: boolean;
   disabled?: boolean;
 }
 
@@ -40,9 +40,9 @@ export function ExposurePanel({
   onShowHatch,
   showHatch,
   exposureLayerMismatch = false,
-  showHatchLegend = false,
   generating = false,
   statusMessage = null,
+  previewStale = false,
   disabled = false,
 }: ExposurePanelProps) {
   return (
@@ -51,10 +51,9 @@ export function ExposurePanel({
         <h2>Экспонирование</h2>
       </header>
 
-      <p className="exposure-notice exposure-notice--info">
-        WYSIWYG CAM: обводка контура (kerf) → концентрические кольца с перекрытием пятна. Без
-        штриховки.
-      </p>
+      {previewStale && !generating ? (
+        <p className="exposure-notice">Обновление траектории…</p>
+      ) : null}
 
       <Field label="Слой для G-code">
         <Select
@@ -102,36 +101,6 @@ export function ExposurePanel({
             value={settings.linePitch}
             disabled={settings.autoPitch}
             onChange={(e) => onChange({ linePitch: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label="Угол змейки, ° (fallback)">
-          <Input
-            type="number"
-            min={0}
-            max={180}
-            step={5}
-            value={settings.hatchAngleDeg}
-            onChange={(e) => onChange({ hatchAngleDeg: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label="Проходов штриховки (fallback)">
-          <Input
-            type="number"
-            min={1}
-            max={4}
-            step={1}
-            value={settings.hatchPasses}
-            onChange={(e) => onChange({ hatchPasses: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label="Raster DPI">
-          <Input
-            type="number"
-            min={100}
-            max={1200}
-            step={50}
-            value={settings.rasterDpi}
-            onChange={(e) => onChange({ rasterDpi: Number(e.target.value) })}
           />
         </Field>
         <Field label="Feed, mm/min">
@@ -191,15 +160,6 @@ export function ExposurePanel({
       {exposureLayerMismatch ? (
         <p className="exposure-notice">
           Слой экспонирования не совпадает с видом платы — траектория может не совпасть с картинкой.
-        </p>
-      ) : null}
-
-      {showHatchLegend ? (
-        <p className="exposure-legend">
-          <span className="exposure-legend__engrave">
-            Красные линии — траектория гравировки (1 px на экране)
-          </span>
-          <span className="exposure-legend__travel">Серый пунктир — G0 между цепочками</span>
         </p>
       ) : null}
 

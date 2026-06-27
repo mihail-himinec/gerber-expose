@@ -1,11 +1,13 @@
-import type { PlotResult, RenderLayersResult } from "@tracespace/core";
-import type { Element } from "hast";
+import type { PlotResult } from "@tracespace/core";
 
-import { rasterizeLayerToMask } from "./bitmapFill";
 import { buildExposureFill } from "./exposureFill";
+import {
+  extractExposureElements,
+  type ExposureElement,
+} from "./exposureElements";
 import type { SourceUnits } from "../gerber/sourceUnits";
 import { mmToSourceUnits, sourceUnitsToMm, viewBoxToMm } from "../gerber/sourceUnits";
-import { buildRasterGridParams, pitchFromSpot } from "./exposurePitch";
+import { buildExposureCamParams, pitchFromSpot } from "./exposurePitch";
 import { buildExposureGcodeFromChains, type ExposureGcodeSettings, type GcodeJob } from "./gcode";
 import type { HatchSegment } from "./hatch";
 import { countEngraveLines } from "./serpentine";
@@ -16,15 +18,20 @@ export interface ExposurePlanSettings extends ExposureGcodeSettings {
   autoPitch: boolean;
   spotDiameterMm: number;
   overlapRatio: number;
-  rasterDpi: number;
   margin: number;
-  hatchAngleDeg: number;
-  hatchPasses: number;
+}
+
+export interface TracePreviewStroke {
+  centerline: Point[];
+  width: number;
+  closed: boolean;
 }
 
 export interface ExposurePlan {
   toolpathChains: EngraveChain[];
   displayChains: EngraveChain[];
+  /** Gerber stroke footprints for preview (one subchain = one stroke). */
+  displayTraceStrokes: TracePreviewStroke[];
   travelDisplaySegments: HatchSegment[];
   engraveLineCount: number;
   job: GcodeJob;
@@ -32,18 +39,14 @@ export interface ExposurePlan {
     sourceUnits: SourceUnits;
     pitchMm: number;
     pitchSource: number;
-    pixelsPerUnit: number;
-    maskWidth: number;
-    maskHeight: number;
-    filledPixels: number;
-    copperFillPct: number;
     maxLineMm: number;
     medianLineMm: number;
     concentricRegions: number;
-    rasterRegions: number;
-    gapFillRegions: number;
     serpentineRegions: number;
+    gapFillRegions: number;
+    traceRegions: number;
     regionCount: number;
+    ringCount: number;
   };
 }
 
@@ -101,80 +104,103 @@ function flipYChains(chains: EngraveChain[]): EngraveChain[] {
   }));
 }
 
-/** WYSIWYG exposure: render layer → bitmap → scanlines → G-code. */
-export async function planExposureFromLayer(
+function flipYSegments(segments: HatchSegment[]): HatchSegment[] {
+  return segments.map((segment) => ({
+    x1: segment.x1,
+    y1: -segment.y1,
+    x2: segment.x2,
+    y2: -segment.y2,
+  }));
+}
+
+function flipYPoints(points: Point[]): Point[] {
+  return points.map(([x, y]) => [x, -y] as Point);
+}
+
+function traceStrokesForDisplay(elements: ExposureElement[]): TracePreviewStroke[] {
+  return elements
+    .filter((element): element is Extract<ExposureElement, { kind: "trace" }> => element.kind === "trace")
+    .map((trace) => ({
+      centerline: flipYPoints(trace.centerline),
+      width: trace.width,
+      closed: trace.closed,
+    }));
+}
+
+/** Vector exposure from plot-tree (Gerber geometry) — no bitmap raster. */
+export function planExposureFromLayer(
   plotResult: PlotResult,
-  renderLayersResult: RenderLayersResult,
   layerId: string,
   viewBox: [number, number, number, number],
   sourceUnits: SourceUnits,
   settings: Partial<ExposurePlanSettings>,
-): Promise<ExposurePlan> {
+): ExposurePlan {
   const tree = plotResult.plotTreesById[layerId];
-  const render = renderLayersResult.rendersById[layerId] as Element | undefined;
   if (!tree) {
     throw new Error("Слой не найден в plotResult");
-  }
-  if (!render) {
-    throw new Error("Слой не найден в renderLayersResult");
   }
 
   const units = sourceUnits;
   const pitchMm = resolvePitchMm(settings);
   const spotMm = settings.spotDiameterMm ?? 0.1;
-  const rasterDpi = settings.rasterDpi ?? 800;
   const pitch = mmToSourceUnits(pitchMm, units);
   const spot = mmToSourceUnits(spotMm, units);
 
-  const rasterParams = buildRasterGridParams(viewBox, units, pitch, spot, rasterDpi);
-  const mask = await rasterizeLayerToMask(render, viewBox, rasterParams.pixelsPerUnit);
-  const fill = buildExposureFill(tree, mask, rasterParams, {
-    hatchAngleDeg: settings.hatchAngleDeg ?? 0,
-    hatchPasses: settings.hatchPasses ?? 1,
+  const camParams = buildExposureCamParams(pitch, spot);
+  const elements = extractExposureElements(tree, pitch);
+  const fill = buildExposureFill(tree, camParams, {
     margin: settings.margin ?? 0,
   });
   if (fill.chains.length === 0) {
-    throw new Error("Нет линий экспонирования — уменьшите шаг или увеличьте Raster DPI");
+    throw new Error("Нет линий экспонирования — проверьте слой и параметры пятна/шага");
   }
 
   const boardWidthMm = viewBoxToMm(viewBox, units)[2];
-  const lineStats = analyzeSegments(
-    fill.segments.length > 0 ? fill.segments : chainSegments(fill.chains),
-    units,
-    boardWidthMm,
-  );
-  const copperFillPct = (mask.filledPixels / (mask.width * mask.height)) * 100;
+  const plotChains = fill.chains;
+  const lineStats = analyzeSegments(chainSegments(plotChains), units, boardWidthMm);
 
-  const displayChains = fill.chains;
-  const plotChains = flipYChains(fill.chains);
+  const displayChains = flipYChains(plotChains);
+  const displayTraceStrokes = traceStrokesForDisplay(elements);
   const job = buildExposureGcodeFromChains(chainsToMm(plotChains, units), settings);
 
   return {
     toolpathChains: plotChains,
     displayChains,
-    travelDisplaySegments: fill.travelSegments,
+    displayTraceStrokes,
+    travelDisplaySegments: flipYSegments(fill.travelSegments),
     engraveLineCount: countEngraveLines(displayChains),
     job,
     debug: {
       sourceUnits: units,
       pitchMm,
       pitchSource: pitch,
-      pixelsPerUnit: mask.pixelsPerUnit,
-      maskWidth: mask.width,
-      maskHeight: mask.height,
-      filledPixels: mask.filledPixels,
-      copperFillPct,
       maxLineMm: lineStats.maxLineMm,
       medianLineMm: lineStats.medianLineMm,
       concentricRegions: fill.concentricRegions,
-      rasterRegions: fill.serpentineRegions,
-      gapFillRegions: fill.gapFillRegions,
       serpentineRegions: fill.serpentineRegions,
+      gapFillRegions: fill.gapFillRegions,
+      traceRegions: fill.traceRegions,
       regionCount: fill.regionCount,
+      ringCount: fill.ringCount,
     },
   };
 }
 
 export function effectiveLinePitchMm(settings: Partial<ExposurePlanSettings>): number {
   return resolvePitchMm(settings);
+}
+
+/** Settings that change exposure geometry (for live preview refresh). */
+export function exposureGeometryFingerprint(
+  layerId: string,
+  settings: Partial<ExposurePlanSettings>,
+): string {
+  return JSON.stringify({
+    layerId,
+    linePitch: settings.linePitch,
+    autoPitch: settings.autoPitch,
+    spotDiameterMm: settings.spotDiameterMm,
+    overlapRatio: settings.overlapRatio,
+    margin: settings.margin,
+  });
 }

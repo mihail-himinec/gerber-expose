@@ -21,7 +21,7 @@ export function generateHatch(
   bbox: { minX: number; minY: number; maxX: number; maxY: number },
   options: HatchOptions,
 ): HatchSegment[] {
-  const pitch = Math.max(options.linePitch, 0.01);
+  const pitch = Math.max(options.linePitch, 1e-6);
   const margin = options.margin;
   const useUnion = options.union !== false;
   const sources = useUnion ? unionPolygons(polygons) : polygons.filter((poly) => poly.length >= 3);
