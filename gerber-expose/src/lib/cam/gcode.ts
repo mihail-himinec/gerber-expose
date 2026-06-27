@@ -1,4 +1,4 @@
-import type { HatchSegment } from "./hatch";
+import type { EngraveChain } from "./serpentine";
 
 export interface ExposureGcodeSettings {
   feedRate: number;
@@ -13,47 +13,63 @@ export interface GcodeJob {
   gcode: string;
   lineCount: number;
   segmentCount: number;
+  chainCount: number;
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
 }
 
 const DEFAULT_SETTINGS: ExposureGcodeSettings = {
-  feedRate: 1500,
+  feedRate: 3000,
   laserPower: 800,
-  travelFeed: 6000,
-  useDynamicPower: true,
+  travelFeed: 8000,
+  useDynamicPower: false,
   sMax: 1000,
   header: ["G21", "G90", "G94"],
 };
 
-export function buildExposureGcode(
-  segments: HatchSegment[],
+/** Emit G-code from optimized engrave chains — laser toggles once per chain, not per line. */
+export function buildExposureGcodeFromChains(
+  chains: EngraveChain[],
   settings: Partial<ExposureGcodeSettings> = {},
 ): GcodeJob {
   const cfg = { ...DEFAULT_SETTINGS, ...settings };
   const power = clamp(Math.round(cfg.laserPower), 0, cfg.sMax);
+  const laserOn = cfg.useDynamicPower ? "M4" : "M3";
 
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
+  let segmentCount = 0;
 
-  const lines: string[] = [
-    ...cfg.header,
-    cfg.useDynamicPower ? "M4 S0" : "M3 S0",
-  ];
+  const lines: string[] = [...cfg.header, `${laserOn} S0`];
 
-  for (const segment of segments) {
-    minX = Math.min(minX, segment.x1, segment.x2);
-    minY = Math.min(minY, segment.y1, segment.y2);
-    maxX = Math.max(maxX, segment.x1, segment.x2);
-    maxY = Math.max(maxY, segment.y1, segment.y2);
+  for (const chain of chains) {
+    if (chain.points.length < 2) {
+      continue;
+    }
 
-    lines.push(
-      `G0 X${fmt(segment.x1)} Y${fmt(segment.y1)} F${cfg.travelFeed}`,
-      `${cfg.useDynamicPower ? "M4" : "M3"} S${power}`,
-      `G1 X${fmt(segment.x2)} Y${fmt(segment.y2)} S${power} F${cfg.feedRate}`,
-      `${cfg.useDynamicPower ? "M4" : "M3"} S0`,
-    );
+    const [sx, sy] = chain.points[0];
+    lines.push(`G0 X${fmt(sx)} Y${fmt(sy)} F${cfg.travelFeed}`);
+    lines.push(`${laserOn} S${power}`);
+
+    for (let i = 1; i < chain.points.length; i += 1) {
+      const [x, y] = chain.points[i];
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+      segmentCount += 1;
+      lines.push(`G1 X${fmt(x)} Y${fmt(y)} S${power} F${cfg.feedRate}`);
+    }
+
+    for (const [x, y] of chain.points) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
+
+    lines.push(`${laserOn} S0`);
   }
 
   lines.push("M5", "G0 X0 Y0");
@@ -61,7 +77,8 @@ export function buildExposureGcode(
   return {
     gcode: lines.join("\n"),
     lineCount: lines.length,
-    segmentCount: segments.length,
+    segmentCount,
+    chainCount: chains.filter((chain) => chain.points.length >= 2).length,
     bounds: {
       minX: Number.isFinite(minX) ? minX : 0,
       minY: Number.isFinite(minY) ? minY : 0,

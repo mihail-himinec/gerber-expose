@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import "./App.css";
 import { AppStatusBar } from "./components/AppStatusBar";
@@ -13,11 +13,22 @@ import { StartScreen } from "./components/StartScreen";
 import { ViewSideIsland } from "./components/ViewSideIsland";
 import { ViewerToolsIsland, type ViewerTool } from "./components/ViewerToolsIsland";
 import type { BoardViewMode } from "./lib/viewer/viewMode";
+import type { HatchSegment } from "./lib/cam/hatch";
+import type { EngraveChain } from "./lib/cam/serpentine";
 import { planExposureFromLayer, type ExposurePlanSettings } from "./lib/cam/exposure";
-import { buildHatchOverlaySvg } from "./lib/cam/hatchOverlay";
+import { buildHatchOverlayGroup } from "./lib/cam/hatchOverlay";
 import type { GcodeJob } from "./lib/cam/gcode";
 import { composeBoardSvg } from "./lib/gerber/composeBoard";
+import {
+  boardLayerIdsForHatchPreview,
+  exposureLayerMatchesView,
+  exposableLayers,
+  isExposableLayer,
+  pickExposureLayerForView,
+  pickExposureLayerForViewChange,
+} from "./lib/gerber/exposureLayer";
 import { downloadText, loadGerberFiles } from "./lib/gerber/loadGerber";
+import { detectSourceUnits } from "./lib/gerber/sourceUnits";
 import { fetchSampleFiles } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import {
@@ -29,12 +40,18 @@ import {
 } from "./lib/viewer/units";
 
 const DEFAULT_SETTINGS: ExposurePlanSettings = {
-  linePitch: 0.08,
+  linePitch: 0.065,
+  autoPitch: true,
+  spotDiameterMm: 0.1,
+  overlapRatio: 0.3,
+  rasterDpi: 800,
   margin: 0,
-  feedRate: 1500,
+  hatchAngleDeg: 0,
+  hatchPasses: 1,
+  feedRate: 3000,
   laserPower: 800,
-  travelFeed: 6000,
-  useDynamicPower: true,
+  travelFeed: 8000,
+  useDynamicPower: false,
   sMax: 1000,
   header: ["G21", "G90", "G94"],
 };
@@ -51,10 +68,13 @@ function App() {
   const [exposureLayerId, setExposureLayerId] = useState<string | null>(null);
   const [settings, setSettings] = useState<ExposurePlanSettings>(DEFAULT_SETTINGS);
   const [job, setJob] = useState<GcodeJob | null>(null);
-  const [hatchCount, setHatchCount] = useState(0);
-  const [polygonCount, setPolygonCount] = useState(0);
-  const [hatchOverlaySvg, setHatchOverlaySvg] = useState<string | null>(null);
+  const [engraveLineCount, setEngraveLineCount] = useState(0);
+  const [chainCount, setChainCount] = useState(0);
+  const [displayChains, setDisplayChains] = useState<EngraveChain[]>([]);
+  const [travelDisplaySegments, setTravelDisplaySegments] = useState<HatchSegment[]>([]);
   const [showHatch, setShowHatch] = useState(false);
+  const [generatingExposure, setGeneratingExposure] = useState(false);
+  const [exposureStatus, setExposureStatus] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<BoardViewMode>("top");
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>("mm");
   const [gridStep, setGridStep] = useState(defaultGridStep("mm"));
@@ -87,14 +107,15 @@ function App() {
       setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
       setLayerOpacities({});
 
-      const defaultCopper =
-        loaded.readResult.layers.find((layer) => layer.type === "copper")?.id ?? null;
+      const defaultCopper = pickExposureLayerForView(loaded.readResult.layers, "top");
       setExposureLayerId(defaultCopper);
       setJob(null);
-      setHatchCount(0);
-      setPolygonCount(0);
-      setHatchOverlaySvg(null);
+      setEngraveLineCount(0);
+      setChainCount(0);
+      setDisplayChains([]);
+      setTravelDisplaySegments([]);
       setShowHatch(false);
+      setExposureStatus(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось загрузить Gerber");
     } finally {
@@ -112,14 +133,15 @@ function App() {
       setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
       setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
       setLayerOpacities({});
-      const defaultCopper =
-        loaded.readResult.layers.find((layer) => layer.type === "copper")?.id ?? null;
+      const defaultCopper = pickExposureLayerForView(loaded.readResult.layers, "top");
       setExposureLayerId(defaultCopper);
       setJob(null);
-      setHatchCount(0);
-      setPolygonCount(0);
-      setHatchOverlaySvg(null);
+      setEngraveLineCount(0);
+      setChainCount(0);
+      setDisplayChains([]);
+      setTravelDisplaySegments([]);
       setShowHatch(false);
+      setExposureStatus(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось загрузить пример");
     } finally {
@@ -127,22 +149,85 @@ function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!project || viewMode === "layers") {
+      return;
+    }
+
+    setExposureLayerId((current) =>
+      pickExposureLayerForViewChange(project.readResult.layers, current, viewMode),
+    );
+  }, [project, viewMode]);
+
+  const prevExposureLayerIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      prevExposureLayerIdRef.current !== null &&
+      prevExposureLayerIdRef.current !== exposureLayerId
+    ) {
+      setJob(null);
+      setEngraveLineCount(0);
+      setChainCount(0);
+      setDisplayChains([]);
+      setTravelDisplaySegments([]);
+      setShowHatch(false);
+      setExposureStatus(null);
+    }
+    prevExposureLayerIdRef.current = exposureLayerId;
+  }, [exposureLayerId]);
+
   const boardVisibleLayerIds = useMemo(() => {
-    if (!showHatch || !exposureLayerId || !hatchOverlaySvg) {
+    if (!project || !showHatch || !exposureLayerId || displayChains.length === 0) {
       return visibleLayerIds;
     }
 
-    const next = new Set(visibleLayerIds);
-    next.delete(exposureLayerId);
-    return next;
-  }, [visibleLayerIds, showHatch, exposureLayerId, hatchOverlaySvg]);
+    return boardLayerIdsForHatchPreview(
+      project.readResult.layers,
+      visibleLayerIds,
+      exposureLayerId,
+      viewMode,
+    );
+  }, [project, showHatch, exposureLayerId, displayChains.length, visibleLayerIds, viewMode]);
 
   const boardSvg = useMemo(() => {
     if (!project) {
       return "";
     }
-    return composeBoardSvg(project, viewMode, boardVisibleLayerIds, layerOpacities);
-  }, [project, viewMode, boardVisibleLayerIds, layerOpacities]);
+
+    const hatchGroup =
+      showHatch && displayChains.length > 0
+        ? buildHatchOverlayGroup({
+            chains: displayChains,
+            travel: travelDisplaySegments,
+          })
+        : undefined;
+
+    return composeBoardSvg(project, viewMode, boardVisibleLayerIds, layerOpacities, {
+      hatchOverlay: hatchGroup,
+    });
+  }, [
+    project,
+    viewMode,
+    boardVisibleLayerIds,
+    layerOpacities,
+    showHatch,
+    displayChains,
+    travelDisplaySegments,
+    exposureLayerId,
+    settings.spotDiameterMm,
+    project?.sourceUnits,
+  ]);
+
+  const exposureLayerMismatch = useMemo(() => {
+    if (!project) {
+      return false;
+    }
+    return !exposureLayerMatchesView(
+      project.readResult.layers,
+      exposureLayerId,
+      viewMode,
+    );
+  }, [project, exposureLayerId, viewMode]);
 
   function toggleLayerVisibility(layerId: string) {
     setVisibleLayerIds((prev) => {
@@ -170,7 +255,7 @@ function App() {
   function selectLayer(layerId: string) {
     setSelectedLayerId(layerId);
     const layer = project?.readResult.layers.find((item) => item.id === layerId);
-    if (layer?.type === "copper") {
+    if (layer && isExposableLayer(layer)) {
       setExposureLayerId(layerId);
     }
   }
@@ -179,24 +264,57 @@ function App() {
     setLayerOpacities((prev) => ({ ...prev, [layerId]: opacity }));
   }
 
-  function handleGenerate() {
+  async function handleGenerate() {
     if (!project || !exposureLayerId) {
-      setError("Выберите copper-слой для экспонирования");
+      setError("Выберите слой для экспонирования (медь, маска, шелк…)");
       return;
     }
 
+    const exposureLayer = project.readResult.layers.find((layer) => layer.id === exposureLayerId);
+    if (!exposureLayer || !isExposableLayer(exposureLayer)) {
+      setError("Этот слой нельзя экспонировать — выберите медь, маску, шелк или пасту");
+      return;
+    }
+
+    setGeneratingExposure(true);
+    setExposureStatus("Генерация траектории…");
+    setError(null);
+
     try {
-      const plan = planExposureFromLayer(project.plotResult, exposureLayerId, settings);
-      setJob(plan.job);
-      setHatchCount(plan.hatchSegments.length);
-      setPolygonCount(plan.polygons.length);
-      setHatchOverlaySvg(
-        buildHatchOverlaySvg(project.viewBox, project.sourceUnits, plan.hatchSegments),
+      const sourceUnits = detectSourceUnits(
+        project.plotResult,
+        project.readResult,
+        project.viewBox,
       );
+      const plan = await planExposureFromLayer(
+        project.plotResult,
+        project.renderLayersResult,
+        exposureLayerId,
+        project.viewBox,
+        sourceUnits,
+        settings,
+      );
+      setJob(plan.job);
+      setEngraveLineCount(plan.engraveLineCount);
+      setChainCount(plan.job.chainCount);
+      setDisplayChains(plan.displayChains);
+      setTravelDisplaySegments(plan.travelDisplaySegments);
       setShowHatch(true);
-      setError(null);
+      setExposureStatus(
+        `Готово: ${plan.engraveLineCount} линий · конц. ${plan.debug.concentricRegions} · змейка ${plan.debug.serpentineRegions} · gap ${plan.debug.gapFillRegions}`,
+      );
     } catch (err) {
+      setJob(null);
+      setEngraveLineCount(0);
+      setChainCount(0);
+      setDisplayChains([]);
+      setTravelDisplaySegments([]);
+      setShowHatch(false);
+      setExposureStatus(null);
+      setExposureStatus(null);
       setError(err instanceof Error ? err.message : "Ошибка генерации G-code");
+    } finally {
+      setGeneratingExposure(false);
     }
   }
 
@@ -256,6 +374,7 @@ function App() {
               layers={project.readResult.layers}
               visibleLayerIds={visibleLayerIds}
               selectedLayerId={selectedLayerId}
+              exposureLayerId={exposureLayerId}
               layerOpacities={layerOpacities}
               onToggleVisibility={toggleLayerVisibility}
               onShowAll={showAllLayers}
@@ -276,7 +395,6 @@ function App() {
             />
             <BoardViewer
               boardSvg={boardSvg}
-              hatchOverlay={showHatch ? hatchOverlaySvg ?? undefined : undefined}
               viewBox={project.viewBox}
               sourceUnits={project.sourceUnits}
               unit={displayUnit}
@@ -294,13 +412,25 @@ function App() {
             <ExposurePanel
               settings={settings}
               job={job}
-              hatchCount={hatchCount}
-              polygonCount={polygonCount}
+              engraveLineCount={engraveLineCount}
+              chainCount={chainCount}
+              effectivePitchMm={
+                settings.autoPitch
+                  ? settings.spotDiameterMm * (1 - settings.overlapRatio)
+                  : settings.linePitch
+              }
+              exposureLayers={exposableLayers(project.readResult.layers)}
+              exposureLayerId={exposureLayerId}
+              onExposureLayerChange={setExposureLayerId}
               onChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
               onGenerate={handleGenerate}
               onDownload={handleDownload}
               onShowHatch={() => setShowHatch((prev) => !prev)}
               showHatch={showHatch}
+              exposureLayerMismatch={exposureLayerMismatch}
+              showHatchLegend={showHatch && engraveLineCount > 0}
+              generating={generatingExposure}
+              statusMessage={exposureStatus}
               disabled={!project}
             />
 
@@ -314,9 +444,13 @@ function App() {
         cursor={viewerCursor}
         zoom={project ? viewerZoom : 100}
         message={
-          project
-            ? "Готово"
-            : "Готово — перетащите Gerber файлы для начала"
+          generatingExposure
+            ? (exposureStatus ?? "Генерация G-code…")
+            : project
+              ? exposureStatus
+                ? `Экспонирование: ${engraveLineCount} линий`
+                : "Готово"
+              : "Готово — перетащите Gerber файлы для начала"
         }
       />
     </main>

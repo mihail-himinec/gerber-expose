@@ -13,7 +13,7 @@
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "@tracespace/core": "^5.0.0-alpha.0",
-    "js-clipper": "^1.0.1",
+    "clipper2-ts": "^2.0.1-17",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

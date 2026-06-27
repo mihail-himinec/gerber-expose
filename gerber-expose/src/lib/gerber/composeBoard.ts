@@ -2,6 +2,7 @@ import { stringifySvg } from "@tracespace/core";
 import type { RenderLayersResult } from "@tracespace/core";
 import type { Element } from "hast";
 
+import { injectHatchIntoBoardSvg } from "../cam/hatchOverlay";
 import { mmToPx } from "../viewer/displayScale";
 import type { BoardViewMode } from "../viewer/viewMode";
 import { layerColor } from "./layerColors";
@@ -47,19 +48,21 @@ export function composeBoardSvg(
   viewMode: BoardViewMode,
   visibleLayerIds: Set<string>,
   layerOpacities: Record<string, number> = {},
+  options?: { hatchOverlay?: string; hatchLayerId?: string },
 ): string {
   const { readResult } = project;
   const useComposite =
     viewMode !== "layers" &&
     isFullCompositeVisible(readResult.layers, visibleLayerIds) &&
-    !hasCustomOpacity(readResult.layers, layerOpacities);
+    !hasCustomOpacity(readResult.layers, layerOpacities) &&
+    !options?.hatchOverlay;
 
   if (useComposite) {
     const boardSvg = viewMode === "top" ? project.boardTopSvg : project.boardBottomSvg;
     return prepareDisplaySvg(boardSvg, project.viewBox, project.sourceUnits);
   }
 
-  return composeVisibleLayers(project, viewMode, visibleLayerIds, layerOpacities);
+  return composeVisibleLayers(project, viewMode, visibleLayerIds, layerOpacities, options);
 }
 
 function hasCustomOpacity(layers: Layer[], layerOpacities: Record<string, number>): boolean {
@@ -75,9 +78,9 @@ function composeVisibleLayers(
   viewMode: BoardViewMode,
   visibleLayerIds: Set<string>,
   layerOpacities: Record<string, number>,
+  options?: { hatchOverlay?: string; hatchLayerId?: string },
 ): string {
   const { readResult, layerRenderContent, viewBox, sourceUnits } = project;
-  const [minX, minY, width, height] = viewBox;
   const [, , widthMm, heightMm] = viewBoxToMm(viewBox, sourceUnits);
 
   const visibleLayers = readResult.layers.filter((layer) =>
@@ -100,17 +103,28 @@ function composeVisibleLayers(
     .filter(Boolean)
     .join("\n");
 
+  if (!layerGroups) {
+    return "";
+  }
+
   const widthPx = mmToPx(widthMm);
   const heightPx = mmToPx(heightMm);
-  const background =
-    viewMode === "layers"
-      ? ""
-      : `<rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="#10131a" stroke="none"/>`;
+  const body =
+    viewMode === "bottom"
+      ? `<g transform="${bottomViewMirrorTransform(viewBox)}">${layerGroups}</g>`
+      : layerGroups;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.join(" ")}" width="${widthPx}" height="${heightPx}" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" shape-rendering="geometricPrecision">
-  ${background}
-  ${layerGroups}
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.join(" ")}" width="${widthPx}" height="${heightPx}" stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd" shape-rendering="geometricPrecision">
+  ${body}
 </svg>`;
+
+  return options?.hatchOverlay ? injectHatchIntoBoardSvg(svg, options.hatchOverlay) : svg;
+}
+
+/** Same mirror as tracespace renderBoard bottom (`translate(w,0) scale(-1,1)` when viewBox.x = 0). */
+function bottomViewMirrorTransform(viewBox: [number, number, number, number]): string {
+  const [vbX, , vbW] = viewBox;
+  return `translate(${vbX + vbW},0) scale(-1,1) translate(${-vbX},0)`;
 }
 
 function layerStyle(layer: Layer): string {

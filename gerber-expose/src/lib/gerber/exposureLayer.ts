@@ -1,0 +1,127 @@
+import type { BoardViewMode } from "../viewer/viewMode";
+import type { Layer } from "./types";
+
+/** Layers that can be hatched and sent to the laser (same CAM pipeline). */
+export const EXPOSABLE_LAYER_TYPES = new Set([
+  "copper",
+  "soldermask",
+  "silkscreen",
+  "solderpaste",
+]);
+
+export function isExposableLayer(layer: Layer): boolean {
+  return EXPOSABLE_LAYER_TYPES.has(layer.type ?? "");
+}
+
+export function exposableLayers(layers: Layer[]): Layer[] {
+  return layers.filter(isExposableLayer);
+}
+
+export function pickExposureLayerForView(
+  layers: Layer[],
+  viewMode: BoardViewMode,
+): string | null {
+  const copperLayers = layers.filter((layer) => layer.type === "copper");
+  if (copperLayers.length === 0) {
+    const fallback = exposableLayers(layers)[0];
+    return fallback?.id ?? null;
+  }
+
+  if (viewMode === "bottom") {
+    return copperLayers.find((layer) => layer.side === "bottom")?.id ?? copperLayers[0].id;
+  }
+
+  return copperLayers.find((layer) => layer.side === "top")?.id ?? copperLayers[0].id;
+}
+
+/** When switching top/bottom, keep the same layer type (e.g. GTS → GBS). */
+export function pickExposureLayerForViewChange(
+  layers: Layer[],
+  currentExposureLayerId: string | null,
+  viewMode: BoardViewMode,
+): string | null {
+  if (viewMode === "layers") {
+    return currentExposureLayerId ?? pickExposureLayerForView(layers, "top");
+  }
+
+  const current = layers.find((layer) => layer.id === currentExposureLayerId);
+  if (current && isExposableLayer(current)) {
+    const matchingSide = layers.find(
+      (layer) =>
+        layer.type === current.type &&
+        (layer.side === viewMode || layer.side === "all" || layer.side === null),
+    );
+    if (matchingSide) {
+      return matchingSide.id;
+    }
+  }
+
+  return pickExposureLayerForView(layers, viewMode);
+}
+
+export function exposureLayerMatchesView(
+  layers: Layer[],
+  exposureLayerId: string | null,
+  viewMode: BoardViewMode,
+): boolean {
+  if (!exposureLayerId || viewMode === "layers") {
+    return true;
+  }
+
+  const layer = layers.find((item) => item.id === exposureLayerId);
+  if (!layer || !isExposableLayer(layer)) {
+    return false;
+  }
+
+  if (layer.side === "all" || layer.side === null) {
+    return true;
+  }
+
+  return layer.side === viewMode;
+}
+
+const STACK_LAYER_TYPES = new Set([
+  "copper",
+  "soldermask",
+  "silkscreen",
+  "solderpaste",
+]);
+
+export function boardLayerIdsForHatchPreview(
+  layers: Layer[],
+  visibleLayerIds: Set<string>,
+  exposureLayerId: string,
+  viewMode: BoardViewMode,
+): Set<string> {
+  const preview = new Set<string>([exposureLayerId]);
+
+  for (const layer of layers) {
+    if (layer.id === exposureLayerId) {
+      continue;
+    }
+
+    if (STACK_LAYER_TYPES.has(layer.type ?? "")) {
+      if (layer.type === "copper" && viewMode === "layers") {
+        preview.add(layer.id);
+      }
+      continue;
+    }
+
+    if (!visibleLayerIds.has(layer.id)) {
+      continue;
+    }
+
+    if (layer.type === "outline" || layer.type === "drill") {
+      preview.add(layer.id);
+    }
+  }
+
+  return preview;
+}
+
+export function exposureLayerLabel(layer: Layer): string {
+  const type = layer.type ?? "unknown";
+  const side =
+    layer.side === "top" ? " · верх" : layer.side === "bottom" ? " · низ" : "";
+  return `${type}${side} — ${layer.filename}`;
+}

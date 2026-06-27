@@ -6,7 +6,7 @@ Gerber viewer + photoresist exposure CAM + GRBL sender for **MKS LS ESP32 PRO**.
 
 - **Tauri 2** + **React** + **TypeScript**
 - **@tracespace/core** — Gerber viewer (как onlinegerberviewer)
-- **js-clipper** — hatch fill по copper layer
+- **Hybrid CAM** — WYSIWYG mask islands, concentric + serpentine, paint_connect, NN ordering
 - **serialport (Rust)** — USB GRBL @ 115200
 
 ## Features (MVP)

@@ -35,7 +35,11 @@ export function BoardPropertiesPanel({ project, viewMode, unit }: BoardPropertie
           </dd>
         </div>
         <div>
-          <dt>Единицы</dt>
+          <dt>Gerber</dt>
+          <dd>{project.sourceUnits === "in" ? "дюймы (in)" : "мм (mm)"}</dd>
+        </div>
+        <div>
+          <dt>Отображение</dt>
           <dd>{unitDisplayName(unit)}</dd>
         </div>
         <div>

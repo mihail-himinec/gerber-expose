@@ -23,7 +23,7 @@ export async function loadGerberFiles(files: File[]): Promise<GerberProject> {
     number,
     number,
   ];
-  const sourceUnits = detectSourceUnits(plotResult);
+  const sourceUnits = detectSourceUnits(plotResult, readResult, viewBox);
 
   return {
     readResult,

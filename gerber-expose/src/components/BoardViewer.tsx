@@ -13,7 +13,6 @@ export interface ViewerActions {
 
 interface BoardViewerProps {
   boardSvg: string;
-  hatchOverlay?: string;
   viewBox: [number, number, number, number];
   sourceUnits: SourceUnits;
   unit: DisplayUnit;
@@ -30,18 +29,8 @@ const BoardSvgLayer = memo(function BoardSvgLayer({ svg }: { svg: string }) {
   return <div className="viewer-board" dangerouslySetInnerHTML={{ __html: svg }} />;
 });
 
-const HatchOverlayLayer = memo(function HatchOverlayLayer({ svg }: { svg: string }) {
-  return (
-    <div
-      className="viewer-overlay viewer-overlay--hatch"
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
-  );
-});
-
 export function BoardViewer({
   boardSvg,
-  hatchOverlay,
   viewBox,
   sourceUnits,
   unit,
@@ -310,7 +299,6 @@ export function BoardViewer({
           <div className={flipHorizontal ? "viewer-content__mirror" : undefined}>
             <div className="viewer-layers-stack">
               <BoardSvgLayer svg={boardSvg} />
-              {hatchOverlay ? <HatchOverlayLayer key="hatch-overlay" svg={hatchOverlay} /> : null}
             </div>
           </div>
         </div>

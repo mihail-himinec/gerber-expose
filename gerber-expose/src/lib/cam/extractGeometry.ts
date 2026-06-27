@@ -17,11 +17,13 @@ import {
   type Shape,
 } from "@tracespace/plotter";
 
+import { bufferOpenPolyline } from "./clipperGeom";
+
 export type Point = [number, number];
 
-const ARC_STEPS = 16;
+const ARC_STEPS = 24;
 
-export function extractCopperPolygons(tree: ImageTree): Point[][] {
+export function extractLayerPolygonsFromPlot(tree: ImageTree): Point[][] {
   const polygons: Point[][] = [];
 
   for (const child of tree.children) {
@@ -29,6 +31,16 @@ export function extractCopperPolygons(tree: ImageTree): Point[][] {
   }
 
   return polygons.filter((poly) => poly.length >= 3);
+}
+
+/** Flip Y: plot space (Gerber) → SVG display space (tracespace renderer). */
+export function plotPolygonsToSvg(polygons: Point[][]): Point[][] {
+  return polygons.map((polygon) => polygon.map(([x, y]) => [x, -y] as Point));
+}
+
+/** @deprecated Use extractLayerPolygonsFromPlot */
+export function extractCopperPolygons(tree: ImageTree): Point[][] {
+  return extractLayerPolygonsFromPlot(tree);
 }
 
 function collectGraphicPolygons(graphic: ImageGraphic, polygons: Point[][]): void {
@@ -60,19 +72,23 @@ function appendPathPolygon(path: ImagePath, polygons: Point[][]): void {
     return;
   }
 
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const quad = strokeQuad(points[i], points[i + 1], half);
-    if (quad.length >= 3) {
-      polygons.push(quad);
-    }
+  const closed =
+    points.length >= 3 &&
+    distance(points[0], points[points.length - 1]) <= Math.max(width * 0.05, 0.0002);
+
+  if (closed) {
+    polygons.push(closePolygon(points));
+    return;
   }
+
+  polygons.push(...bufferOpenPolyline(points, half));
 }
 
 function appendShapePolygons(shape: Shape, polygons: Point[][]): void {
   switch (shape.type) {
     case CIRCLE:
       polygons.push(
-        approximateCircle(shape.cx, shape.cy, shape.r, Math.max(12, ARC_STEPS)),
+        approximateCircle(shape.cx, shape.cy, shape.r, circleSteps(shape.r)),
       );
       break;
     case RECTANGLE: {
@@ -103,6 +119,10 @@ function appendShapePolygons(shape: Shape, polygons: Point[][]): void {
   }
 }
 
+function circleSteps(radius: number): number {
+  return Math.max(16, Math.min(64, Math.ceil(radius * ARC_STEPS * 8)));
+}
+
 function segmentsToPoints(segments: PathSegment[]): Point[] {
   if (segments.length === 0) {
     return [];
@@ -127,16 +147,19 @@ function segmentsToPoints(segments: PathSegment[]): Point[] {
 
 function segmentsToPolygon(segments: PathSegment[]): Point[] {
   const points = segmentsToPoints(segments);
+  return closePolygon(points);
+}
+
+function closePolygon(points: Point[]): Point[] {
   if (points.length < 3) {
     return points;
   }
 
   const first = points[0];
   const last = points[points.length - 1];
-  if (distance(first, last) > 0.001) {
-    points.push(first);
+  if (distance(first, last) > 0.0005) {
+    return [...points, first];
   }
-
   return points;
 }
 
@@ -153,7 +176,7 @@ function approximateArc(
     delta += Math.PI * 2;
   }
 
-  const steps = Math.max(4, Math.ceil((delta / (Math.PI * 2)) * ARC_STEPS));
+  const steps = Math.max(6, Math.ceil((delta / (Math.PI * 2)) * ARC_STEPS));
   const points: Point[] = [];
 
   for (let i = 1; i <= steps; i += 1) {
@@ -173,25 +196,6 @@ function approximateCircle(cx: number, cy: number, r: number, steps: number): Po
     points.push([cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]);
   }
   return points;
-}
-
-function strokeQuad(a: Point, b: Point, half: number): Point[] {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy);
-  if (len < 0.0001) {
-    return approximateCircle(a[0], a[1], half, 8);
-  }
-
-  const nx = (-dy / len) * half;
-  const ny = (dx / len) * half;
-
-  return [
-    [a[0] + nx, a[1] + ny],
-    [b[0] + nx, b[1] + ny],
-    [b[0] - nx, b[1] - ny],
-    [a[0] - nx, a[1] - ny],
-  ];
 }
 
 function dedupePoints(points: Point[]): Point[] {
@@ -237,4 +241,20 @@ export function boundingBox(polygons: Point[][]): {
   }
 
   return { minX, minY, maxX, maxY };
+}
+
+export function polygonMinDimension(polygon: Point[]): number {
+  const { minX, minY, maxX, maxY } = boundingBox([polygon]);
+  return Math.min(maxX - minX, maxY - minY);
+}
+
+export function polygonAspectRatio(polygon: Point[]): number {
+  const { minX, minY, maxX, maxY } = boundingBox([polygon]);
+  const w = maxX - minX;
+  const h = maxY - minY;
+  const minDim = Math.min(w, h);
+  if (minDim <= 0) {
+    return Infinity;
+  }
+  return Math.max(w, h) / minDim;
 }

@@ -8,6 +8,7 @@ interface LayerPanelProps {
   layers: Layer[];
   visibleLayerIds: Set<string>;
   selectedLayerId: string | null;
+  exposureLayerId: string | null;
   layerOpacities: Record<string, number>;
   onToggleVisibility: (layerId: string) => void;
   onShowAll: () => void;
@@ -20,6 +21,7 @@ export function LayerPanel({
   layers,
   visibleLayerIds,
   selectedLayerId,
+  exposureLayerId,
   layerOpacities,
   onToggleVisibility,
   onShowAll,
@@ -84,6 +86,7 @@ export function LayerPanel({
               layer={layer}
               visible={visibleLayerIds.has(layer.id)}
               selected={selectedLayerId === layer.id}
+              exposure={exposureLayerId === layer.id}
               color={layerColor(layer)}
               opacity={layerOpacities[layer.id] ?? 100}
               settingsOpen={settingsLayerId === layer.id}
@@ -105,6 +108,7 @@ function LayerRow({
   layer,
   visible,
   selected,
+  exposure,
   color,
   opacity,
   settingsOpen,
@@ -116,6 +120,7 @@ function LayerRow({
   layer: Layer;
   visible: boolean;
   selected: boolean;
+  exposure: boolean;
   color: string;
   opacity: number;
   settingsOpen: boolean;
@@ -169,7 +174,10 @@ function LayerRow({
           aria-hidden
         />
         <div className="layer-item__text">
-          <div className="layer-item__type">{layerTypeLabel(layer.type)}</div>
+          <div className="layer-item__type">
+            {layerTypeLabel(layer.type)}
+            {exposure ? <span className="layer-item__exposure-badge">G-code</span> : null}
+          </div>
           <div className="layer-item__file">{layer.filename}</div>
         </div>
       </div>
