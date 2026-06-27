@@ -6,6 +6,9 @@ import {
   renderFragments,
   stringifySvg,
 } from "@tracespace/core";
+import { isTauri } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeTextFile } from "@tauri-apps/plugin-fs";
 
 import { buildLayerExportSvgs, buildLayerRenderContent } from "./composeBoard";
 import { detectSourceUnits } from "./sourceUnits";
@@ -39,16 +42,34 @@ export async function loadGerberFiles(files: File[]): Promise<GerberProject> {
   };
 }
 
-export function downloadText(filename: string, content: string): void {
+function downloadTextInBrowser(filename: string, content: string): void {
   const blob = new Blob([content], { type: "text/plain" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
+  document.body.appendChild(anchor);
   anchor.click();
+  document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
 }
 
-export function downloadSvg(filename: string, svg: string): void {
-  downloadText(filename, svg);
+export async function downloadText(filename: string, content: string): Promise<void> {
+  if (isTauri()) {
+    const path = await save({
+      defaultPath: filename,
+      filters: [{ name: "G-code", extensions: ["nc", "gcode", "txt"] }],
+    });
+    if (!path) {
+      return;
+    }
+    await writeTextFile(path, content);
+    return;
+  }
+
+  downloadTextInBrowser(filename, content);
+}
+
+export async function downloadSvg(filename: string, svg: string): Promise<void> {
+  await downloadText(filename, svg);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   grblAbortStream,
@@ -16,14 +16,17 @@ import {
   type StreamProgress,
 } from "../lib/grbl/tauriGrbl";
 import { buildFrameGcode, type GcodeJob } from "../lib/cam/gcode";
+import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
 import { useI18n } from "../i18n";
-import { Field, Input, Select } from "./ui/FormControls";
+import { MachineConnectionModal } from "./MachineConnectionModal";
+import { Input } from "./ui/FormControls";
 
 interface MachinePanelProps {
   job: GcodeJob | null;
+  onStatusChange?: (snapshot: MachineStatusSnapshot) => void;
 }
 
-export function MachinePanel({ job }: MachinePanelProps) {
+export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
   const { t } = useI18n();
   const [ports, setPorts] = useState<string[]>([]);
   const [selectedPort, setSelectedPort] = useState("");
@@ -34,10 +37,31 @@ export function MachinePanel({ job }: MachinePanelProps) {
   const [streaming, setStreaming] = useState(false);
   const [progress, setProgress] = useState<StreamProgress | null>(null);
   const [manualLine, setManualLine] = useState("?");
+  const [connectionModalOpen, setConnectionModalOpen] = useState(false);
+  const consoleRef = useRef<HTMLPreElement>(null);
+
+  const refreshStatus = useCallback(async () => {
+    if (!(await grblIsConnected())) {
+      return;
+    }
+    const next = await grblQueryStatus();
+    setStatus(next);
+  }, []);
+
+  const refreshPorts = useCallback(async () => {
+    const nextPorts = await listSerialPorts();
+    setPorts(nextPorts);
+    setSelectedPort((current) => current || nextPorts[0] || "");
+  }, []);
 
   useEffect(() => {
     void refreshPorts();
-    void grblIsConnected().then(setConnected);
+    void grblIsConnected().then(async (isConnected) => {
+      setConnected(isConnected);
+      if (isConnected) {
+        await refreshStatus();
+      }
+    });
 
     let unlisten: (() => void) | undefined;
     void onGrblLine((line) => {
@@ -49,15 +73,26 @@ export function MachinePanel({ job }: MachinePanelProps) {
     return () => {
       unlisten?.();
     };
-  }, []);
+  }, [refreshPorts, refreshStatus]);
 
-  async function refreshPorts() {
-    const nextPorts = await listSerialPorts();
-    setPorts(nextPorts);
-    if (!selectedPort && nextPorts.length > 0) {
-      setSelectedPort(nextPorts[0]);
+  useEffect(() => {
+    onStatusChange?.({
+      connected,
+      port: selectedPort,
+      baud,
+      grblState: status?.state ?? null,
+      streaming,
+      progressSent: progress?.sent ?? 0,
+      progressTotal: progress?.total ?? 0,
+    });
+  }, [connected, selectedPort, baud, status, streaming, progress, onStatusChange]);
+
+  useEffect(() => {
+    const node = consoleRef.current;
+    if (node) {
+      node.scrollTop = node.scrollHeight;
     }
-  }
+  }, [consoleLines]);
 
   function log(line: string) {
     setConsoleLines((prev) => [...prev.slice(-200), `> ${line}`]);
@@ -70,12 +105,14 @@ export function MachinePanel({ job }: MachinePanelProps) {
     await grblConnect(selectedPort, baud);
     setConnected(true);
     log(`connect ${selectedPort} @ ${baud}`);
+    await refreshStatus();
   }
 
   async function handleDisconnect() {
     await grblDisconnect();
     setConnected(false);
     setStatus(null);
+    setProgress(null);
     log("disconnect");
   }
 
@@ -85,8 +122,7 @@ export function MachinePanel({ job }: MachinePanelProps) {
   }
 
   async function handleStatus() {
-    const next = await grblQueryStatus();
-    setStatus(next);
+    await refreshStatus();
   }
 
   async function handleFrame() {
@@ -113,98 +149,104 @@ export function MachinePanel({ job }: MachinePanelProps) {
     <section className="panel">
       <header className="panel-header">
         <h2>{t("machine.title")}</h2>
-        <span className={connected ? "badge ok" : "badge"}>
-          {connected ? t("machine.online") : t("machine.offline")}
-        </span>
-      </header>
-
-      <div className="form-grid">
-        <Select
-          label={t("machine.comPort")}
-          value={selectedPort}
-          options={
-            ports.length === 0
-              ? [{ value: "", label: t("machine.noPorts"), disabled: true }]
-              : ports.map((port) => ({ value: port, label: port }))
-          }
-          onChange={setSelectedPort}
-        />
-        <Field label={t("machine.baud")}>
-          <Input type="number" value={baud} onChange={(e) => setBaud(Number(e.target.value))} />
-        </Field>
-      </div>
-
-      <div className="button-row">
-        <button type="button" onClick={() => void refreshPorts()}>
-          {t("machine.refreshPorts")}
-        </button>
-        {!connected ? (
-          <button type="button" onClick={() => void handleConnect()} disabled={!selectedPort}>
-            {t("machine.connect")}
-          </button>
-        ) : (
-          <button type="button" onClick={() => void handleDisconnect()}>
-            {t("machine.disconnect")}
-          </button>
-        )}
-        <button type="button" onClick={() => void grblSoftReset()} disabled={!connected}>
-          {t("machine.reset")}
-        </button>
-        <button type="button" onClick={() => void grblUnlock()} disabled={!connected}>
-          {t("machine.unlock")}
-        </button>
-        <button type="button" onClick={() => void handleStatus()} disabled={!connected}>
-          {t("machine.status")}
-        </button>
-      </div>
-
-      <div className="button-row">
-        <button type="button" onClick={() => void handleFrame()} disabled={!connected || !job}>
-          {t("machine.frame")}
-        </button>
         <button
           type="button"
-          onClick={() => void handleRunJob()}
-          disabled={!connected || !job || streaming}
+          className={`machine-status-btn${connected ? " machine-status-btn--online" : ""}`}
+          onClick={() => setConnectionModalOpen(true)}
+          title={t("machine.connectionSettings")}
         >
-          {streaming ? t("machine.streaming") : t("machine.runJob")}
+          {connected ? t("machine.online") : t("machine.offline")}
         </button>
-        <button type="button" onClick={() => void grblAbortStream()} disabled={!streaming}>
-          {t("machine.stop")}
-        </button>
+      </header>
+
+      <div className="machine-actions">
+        {!connected ? (
+          <div className="machine-summary machine-summary--offline">
+            <p className="machine-summary__hint">{t("machine.offlineHint")}</p>
+            <button
+              type="button"
+              className="machine-actions__primary"
+              onClick={() => setConnectionModalOpen(true)}
+            >
+              {t("machine.openConnection")}
+            </button>
+          </div>
+        ) : (
+          <>
+            {!job ? <p className="machine-notice">{t("machine.noJobHint")}</p> : null}
+
+            <p className="machine-actions__label">{t("machine.sectionRun")}</p>
+            <div className="machine-actions__secondary">
+              <button
+                type="button"
+                onClick={() => void handleFrame()}
+                disabled={!job || streaming}
+              >
+                {t("machine.frame")}
+              </button>
+              <button
+                type="button"
+                className="machine-actions__run"
+                onClick={() => void handleRunJob()}
+                disabled={!job || streaming}
+              >
+                {streaming ? t("machine.streaming") : t("machine.runJob")}
+              </button>
+              <button type="button" onClick={() => void grblAbortStream()} disabled={!streaming}>
+                {t("machine.stop")}
+              </button>
+            </div>
+
+            <p className="machine-actions__label">{t("machine.sectionService")}</p>
+            <div className="machine-actions__secondary">
+              <button type="button" onClick={() => void grblSoftReset()} disabled={streaming}>
+                {t("machine.reset")}
+              </button>
+              <button type="button" onClick={() => void grblUnlock()} disabled={streaming}>
+                {t("machine.unlock")}
+              </button>
+              <button type="button" onClick={() => void handleStatus()} disabled={streaming}>
+                {t("machine.status")}
+              </button>
+            </div>
+
+            <p className="machine-actions__label">{t("machine.sectionConsole")}</p>
+            <div className="machine-console-send">
+              <Input
+                value={manualLine}
+                onChange={(e) => setManualLine(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    void handleSendManual();
+                  }
+                }}
+              />
+              <button type="button" onClick={() => void handleSendManual()}>
+                {t("machine.send")}
+              </button>
+            </div>
+
+            <pre ref={consoleRef} className="machine-console">
+              {consoleLines.length > 0 ? consoleLines.join("\n") : t("machine.consoleEmpty")}
+            </pre>
+          </>
+        )}
       </div>
 
-      {status ? (
-        <div className="stats">
-          <span>{t("machine.state", { state: status.state })}</span>
-          {status.mpos ? (
-            <span>{t("machine.mpos", { pos: status.mpos.map((v) => v.toFixed(2)).join(", ") })}</span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {progress ? (
-        <div className="stats">
-          <span>{t("machine.progress", { sent: progress.sent, total: progress.total })}</span>
-        </div>
-      ) : null}
-
-      <div className="manual-send">
-        <Input
-          value={manualLine}
-          onChange={(e) => setManualLine(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              void handleSendManual();
-            }
-          }}
+      {connectionModalOpen ? (
+        <MachineConnectionModal
+          ports={ports}
+          selectedPort={selectedPort}
+          baud={baud}
+          connected={connected}
+          onPortChange={setSelectedPort}
+          onBaudChange={setBaud}
+          onRefresh={refreshPorts}
+          onConnect={handleConnect}
+          onDisconnect={handleDisconnect}
+          onClose={() => setConnectionModalOpen(false)}
         />
-        <button type="button" onClick={() => void handleSendManual()} disabled={!connected}>
-          {t("machine.send")}
-        </button>
-      </div>
-
-      <pre className="console">{consoleLines.join("\n")}</pre>
+      ) : null}
     </section>
   );
 }

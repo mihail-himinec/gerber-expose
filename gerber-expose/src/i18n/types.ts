@@ -99,15 +99,19 @@ export interface Messages {
     autoPitch: string;
     m4Dynamic: string;
     generating: string;
-    statPitch: string;
-    statLines: string;
-    statChains: string;
-    statGcodeLines: string;
+    summaryReady: string;
+    summaryStale: string;
+    summaryPitch: string;
+    summaryEngrave: string;
+    summaryContours: string;
+    summaryChains: string;
+    summaryGcode: string;
     generate: string;
     hidePath: string;
     showPath: string;
+    viewGcode: string;
     download: string;
-    done: string;
+    downloadSaved: string;
     generatingPath: string;
     generatingGcode: string;
     exposureLines: string;
@@ -116,6 +120,13 @@ export interface Messages {
     chamferBridge: string;
     analyticWalk: string;
     analyticLegs: string;
+  };
+  gcodeViewer: {
+    title: string;
+    meta: string;
+    copy: string;
+    copied: string;
+    close: string;
   };
   machine: {
     title: string;
@@ -137,7 +148,24 @@ export interface Messages {
     send: string;
     state: string;
     mpos: string;
+    mposLabel: string;
     progress: string;
+    summaryConnected: string;
+    sectionRun: string;
+    sectionService: string;
+    sectionConsole: string;
+    consoleEmpty: string;
+    openConnection: string;
+    manageConnection: string;
+    connectionModalTitle: string;
+    connectionSettings: string;
+    offlineHint: string;
+    noJobHint: string;
+    connecting: string;
+    connectError: string;
+    connectionLabel: string;
+    connectionInfo: string;
+    footerConnection: string;
   };
   viewer: {
     toolbar: string;
@@ -162,5 +190,6 @@ export interface Messages {
     samplesNotFound: string;
     layerNotFound: string;
     noExposureLines: string;
+    downloadGcode: string;
   };
 }

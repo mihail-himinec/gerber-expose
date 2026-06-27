@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { ExposurePlanSettings } from "../lib/cam/exposure";
 import type { GcodeJob } from "../lib/cam/gcode";
 import { exposureLayerLabel } from "../lib/gerber/exposureLayer";
@@ -6,8 +8,10 @@ import {
   TRACE_OFFSET_STRATEGIES,
   TRACE_OFFSET_STRATEGY_I18N_KEY,
 } from "../lib/cam/traceOffsetStrategy";
+import { formatCount } from "../lib/formatCount";
 import type { Layer } from "../lib/gerber/types";
 import { useI18n } from "../i18n";
+import { GcodeViewerModal } from "./GcodeViewerModal";
 import { Checkbox, Field, Input, Select } from "./ui/FormControls";
 
 interface ExposurePanelProps {
@@ -15,6 +19,7 @@ interface ExposurePanelProps {
   job: GcodeJob | null;
   engraveLineCount: number;
   chainCount: number;
+  ringCount: number;
   effectivePitchMm: number;
   exposureLayers: Layer[];
   exposureLayerId: string | null;
@@ -26,7 +31,7 @@ interface ExposurePanelProps {
   showHatch: boolean;
   exposureLayerMismatch?: boolean;
   generating?: boolean;
-  statusMessage?: string | null;
+  flashMessage?: string | null;
   previewStale?: boolean;
   disabled?: boolean;
 }
@@ -36,6 +41,7 @@ export function ExposurePanel({
   job,
   engraveLineCount,
   chainCount,
+  ringCount,
   effectivePitchMm,
   exposureLayers,
   exposureLayerId,
@@ -47,11 +53,13 @@ export function ExposurePanel({
   showHatch,
   exposureLayerMismatch = false,
   generating = false,
-  statusMessage = null,
+  flashMessage = null,
   previewStale = false,
   disabled = false,
 }: ExposurePanelProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [gcodeViewerOpen, setGcodeViewerOpen] = useState(false);
+  const hasResult = job !== null || engraveLineCount > 0;
 
   return (
     <section className="panel">
@@ -172,38 +180,90 @@ export function ExposurePanel({
         </div>
       </div>
 
-      <div className="stats">
-        {generating ? <span className="stats__busy">{t("exposure.generating")}</span> : null}
-        {statusMessage && !generating ? <span className="stats__ok">{statusMessage}</span> : null}
-        <span>{t("exposure.statPitch", { pitch: effectivePitchMm.toFixed(3) })}</span>
-        <span>{t("exposure.statLines", { count: engraveLineCount })}</span>
-        <span>{t("exposure.statChains", { count: chainCount })}</span>
-        {job ? <span>{t("exposure.statGcodeLines", { count: job.lineCount })}</span> : null}
-      </div>
-
       {exposureLayerMismatch ? (
         <p className="exposure-notice">{t("exposure.layerMismatch")}</p>
       ) : null}
 
-      <div className="button-row">
+      <div className="exposure-actions">
         <button
           type="button"
+          className="exposure-actions__primary"
           onClick={onGenerate}
           disabled={disabled || !exposureLayerId || generating}
         >
           {generating ? t("exposure.generating") : t("exposure.generate")}
         </button>
-        <button
-          type="button"
-          onClick={onShowHatch}
-          disabled={disabled || generating || engraveLineCount === 0}
-        >
-          {showHatch ? t("exposure.hidePath") : t("exposure.showPath")}
-        </button>
-        <button type="button" onClick={onDownload} disabled={!job}>
-          {t("exposure.download")}
-        </button>
+
+        {generating ? (
+          <div className="exposure-summary exposure-summary--busy">
+            <span className="exposure-summary__pulse" aria-hidden="true" />
+            <span>{t("exposure.generatingPath")}</span>
+          </div>
+        ) : null}
+
+        {!generating && flashMessage ? (
+          <div className="exposure-summary exposure-summary--flash">{flashMessage}</div>
+        ) : null}
+
+        {!generating && hasResult ? (
+          <div
+            className={`exposure-summary${previewStale ? " exposure-summary--stale" : ""}`}
+          >
+            <div className="exposure-summary__head">
+              <span
+                className={`exposure-summary__badge${
+                  previewStale ? " exposure-summary__badge--stale" : ""
+                }`}
+              >
+                {previewStale ? t("exposure.summaryStale") : t("exposure.summaryReady")}
+              </span>
+              <span className="exposure-summary__pitch">
+                {t("exposure.summaryPitch", { pitch: effectivePitchMm.toFixed(3) })}
+              </span>
+            </div>
+            <dl className="exposure-summary__metrics">
+              <div>
+                <dt>{t("exposure.summaryEngrave")}</dt>
+                <dd>{formatCount(engraveLineCount, locale)}</dd>
+              </div>
+              <div>
+                <dt>{t("exposure.summaryContours")}</dt>
+                <dd>{formatCount(ringCount, locale)}</dd>
+              </div>
+              <div>
+                <dt>{t("exposure.summaryChains")}</dt>
+                <dd>{formatCount(chainCount, locale)}</dd>
+              </div>
+              <div>
+                <dt>{t("exposure.summaryGcode")}</dt>
+                <dd>{job ? formatCount(job.lineCount, locale) : "—"}</dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
+
+        {job ? (
+          <div className="exposure-actions__secondary">
+            <button
+              type="button"
+              onClick={onShowHatch}
+              disabled={disabled || generating || engraveLineCount === 0}
+            >
+              {showHatch ? t("exposure.hidePath") : t("exposure.showPath")}
+            </button>
+            <button type="button" onClick={() => setGcodeViewerOpen(true)}>
+              {t("exposure.viewGcode")}
+            </button>
+            <button type="button" onClick={onDownload}>
+              {t("exposure.download")}
+            </button>
+          </div>
+        ) : null}
       </div>
+
+      {gcodeViewerOpen && job ? (
+        <GcodeViewerModal job={job} onClose={() => setGcodeViewerOpen(false)} />
+      ) : null}
     </section>
   );
 }

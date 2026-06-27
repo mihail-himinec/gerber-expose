@@ -20,6 +20,11 @@ import {
 } from "./lib/cam/exposure";
 import type { EngraveChain } from "./lib/cam/serpentine";
 import type { GcodeJob } from "./lib/cam/gcode";
+import { formatCount } from "./lib/formatCount";
+import {
+  DEFAULT_MACHINE_STATUS,
+  type MachineStatusSnapshot,
+} from "./lib/grbl/machineStatus";
 import { mmToSourceUnits } from "./lib/gerber/sourceUnits";
 import { composeBoardSvg } from "./lib/gerber/composeBoard";
 import {
@@ -58,7 +63,7 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
 };
 
 function App() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const viewerActionsRef = useRef<ViewerActions | null>(null);
   const [project, setProject] = useState<GerberProject | null>(null);
@@ -72,10 +77,13 @@ function App() {
   const [job, setJob] = useState<GcodeJob | null>(null);
   const [engraveLineCount, setEngraveLineCount] = useState(0);
   const [chainCount, setChainCount] = useState(0);
+  const [ringCount, setRingCount] = useState(0);
   const [displayChains, setDisplayChains] = useState<EngraveChain[]>([]);
   const [showHatch, setShowHatch] = useState(false);
   const [generatingExposure, setGeneratingExposure] = useState(false);
   const [exposureStatus, setExposureStatus] = useState<string | null>(null);
+  const [exposureFlash, setExposureFlash] = useState<string | null>(null);
+  const [machineStatus, setMachineStatus] = useState<MachineStatusSnapshot>(DEFAULT_MACHINE_STATUS);
   const [viewMode, setViewMode] = useState<BoardViewMode>("top");
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>("mm");
   const [gridStep, setGridStep] = useState(defaultGridStep("mm"));
@@ -127,9 +135,11 @@ function App() {
       setJob(null);
       setEngraveLineCount(0);
       setChainCount(0);
+      setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
       setExposureStatus(null);
+      setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
     } catch (err) {
       setError(
@@ -155,9 +165,11 @@ function App() {
       setJob(null);
       setEngraveLineCount(0);
       setChainCount(0);
+      setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
       setExposureStatus(null);
+      setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
     } catch (err) {
       setError(
@@ -187,9 +199,11 @@ function App() {
       setJob(null);
       setEngraveLineCount(0);
       setChainCount(0);
+      setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
       setExposureStatus(null);
+      setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
     }
     prevExposureLayerIdRef.current = exposureLayerId;
@@ -236,6 +250,7 @@ function App() {
     generateRequestRef.current = requestId;
     setGeneratingExposure(true);
     setExposureStatus(t("exposure.generatingPath"));
+    setExposureFlash(null);
     setError(null);
 
     try {
@@ -258,16 +273,11 @@ function App() {
       setJob(plan.job);
       setEngraveLineCount(plan.engraveLineCount);
       setChainCount(plan.job.chainCount);
+      setRingCount(plan.debug.ringCount);
       setDisplayChains(plan.displayChains);
       setShowHatch(true);
       lastGeneratedFingerprintRef.current = exposureGeometryFingerprint(exposureLayerId, settings);
-      setExposureStatus(
-        t("exposure.done", {
-          lines: plan.engraveLineCount,
-          rings: plan.debug.ringCount,
-          pitch: plan.debug.pitchMm.toFixed(3),
-        }),
-      );
+      setExposureStatus(null);
     } catch (err) {
       if (generateRequestRef.current !== requestId) {
         return;
@@ -275,9 +285,11 @@ function App() {
       setJob(null);
       setEngraveLineCount(0);
       setChainCount(0);
+      setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
       setExposureStatus(null);
+      setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
       setError(
         err instanceof Error ? translateError(err.message, t) : t("errors.generateGcode"),
@@ -350,11 +362,19 @@ function App() {
     setLayerOpacities((prev) => ({ ...prev, [layerId]: opacity }));
   }
 
-  function handleDownload() {
+  async function handleDownload() {
     if (!job) {
       return;
     }
-    downloadText("exposure.nc", job.gcode);
+    try {
+      await downloadText("exposure.nc", job.gcode);
+      setExposureFlash(t("exposure.downloadSaved"));
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.downloadGcode"),
+      );
+    }
   }
 
   function handleUnitChange(unit: DisplayUnit) {
@@ -374,6 +394,43 @@ function App() {
   const handleViewerActions = useCallback((actions: ViewerActions) => {
     viewerActionsRef.current = actions;
   }, []);
+
+  const handleMachineStatusChange = useCallback((snapshot: MachineStatusSnapshot) => {
+    setMachineStatus(snapshot);
+  }, []);
+
+  const machineFooterLine = useMemo(() => {
+    if (!machineStatus.connected || !machineStatus.port) {
+      return null;
+    }
+
+    const parts = [
+      t("machine.footerConnection", {
+        port: machineStatus.port,
+        baud: formatCount(machineStatus.baud, locale),
+      }),
+    ];
+
+    if (machineStatus.grblState) {
+      parts.push(machineStatus.grblState);
+    }
+
+    if (machineStatus.streaming && machineStatus.progressTotal > 0) {
+      const percent = Math.min(
+        100,
+        Math.round((machineStatus.progressSent / machineStatus.progressTotal) * 100),
+      );
+      parts.push(
+        t("machine.progress", {
+          sent: formatCount(machineStatus.progressSent, locale),
+          total: formatCount(machineStatus.progressTotal, locale),
+          percent,
+        }),
+      );
+    }
+
+    return parts.join(" · ");
+  }, [machineStatus, locale, t]);
 
   return (
     <main className="app-shell">
@@ -450,6 +507,7 @@ function App() {
               job={job}
               engraveLineCount={engraveLineCount}
               chainCount={chainCount}
+              ringCount={ringCount}
               effectivePitchMm={
                 settings.autoPitch
                   ? settings.spotDiameterMm * (1 - settings.overlapRatio)
@@ -466,11 +524,11 @@ function App() {
               exposureLayerMismatch={exposureLayerMismatch}
               previewStale={exposurePreviewStale}
               generating={generatingExposure}
-              statusMessage={exposureStatus}
+              flashMessage={exposureFlash}
               disabled={!project}
             />
 
-            <MachinePanel job={job} />
+            <MachinePanel job={job} onStatusChange={handleMachineStatusChange} />
           </ResizablePanel>
         </div>
       )}
@@ -479,11 +537,12 @@ function App() {
         unit={displayUnit}
         cursor={viewerCursor}
         zoom={project ? viewerZoom : 100}
+        machineLine={machineFooterLine}
         message={
           generatingExposure
             ? (exposureStatus ?? t("exposure.generatingGcode"))
             : project
-              ? exposureStatus ?? t("common.ready")
+              ? t("common.ready")
               : t("status.dropHint")
         }
       />
