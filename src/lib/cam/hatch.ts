@@ -12,6 +12,8 @@ export interface HatchOptions {
   margin: number;
   /** Letter counters (O, a…) — even-odd across contours. */
   evenOddCompound?: boolean;
+  /** Trace junctions (+, Y…) — union overlapping scanline intervals, no even-odd. */
+  mergeIntervals?: boolean;
 }
 
 /** Scanline hatch for one Gerber graphic (may contain multiple contours / letter counters). */
@@ -30,7 +32,8 @@ export function generateHatch(
 
   const bbox = boundingBoxForPolygons(sources);
   const evenOddCompound = options.evenOddCompound === true;
-  return generateHatchForShapes(sources, bbox, pitch, margin, evenOddCompound);
+  const mergeIntervals = options.mergeIntervals === true;
+  return generateHatchForShapes(sources, bbox, pitch, margin, evenOddCompound, mergeIntervals);
 }
 
 function generateHatchForShapes(
@@ -39,6 +42,7 @@ function generateHatchForShapes(
   pitch: number,
   margin: number,
   evenOddCompound: boolean,
+  mergeIntervals: boolean,
 ): HatchSegment[] {
   if (shapes.length === 0) {
     return [];
@@ -49,7 +53,7 @@ function generateHatchForShapes(
   const segments: HatchSegment[] = [];
 
   for (let y = minY; y <= maxY; y += pitch) {
-    const intervals = scanLineIntervals(shapes, y, evenOddCompound);
+    const intervals = scanLineIntervals(shapes, y, evenOddCompound, mergeIntervals);
     const minLength = Math.max(pitch * 0.08, 1e-6);
     for (const [x1, x2] of intervals) {
       if (x2 - x1 >= minLength) {
@@ -142,23 +146,53 @@ function scanLineIntervalsForPolygon(polygon: Point[], y: number): [number, numb
   return intervals;
 }
 
-/** Scanline fill intervals. Multi-contour: per-polygon pairs, or even-odd compound. */
+function mergeScanLineIntervals(intervals: [number, number][]): [number, number][] {
+  if (intervals.length <= 1) {
+    return intervals;
+  }
+
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [sorted[0]];
+
+  for (let i = 1; i < sorted.length; i += 1) {
+    const last = merged[merged.length - 1];
+    const [x1, x2] = sorted[i];
+    if (x1 <= last[1] + 1e-6) {
+      last[1] = Math.max(last[1], x2);
+    } else {
+      merged.push([x1, x2]);
+    }
+  }
+
+  return merged;
+}
+
+/** Scanline fill intervals. Multi-contour: per-polygon pairs, merge, or even-odd compound. */
 export function scanLineIntervals(
   polygons: Point[][],
   y: number,
   evenOddCompound = false,
+  mergeOverlapping = false,
 ): [number, number][] {
   const sources = polygons.filter((poly) => poly.length >= 3);
   if (sources.length === 0) {
     return [];
   }
 
-  if (sources.length === 1 || !evenOddCompound) {
+  if (sources.length === 1 || (!evenOddCompound && !mergeOverlapping)) {
     const intervals: [number, number][] = [];
     for (const poly of sources) {
       intervals.push(...scanLineIntervalsForPolygon(poly, y));
     }
     return intervals;
+  }
+
+  if (!evenOddCompound && mergeOverlapping) {
+    const intervals: [number, number][] = [];
+    for (const poly of sources) {
+      intervals.push(...scanLineIntervalsForPolygon(poly, y));
+    }
+    return mergeScanLineIntervals(intervals);
   }
 
   const xs: number[] = [];

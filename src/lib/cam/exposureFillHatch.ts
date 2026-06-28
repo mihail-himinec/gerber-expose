@@ -1,7 +1,10 @@
 import type { ImageTree } from "@tracespace/plotter";
 
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
-import { clusterCompoundHatchContours } from "./compoundHatchCluster";
+import {
+  partitionGraphicHatchClusters,
+  type HatchClusterMode,
+} from "./compoundHatchCluster";
 import { countElementsByKind, extractExposureElements } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
 import { boundingBox, extractHatchGroupsFromPlot, type Point } from "./extractGeometry";
@@ -27,7 +30,7 @@ function fillContoursHatch(
   contours: Point[][],
   params: ExposureCamParams,
   margin: number,
-  evenOddCompound: boolean,
+  mode: HatchClusterMode,
 ): EngraveChain[] {
   const valid = contours.filter((contour) => contour.length >= 3);
   if (valid.length === 0) {
@@ -38,7 +41,8 @@ function fillContoursHatch(
   const segments = generateHatch(valid, bb, {
     linePitch: params.rowStep,
     margin,
-    evenOddCompound,
+    evenOddCompound: mode === "evenOdd",
+    mergeIntervals: mode === "merge",
   });
   if (segments.length === 0) {
     return [];
@@ -52,12 +56,11 @@ function fillGraphicHatch(
   params: ExposureCamParams,
   margin: number,
 ): EngraveChain[][] {
-  const clusters = clusterCompoundHatchContours(group);
+  const clusters = partitionGraphicHatchClusters(group);
   const results: EngraveChain[][] = [];
 
   for (const cluster of clusters) {
-    const evenOdd = cluster.length >= 2;
-    const chains = fillContoursHatch(cluster, params, margin, evenOdd);
+    const chains = fillContoursHatch(cluster.contours, params, margin, cluster.mode);
     if (chains.length > 0) {
       results.push(chains);
     }
