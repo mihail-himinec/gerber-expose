@@ -69,6 +69,7 @@ export function ExposurePanel({
   const { t, locale } = useI18n();
   const [gcodeViewerOpen, setGcodeViewerOpen] = useState(false);
   const hasResult = job !== null || engraveLineCount > 0;
+  const generateBusy = generating || (previewStale && hasResult);
 
   return (
     <section className="panel">
@@ -211,23 +212,24 @@ export function ExposurePanel({
           type="button"
           className="exposure-actions__primary"
           onClick={onGenerate}
-          disabled={disabled || !exposureLayerId || generating}
+          disabled={disabled || !exposureLayerId || generateBusy}
+          aria-busy={generateBusy}
         >
-          {generating ? t("exposure.generating") : t("exposure.generate")}
+          {generateBusy ? (
+            <>
+              <span className="exposure-actions__spinner" aria-hidden="true" />
+              <span>{t("exposure.generating")}</span>
+            </>
+          ) : (
+            t("exposure.generate")
+          )}
         </button>
 
-        {generating ? (
-          <div className="exposure-summary exposure-summary--busy">
-            <span className="exposure-summary__pulse" aria-hidden="true" />
-            <span>{t("exposure.generatingPath")}</span>
-          </div>
-        ) : null}
-
-        {!generating && flashMessage ? (
+        {!generateBusy && flashMessage ? (
           <div className="exposure-summary exposure-summary--flash">{flashMessage}</div>
         ) : null}
 
-        {!generating && hasResult ? (
+        {!generateBusy && hasResult ? (
           <div
             className={`exposure-summary${previewStale ? " exposure-summary--stale" : ""}`}
           >
@@ -269,14 +271,14 @@ export function ExposurePanel({
             <button
               type="button"
               onClick={onShowHatch}
-              disabled={disabled || generating || engraveLineCount === 0 || simOpen}
+              disabled={disabled || generateBusy || engraveLineCount === 0 || simOpen}
             >
               {showHatch ? t("exposure.hidePath") : t("exposure.showPath")}
             </button>
             <button
               type="button"
               onClick={onStartSim}
-              disabled={disabled || generating || engraveLineCount === 0 || previewStale}
+              disabled={disabled || generateBusy || engraveLineCount === 0 || previewStale}
             >
               {t("exposure.simulate")}
             </button>

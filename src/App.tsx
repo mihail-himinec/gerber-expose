@@ -9,6 +9,7 @@ import { ExposurePanel } from "./components/ExposurePanel";
 import { ExposureSimIsland, type ExposureSimIslandHandle } from "./components/ExposureSimIsland";
 import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
 import { LayerPanel } from "./components/LayerPanel";
+import { LoadingSplash, type LoadingPhase } from "./components/LoadingSplash";
 import { MachinePanel } from "./components/MachinePanel";
 import { ResizablePanel } from "./components/ResizablePanel";
 import { StartScreen } from "./components/StartScreen";
@@ -37,6 +38,7 @@ import {
   pickExposureLayerForView,
   pickExposureLayerForViewChange,
   viewModeForLayerSide,
+  gcodeFilenameForLayer,
 } from "./lib/gerber/exposureLayer";
 import { downloadText, loadGerberFiles } from "./lib/gerber/loadGerber";
 import { fetchSampleFiles } from "./lib/gerber/loadSamples";
@@ -75,6 +77,9 @@ function App() {
   const viewerActionsRef = useRef<ViewerActions | null>(null);
   const [project, setProject] = useState<GerberProject | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("preparing");
+  const [loadingFileCount, setLoadingFileCount] = useState<number | undefined>();
+  const [loadingSample, setLoadingSample] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visibleLayerIds, setVisibleLayerIds] = useState<Set<string>>(new Set());
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
@@ -130,85 +135,86 @@ function App() {
     [],
   );
 
+  const applyLoadedProject = useCallback((loaded: GerberProject) => {
+    setProject(loaded);
+    setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
+    setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
+    setLayerOpacities({});
+
+    const initialView = inferInitialViewMode(
+      loaded.readResult.layers,
+      loaded.readResult.layers[0]?.id,
+    );
+    setViewMode(initialView);
+    setExposureLayerId(pickExposureLayerForView(loaded.readResult.layers, initialView));
+    setJob(null);
+    setEngraveLineCount(0);
+    setChainCount(0);
+    setRingCount(0);
+    setDisplayChains([]);
+    setShowHatch(false);
+    setSimOpen(false);
+    setSimPlaying(false);
+    setSimProgress(0);
+    setExposureStatus(null);
+    setExposureFlash(null);
+    lastGeneratedFingerprintRef.current = null;
+  }, []);
+
+  const beginLoading = useCallback(async (options: { sample: boolean; fileCount?: number }) => {
+    setLoading(true);
+    setLoadingSample(options.sample);
+    setLoadingFileCount(options.fileCount);
+    setLoadingPhase("preparing");
+    setError(null);
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }, []);
+
+  const endLoading = useCallback(() => {
+    setLoading(false);
+    setLoadingFileCount(undefined);
+    setLoadingSample(false);
+  }, []);
+
   const loadFiles = useCallback(async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) {
       return;
     }
 
-    setLoading(true);
-    setError(null);
+    const files = [...fileList];
+    await beginLoading({ sample: false, fileCount: files.length });
 
     try {
-      const files = [...fileList];
-      const loaded = await loadGerberFiles(files);
-      setProject(loaded);
-      setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
-      setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
-      setLayerOpacities({});
-
-      const initialView = inferInitialViewMode(
-        loaded.readResult.layers,
-        loaded.readResult.layers[0]?.id,
-      );
-      setViewMode(initialView);
-      setExposureLayerId(pickExposureLayerForView(loaded.readResult.layers, initialView));
-      setJob(null);
-      setEngraveLineCount(0);
-      setChainCount(0);
-      setRingCount(0);
-      setDisplayChains([]);
-      setShowHatch(false);
-      setSimOpen(false);
-      setSimPlaying(false);
-      setSimProgress(0);
-      setExposureStatus(null);
-      setExposureFlash(null);
-      lastGeneratedFingerprintRef.current = null;
+      const loaded = await loadGerberFiles(files, setLoadingPhase);
+      applyLoadedProject(loaded);
     } catch (err) {
       setError(
         err instanceof Error ? translateError(err.message, t) : t("errors.loadGerber"),
       );
     } finally {
-      setLoading(false);
+      endLoading();
     }
-  }, [t]);
+  }, [applyLoadedProject, beginLoading, endLoading, t]);
 
   const loadSamples = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    await beginLoading({ sample: true });
+
     try {
+      setLoadingPhase("fetchingSamples");
       const files = await fetchSampleFiles();
-      const loaded = await loadGerberFiles(files);
-      setProject(loaded);
-      setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
-      setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
-      setLayerOpacities({});
-      const initialView = inferInitialViewMode(
-        loaded.readResult.layers,
-        loaded.readResult.layers[0]?.id,
-      );
-      setViewMode(initialView);
-      setExposureLayerId(pickExposureLayerForView(loaded.readResult.layers, initialView));
-      setJob(null);
-      setEngraveLineCount(0);
-      setChainCount(0);
-      setRingCount(0);
-      setDisplayChains([]);
-      setShowHatch(false);
-      setSimOpen(false);
-      setSimPlaying(false);
-      setSimProgress(0);
-      setExposureStatus(null);
-      setExposureFlash(null);
-      lastGeneratedFingerprintRef.current = null;
+      setLoadingFileCount(files.length);
+      const loaded = await loadGerberFiles(files, setLoadingPhase);
+      applyLoadedProject(loaded);
     } catch (err) {
       setError(
         err instanceof Error ? translateError(err.message, t) : t("errors.loadSample"),
       );
     } finally {
-      setLoading(false);
+      endLoading();
     }
-  }, [t]);
+  }, [applyLoadedProject, beginLoading, endLoading, t]);
 
   useEffect(() => {
     if (!project || viewMode === "layers") {
@@ -298,7 +304,7 @@ function App() {
     });
   }, [camSimActive, showGcodeMinimap, simMap, simProgress]);
 
-  const handleGenerate = useCallback(() => {
+  const handleGenerate = useCallback(async () => {
     if (!project || !exposureLayerId) {
       setError(t("errors.pickExposureLayer"));
       return;
@@ -316,6 +322,14 @@ function App() {
     setExposureStatus(t("exposure.generatingPath"));
     setExposureFlash(null);
     setError(null);
+
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+
+    if (generateRequestRef.current !== requestId) {
+      return;
+    }
 
     try {
       const sourceUnits = detectSourceUnits(
@@ -513,9 +527,13 @@ function App() {
     if (!job) {
       return;
     }
+
+    const exposureLayer = project?.readResult.layers.find((layer) => layer.id === exposureLayerId);
+    const filename = exposureLayer ? gcodeFilenameForLayer(exposureLayer) : "exposure.nc";
+
     try {
-      await downloadText("exposure.nc", job.gcode);
-      setExposureFlash(t("exposure.downloadSaved"));
+      await downloadText(filename, job.gcode);
+      setExposureFlash(t("exposure.downloadSaved", { filename }));
       setError(null);
     } catch (err) {
       setError(
@@ -600,6 +618,14 @@ function App() {
       />
 
       {error ? <div className="error-banner">{error}</div> : null}
+
+      {loading ? (
+        <LoadingSplash
+          phase={loadingPhase}
+          fileCount={loadingFileCount}
+          sampleLoad={loadingSample}
+        />
+      ) : null}
 
       {!project ? (
         <StartScreen loading={loading} onFiles={(files) => void loadFiles(files)} onLoadSamples={() => void loadSamples()} />
@@ -720,10 +746,10 @@ function App() {
         zoom={project ? viewerZoom : 100}
         machineLine={machineFooterLine}
         message={
-          generatingExposure
-            ? (exposureStatus ?? t("exposure.generatingGcode"))
-            : exposurePreviewStale
-              ? t("exposure.previewStale")
+          loading
+            ? t(`load.${loadingPhase}`)
+            : generatingExposure || exposurePreviewStale
+              ? (exposureStatus ?? t("exposure.generatingGcode"))
               : project
                 ? t("common.ready")
                 : t("status.dropHint")

@@ -32,6 +32,15 @@ export interface Messages {
     pickFiles: string;
     loadSample: string;
   };
+  load: {
+    title: string;
+    preparing: string;
+    fetchingSamples: string;
+    reading: string;
+    plotting: string;
+    rendering: string;
+    fileCount: string;
+  };
   panels: {
     layers: string;
     properties: string;

@@ -14,9 +14,28 @@ import { buildLayerExportSvgs, buildLayerRenderContent } from "./composeBoard";
 import { detectSourceUnits } from "./sourceUnits";
 import type { GerberProject } from "./types";
 
-export async function loadGerberFiles(files: File[]): Promise<GerberProject> {
+export type GerberLoadPhase = "reading" | "plotting" | "rendering";
+
+async function yieldToUi(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
+export async function loadGerberFiles(
+  files: File[],
+  onPhase?: (phase: GerberLoadPhase) => void,
+): Promise<GerberProject> {
+  onPhase?.("reading");
+  await yieldToUi();
   const readResult = await read(files);
+
+  onPhase?.("plotting");
+  await yieldToUi();
   const plotResult = plot(readResult);
+
+  onPhase?.("rendering");
+  await yieldToUi();
   const renderLayersResult = renderLayers(plotResult);
   const boardResult = renderBoard(renderLayersResult);
   const fragments = renderFragments(plotResult);

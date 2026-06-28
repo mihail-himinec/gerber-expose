@@ -168,3 +168,9 @@ export function exposureLayerLabel(layer: Layer, t: TranslateFn): string {
         : "";
   return `${type}${side} — ${layer.filename}`;
 }
+
+/** Default download name for G-code exported from a layer (e.g. `board.GTL` → `board.nc`). */
+export function gcodeFilenameForLayer(layer: Layer): string {
+  const base = layer.filename.replace(/\.[^.]+$/, "") || layer.filename;
+  return `${base}.nc`;
+}
