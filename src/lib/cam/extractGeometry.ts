@@ -17,7 +17,7 @@ import {
   type Shape,
 } from "@tracespace/plotter";
 
-import { bufferOpenPolyline } from "./clipperGeom";
+import { bufferStrokePolyline } from "./clipperGeom";
 
 export type Point = [number, number];
 
@@ -31,6 +31,22 @@ export function extractLayerPolygonsFromPlot(tree: ImageTree): Point[][] {
   }
 
   return polygons.filter((poly) => poly.length >= 3);
+}
+
+/** One group per Gerber graphic — stroke subchains stay together for even-odd holes (O, e, a…). */
+export function extractHatchGroupsFromPlot(tree: ImageTree): Point[][][] {
+  const groups: Point[][][] = [];
+
+  for (const child of tree.children) {
+    const polygons: Point[][] = [];
+    collectGraphicPolygons(child, polygons);
+    const valid = polygons.filter((polygon) => polygon.length >= 3);
+    if (valid.length > 0) {
+      groups.push(valid);
+    }
+  }
+
+  return groups;
 }
 
 /** Flip Y: plot space (Gerber) → SVG display space (tracespace renderer). */
@@ -121,16 +137,9 @@ function appendPathPolygon(path: ImagePath, polygons: Point[][]): void {
       continue;
     }
 
-    const closed =
-      points.length >= 3 &&
-      distance(points[0], points[points.length - 1]) <= Math.max(width * 0.05, 0.0002);
-
-    if (closed) {
-      polygons.push(closePolygon(points));
-      continue;
-    }
-
-    polygons.push(...bufferOpenPolyline(points, half));
+    // Always buffer as an open stroke. Polygon end type on closed centerlines fills
+    // the interior and wipes letter counters (O, a, b…).
+    polygons.push(...bufferStrokePolyline(points, half, false));
   }
 }
 

@@ -53,6 +53,7 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
   spotDiameterMm: 0.1,
   overlapRatio: 0.3,
   margin: 0,
+  fillAlgorithm: "offset",
   traceOffsetStrategy: "analytic-walk",
   feedRate: 3000,
   laserPower: 800,
@@ -265,6 +266,7 @@ function App() {
         project.viewBox,
         sourceUnits,
         settings,
+        project.readResult.layers,
       );
       if (generateRequestRef.current !== requestId) {
         return;

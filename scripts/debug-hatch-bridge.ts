@@ -37,7 +37,7 @@ console.log({
 // Find hatch segments that span large gaps - wide intervals at a scanline
 const plotPolys = svgPolygonsToPlot(svgPolys);
 const bbox = boundingBox(plotPolys);
-const segments = generateHatch(plotPolys, bbox, { linePitch: 0.08 / 25.4, margin: 0, union: false });
+const segments = generateHatch(plotPolys, bbox, { linePitch: 0.08 / 25.4, margin: 0 });
 
 // Segments that might bridge: very wide compared to typical trace (~0.05in)
 const wide = segments
@@ -47,9 +47,10 @@ const wide = segments
 
 console.log("Wide hatch segments (>0.15in):", wide.length, wide.slice(0, 5));
 
-const noUnion = generateHatch(plotPolys, bbox, { linePitch: 0.08 / 25.4, margin: 0, union: false });
-const withUnion = generateHatch(plotPolys, bbox, { linePitch: 0.08 / 25.4, margin: 0, union: true });
-console.log("segments no union:", noUnion.length, "with union:", withUnion.length);
+const perPoly = generateHatch(plotPolys, bbox, { linePitch: 0.08 / 25.4, margin: 0 });
+const mergedPolys = unionPolygons(plotPolys.filter((poly) => poly.length >= 3));
+const withUnion = generateHatch(mergedPolys, bbox, { linePitch: 0.08 / 25.4, margin: 0 });
+console.log("segments per polygon:", perPoly.length, "after manual union:", withUnion.length);
 
 // Huge polygons in svg space
 const huge = svgPolys.filter((poly) => {

@@ -54,7 +54,6 @@ export function buildRenderVectorFill(
         const segments = generateHatch([part], bbox, {
           linePitch: pitch,
           margin: 0,
-          union: false,
         });
         if (segments.length > 0) {
           rasterRegions += 1;

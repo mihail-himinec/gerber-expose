@@ -1,7 +1,4 @@
-import { unionPolygons } from "./clipperGeom";
 import type { Point } from "./extractGeometry";
-
-export { unionPolygons };
 
 export interface HatchSegment {
   x1: number;
@@ -13,36 +10,27 @@ export interface HatchSegment {
 export interface HatchOptions {
   linePitch: number;
   margin: number;
-  union?: boolean;
+  /** Letter counters (O, a…) — even-odd across contours. */
+  evenOddCompound?: boolean;
 }
 
+/** Scanline hatch for one Gerber graphic (may contain multiple contours / letter counters). */
 export function generateHatch(
   polygons: Point[][],
-  bbox: { minX: number; minY: number; maxX: number; maxY: number },
+  _bbox: { minX: number; minY: number; maxX: number; maxY: number },
   options: HatchOptions,
 ): HatchSegment[] {
   const pitch = Math.max(options.linePitch, 1e-6);
   const margin = options.margin;
-  const useUnion = options.union !== false;
-  const sources = useUnion ? unionPolygons(polygons) : polygons.filter((poly) => poly.length >= 3);
+  const sources = polygons.filter((polygon) => polygon.length >= 3);
 
   if (sources.length === 0) {
     return [];
   }
 
-  const segments: HatchSegment[] = [];
-
-  if (useUnion) {
-    segments.push(...generateHatchForShapes(sources, bbox, pitch, margin));
-    return segments;
-  }
-
-  for (const polygon of sources) {
-    const polyBbox = boundingBoxForPolygon(polygon);
-    segments.push(...generateHatchForShapes([polygon], polyBbox, pitch, margin));
-  }
-
-  return segments;
+  const bbox = boundingBoxForPolygons(sources);
+  const evenOddCompound = options.evenOddCompound === true;
+  return generateHatchForShapes(sources, bbox, pitch, margin, evenOddCompound);
 }
 
 function generateHatchForShapes(
@@ -50,6 +38,7 @@ function generateHatchForShapes(
   bbox: { minX: number; minY: number; maxX: number; maxY: number },
   pitch: number,
   margin: number,
+  evenOddCompound: boolean,
 ): HatchSegment[] {
   if (shapes.length === 0) {
     return [];
@@ -60,7 +49,7 @@ function generateHatchForShapes(
   const segments: HatchSegment[] = [];
 
   for (let y = minY; y <= maxY; y += pitch) {
-    const intervals = scanLineIntervals(shapes, y);
+    const intervals = scanLineIntervals(shapes, y, evenOddCompound);
     const minLength = Math.max(pitch * 0.08, 1e-6);
     for (const [x1, x2] of intervals) {
       if (x2 - x1 >= minLength) {
@@ -72,7 +61,7 @@ function generateHatchForShapes(
   return segments;
 }
 
-function boundingBoxForPolygon(polygon: Point[]): {
+function boundingBoxForPolygons(polygons: Point[][]): {
   minX: number;
   minY: number;
   maxX: number;
@@ -83,11 +72,13 @@ function boundingBoxForPolygon(polygon: Point[]): {
   let maxX = -Infinity;
   let maxY = -Infinity;
 
-  for (const [x, y] of polygon) {
-    minX = Math.min(minX, x);
-    minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x);
-    maxY = Math.max(maxY, y);
+  for (const polygon of polygons) {
+    for (const [x, y] of polygon) {
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+    }
   }
 
   if (!Number.isFinite(minX)) {
@@ -97,15 +88,81 @@ function boundingBoxForPolygon(polygon: Point[]): {
   return { minX, minY, maxX, maxY };
 }
 
-export function scanLineIntervals(polygons: Point[][], y: number): [number, number][] {
-  const intervals: [number, number][] = [];
+function pointInsideCompoundEvenOdd(point: Point, polygons: Point[][]): boolean {
+  const [x, y] = point;
+  let crossings = 0;
 
   for (const poly of polygons) {
     if (poly.length < 3) {
       continue;
     }
 
-    const xs: number[] = [];
+    for (let i = 0; i < poly.length; i += 1) {
+      const [x1, y1] = poly[i];
+      const [x2, y2] = poly[(i + 1) % poly.length];
+
+      if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
+        const t = (y - y1) / (y2 - y1);
+        const xCross = x1 + t * (x2 - x1);
+        if (xCross > x) {
+          crossings += 1;
+        }
+      }
+    }
+  }
+
+  return crossings % 2 === 1;
+}
+
+function scanLineIntervalsForPolygon(polygon: Point[], y: number): [number, number][] {
+  if (polygon.length < 3) {
+    return [];
+  }
+
+  const xs: number[] = [];
+  for (let i = 0; i < polygon.length; i += 1) {
+    const [x1, y1] = polygon[i];
+    const [x2, y2] = polygon[(i + 1) % polygon.length];
+
+    if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
+      const t = (y - y1) / (y2 - y1);
+      xs.push(x1 + t * (x2 - x1));
+    }
+  }
+
+  xs.sort((a, b) => a - b);
+
+  const intervals: [number, number][] = [];
+  for (let i = 0; i + 1 < xs.length; i += 2) {
+    if (xs[i + 1] - xs[i] >= 1e-6) {
+      intervals.push([xs[i], xs[i + 1]]);
+    }
+  }
+
+  return intervals;
+}
+
+/** Scanline fill intervals. Multi-contour: per-polygon pairs, or even-odd compound. */
+export function scanLineIntervals(
+  polygons: Point[][],
+  y: number,
+  evenOddCompound = false,
+): [number, number][] {
+  const sources = polygons.filter((poly) => poly.length >= 3);
+  if (sources.length === 0) {
+    return [];
+  }
+
+  if (sources.length === 1 || !evenOddCompound) {
+    const intervals: [number, number][] = [];
+    for (const poly of sources) {
+      intervals.push(...scanLineIntervalsForPolygon(poly, y));
+    }
+    return intervals;
+  }
+
+  const xs: number[] = [];
+  for (const poly of sources) {
     for (let i = 0; i < poly.length; i += 1) {
       const [x1, y1] = poly[i];
       const [x2, y2] = poly[(i + 1) % poly.length];
@@ -115,13 +172,24 @@ export function scanLineIntervals(polygons: Point[][], y: number): [number, numb
         xs.push(x1 + t * (x2 - x1));
       }
     }
+  }
 
-    xs.sort((a, b) => a - b);
+  if (xs.length < 2) {
+    return [];
+  }
 
-    for (let i = 0; i + 1 < xs.length; i += 2) {
-      if (xs[i + 1] - xs[i] >= 1e-6) {
-        intervals.push([xs[i], xs[i + 1]]);
-      }
+  xs.sort((a, b) => a - b);
+
+  const intervals: [number, number][] = [];
+  for (let i = 0; i + 1 < xs.length; i += 1) {
+    const x1 = xs[i];
+    const x2 = xs[i + 1];
+    if (x2 - x1 < 1e-6) {
+      continue;
+    }
+    const midX = (x1 + x2) / 2;
+    if (pointInsideCompoundEvenOdd([midX, y], sources)) {
+      intervals.push([x1, x2]);
     }
   }
 

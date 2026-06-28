@@ -85,11 +85,29 @@ export function offsetPolygons(polygons: Point[][], deltaSource: number): Point[
  * Round joins + round caps — smooth corners at trace bends.
  */
 export function bufferOpenPolyline(points: Point[], radiusSource: number): Point[][] {
+  return bufferStrokePolyline(points, radiusSource, false);
+}
+
+/** Buffer a Gerber stroke centerline to a filled footprint polygon. */
+export function bufferStrokePolyline(
+  points: Point[],
+  radiusSource: number,
+  closed: boolean,
+): Point[][] {
   if (points.length < 2 || radiusSource <= 0) {
     return [];
   }
 
-  const path = toPath64(points);
+  let loop = points;
+  if (closed && points.length >= 3) {
+    const [fx, fy] = points[0];
+    const [lx, ly] = points[points.length - 1];
+    if (Math.hypot(fx - lx, fy - ly) > 0.0005) {
+      loop = [...points, [fx, fy]];
+    }
+  }
+
+  const path = toPath64(loop);
   if (path.length < 2) {
     return [];
   }
@@ -97,7 +115,7 @@ export function bufferOpenPolyline(points: Point[], radiusSource: number): Point
   const delta = Math.round(radiusSource * CLIPPER_SCALE);
   const arcTol = Math.max(1, Math.round(radiusSource * CLIPPER_SCALE * 0.04));
   const offset = new ClipperOffset(2, arcTol);
-  offset.addPath(path, JoinType.Round, EndType.Round);
+  offset.addPath(path, JoinType.Round, closed ? EndType.Polygon : EndType.Round);
   const solution: Paths64 = [];
   offset.execute(delta, solution);
   return fromPaths64(solution);

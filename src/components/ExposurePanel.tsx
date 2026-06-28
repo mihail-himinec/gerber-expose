@@ -4,6 +4,11 @@ import type { ExposurePlanSettings } from "../lib/cam/exposure";
 import type { GcodeJob } from "../lib/cam/gcode";
 import { exposureLayerLabel } from "../lib/gerber/exposureLayer";
 import {
+  EXPOSURE_FILL_ALGORITHMS,
+  EXPOSURE_FILL_ALGORITHM_I18N_KEY,
+  isExposureFillAlgorithm,
+} from "../lib/cam/exposureAlgorithm";
+import {
   isTraceOffsetStrategy,
   TRACE_OFFSET_STRATEGIES,
   TRACE_OFFSET_STRATEGY_I18N_KEY,
@@ -82,18 +87,35 @@ export function ExposurePanel({
 
         <Select
           className="form-grid__span"
-          label={t("exposure.traceOffset")}
-          value={settings.traceOffsetStrategy}
-          options={TRACE_OFFSET_STRATEGIES.map((value) => ({
+          label={t("exposure.fillAlgorithm")}
+          value={settings.fillAlgorithm}
+          options={EXPOSURE_FILL_ALGORITHMS.map((value) => ({
             value,
-            label: t(TRACE_OFFSET_STRATEGY_I18N_KEY[value]),
+            label: t(EXPOSURE_FILL_ALGORITHM_I18N_KEY[value]),
           }))}
           onChange={(value) => {
-            if (isTraceOffsetStrategy(value)) {
-              onChange({ traceOffsetStrategy: value });
+            if (isExposureFillAlgorithm(value)) {
+              onChange({ fillAlgorithm: value });
             }
           }}
         />
+
+        {settings.fillAlgorithm === "offset" ? (
+          <Select
+            className="form-grid__span"
+            label={t("exposure.traceOffset")}
+            value={settings.traceOffsetStrategy}
+            options={TRACE_OFFSET_STRATEGIES.map((value) => ({
+              value,
+              label: t(TRACE_OFFSET_STRATEGY_I18N_KEY[value]),
+            }))}
+            onChange={(value) => {
+              if (isTraceOffsetStrategy(value)) {
+                onChange({ traceOffsetStrategy: value });
+              }
+            }}
+          />
+        ) : null}
 
         <Field label={t("exposure.spotDiameter")}>
           <Input

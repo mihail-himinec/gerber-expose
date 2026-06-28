@@ -88,6 +88,9 @@ export interface Messages {
     previewStale: string;
     layerMismatch: string;
     gcodeLayer: string;
+    fillAlgorithm: string;
+    algorithmHatch: string;
+    algorithmOffset: string;
     traceOffset: string;
     spotDiameter: string;
     overlap: string;

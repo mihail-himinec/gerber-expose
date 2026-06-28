@@ -1,6 +1,12 @@
 import type { PlotResult } from "@tracespace/core";
 
+import type { Layer } from "../gerber/types";
+
 import { buildExposureFill } from "./exposureFill";
+import {
+  DEFAULT_EXPOSURE_FILL_ALGORITHM,
+  type ExposureFillAlgorithm,
+} from "./exposureAlgorithm";
 import {
   extractExposureElements,
   type ExposureElement,
@@ -12,9 +18,10 @@ import { buildExposureGcodeFromChains, type ExposureGcodeSettings, type GcodeJob
 import type { HatchSegment } from "./hatch";
 import { countEngraveLines } from "./serpentine";
 import type { EngraveChain } from "./serpentine";
-
-import type { TraceOffsetStrategy } from "./traceOffsetStrategy";
-import { DEFAULT_TRACE_OFFSET_STRATEGY } from "./traceOffsetStrategy";
+import {
+  DEFAULT_TRACE_OFFSET_STRATEGY,
+  type TraceOffsetStrategy,
+} from "./traceOffsetStrategy";
 
 export interface ExposurePlanSettings extends ExposureGcodeSettings {
   linePitch: number;
@@ -22,6 +29,7 @@ export interface ExposurePlanSettings extends ExposureGcodeSettings {
   spotDiameterMm: number;
   overlapRatio: number;
   margin: number;
+  fillAlgorithm: ExposureFillAlgorithm;
   traceOffsetStrategy: TraceOffsetStrategy;
 }
 
@@ -138,6 +146,7 @@ export function planExposureFromLayer(
   viewBox: [number, number, number, number],
   sourceUnits: SourceUnits,
   settings: Partial<ExposurePlanSettings>,
+  _layers: Layer[] = [],
 ): ExposurePlan {
   const tree = plotResult.plotTreesById[layerId];
   if (!tree) {
@@ -154,6 +163,7 @@ export function planExposureFromLayer(
   const elements = extractExposureElements(tree, pitch);
   const fill = buildExposureFill(tree, camParams, {
     margin: settings.margin ?? 0,
+    algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
   });
   if (fill.chains.length === 0) {
@@ -207,6 +217,7 @@ export function exposureGeometryFingerprint(
     spotDiameterMm: settings.spotDiameterMm,
     overlapRatio: settings.overlapRatio,
     margin: settings.margin,
+    fillAlgorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
   });
 }

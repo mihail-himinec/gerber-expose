@@ -85,6 +85,9 @@ export const ru = {
     layerMismatch:
       "Слой экспонирования не совпадает с видом платы — траектория может не совпасть с картинкой.",
     gcodeLayer: "Слой для G-кода",
+    fillAlgorithm: "Алгоритм заливки",
+    algorithmHatch: "Штриховка",
+    algorithmOffset: "Офсет дорожек",
     traceOffset: "Смещение дорожек",
     spotDiameter: "Диаметр пятна, мм",
     overlap: "Перекрытие, %",
@@ -100,7 +103,7 @@ export const ru = {
     summaryStale: "Устарело",
     summaryPitch: "шаг {{pitch}} мм",
     summaryEngrave: "G1",
-    summaryContours: "Контуры",
+    summaryContours: "Зоны",
     summaryChains: "Цепочки",
     summaryGcode: "G-код",
     generate: "Сгенерировать G-код",
