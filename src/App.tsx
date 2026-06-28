@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { isTauri } from "@tauri-apps/api/core";
 import "./App.css";
 import { AppStatusBar } from "./components/AppStatusBar";
 import { AppToolbar } from "./components/AppToolbar";
@@ -43,6 +44,16 @@ import {
 import { downloadText, loadGerberFiles } from "./lib/gerber/loadGerber";
 import { fetchSampleFiles } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
+import { clearAutosave, loadAutosave, saveAutosave } from "./lib/project/autosave";
+import { readProjectFileFromDisk, saveProjectFile } from "./lib/project/projectFile";
+import { restoredSessionFromProject, augmentRestoredSessionWithCamPreview } from "./lib/project/restore";
+import {
+  buildProjectSnapshot,
+  filesFromProjectSource,
+  parseProjectFile,
+  readFilesAsSource,
+} from "./lib/project/serialize";
+import type { LaserProjectV1, ProjectSource, RestoredSessionUi } from "./lib/project/types";
 import {
   defaultGridStep,
   fromMm,
@@ -74,8 +85,12 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
 function App() {
   const { t, locale } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const projectInputRef = useRef<HTMLInputElement>(null);
   const viewerActionsRef = useRef<ViewerActions | null>(null);
+  const skipPersistRef = useRef(true);
   const [project, setProject] = useState<GerberProject | null>(null);
+  const [projectSource, setProjectSource] = useState<ProjectSource | null>(null);
+  const [bootstrapping, setBootstrapping] = useState(true);
   const [loading, setLoading] = useState(false);
   const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("preparing");
   const [loadingFileCount, setLoadingFileCount] = useState<number | undefined>();
@@ -135,6 +150,36 @@ function App() {
     [],
   );
 
+  const applyRestoredSession = useCallback(
+    (loaded: GerberProject, session: RestoredSessionUi, source: ProjectSource) => {
+      setProject(loaded);
+      setProjectSource(source);
+      setVisibleLayerIds(session.visibleLayerIds);
+      setSelectedLayerId(session.selectedLayerId);
+      setLayerOpacities(session.layerOpacities);
+      setViewMode(session.viewMode);
+      setExposureLayerId(session.exposureLayerId);
+      setDisplayUnit(session.displayUnit);
+      setGridStep(session.gridStep);
+      setFlipHorizontal(session.flipHorizontal);
+      setShowHatch(session.showHatch);
+      setViewerTool(session.viewerTool);
+      setSettings(session.settings);
+      setJob(session.job);
+      setEngraveLineCount(session.engraveLineCount);
+      setChainCount(session.chainCount);
+      setRingCount(session.ringCount);
+      setDisplayChains(session.displayChains);
+      setSimOpen(false);
+      setSimPlaying(false);
+      setSimProgress(0);
+      setExposureStatus(null);
+      setExposureFlash(null);
+      lastGeneratedFingerprintRef.current = session.geometryFingerprint;
+    },
+    [],
+  );
+
   const applyLoadedProject = useCallback((loaded: GerberProject) => {
     setProject(loaded);
     setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
@@ -178,6 +223,81 @@ function App() {
     setLoadingSample(false);
   }, []);
 
+  const restoreFromSnapshot = useCallback(
+    async (snapshot: LaserProjectV1) => {
+      await beginLoading({ sample: snapshot.source.kind === "sample" });
+
+      try {
+        if (snapshot.source.kind === "sample") {
+          setLoadingPhase("fetchingSamples");
+        } else {
+          setLoadingPhase("reading");
+        }
+
+        const files = await filesFromProjectSource(snapshot.source);
+        setLoadingFileCount(files.length);
+        const loaded = await loadGerberFiles(files, setLoadingPhase);
+        const session = augmentRestoredSessionWithCamPreview(
+          loaded,
+          restoredSessionFromProject(snapshot, loaded.readResult.layers),
+        );
+        applyRestoredSession(loaded, session, snapshot.source);
+      } catch (err) {
+        setError(
+          err instanceof Error ? translateError(err.message, t) : t("errors.loadProject"),
+        );
+      } finally {
+        endLoading();
+      }
+    },
+    [applyRestoredSession, beginLoading, endLoading, t],
+  );
+
+  const buildSnapshot = useCallback((): LaserProjectV1 | null => {
+    if (!projectSource) {
+      return null;
+    }
+
+    return buildProjectSnapshot({
+      source: projectSource,
+      viewMode,
+      visibleLayerIds,
+      selectedLayerId,
+      layerOpacities,
+      exposureLayerId,
+      displayUnit,
+      gridStep,
+      flipHorizontal,
+      showHatch,
+      viewerTool,
+      settings,
+      job,
+      engraveLineCount,
+      chainCount,
+      ringCount,
+      displayChains,
+      geometryFingerprint: lastGeneratedFingerprintRef.current,
+    });
+  }, [
+    projectSource,
+    viewMode,
+    visibleLayerIds,
+    selectedLayerId,
+    layerOpacities,
+    exposureLayerId,
+    displayUnit,
+    gridStep,
+    flipHorizontal,
+    showHatch,
+    viewerTool,
+    settings,
+    job,
+    engraveLineCount,
+    chainCount,
+    ringCount,
+    displayChains,
+  ]);
+
   const loadFiles = useCallback(async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) {
       return;
@@ -187,8 +307,10 @@ function App() {
     await beginLoading({ sample: false, fileCount: files.length });
 
     try {
+      const source = await readFilesAsSource(files);
       const loaded = await loadGerberFiles(files, setLoadingPhase);
       applyLoadedProject(loaded);
+      setProjectSource(source);
     } catch (err) {
       setError(
         err instanceof Error ? translateError(err.message, t) : t("errors.loadGerber"),
@@ -207,6 +329,7 @@ function App() {
       setLoadingFileCount(files.length);
       const loaded = await loadGerberFiles(files, setLoadingPhase);
       applyLoadedProject(loaded);
+      setProjectSource({ kind: "sample" });
     } catch (err) {
       setError(
         err instanceof Error ? translateError(err.message, t) : t("errors.loadSample"),
@@ -215,6 +338,45 @@ function App() {
       endLoading();
     }
   }, [applyLoadedProject, beginLoading, endLoading, t]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const saved = await loadAutosave();
+        if (!cancelled && saved) {
+          await restoreFromSnapshot(saved);
+        }
+      } catch {
+        // Ignore corrupt autosave.
+      } finally {
+        if (!cancelled) {
+          skipPersistRef.current = false;
+          setBootstrapping(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [restoreFromSnapshot]);
+
+  useEffect(() => {
+    if (skipPersistRef.current || bootstrapping || loading || !project || !projectSource) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      const snapshot = buildSnapshot();
+      if (snapshot) {
+        void saveAutosave(snapshot);
+      }
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [bootstrapping, loading, project, projectSource, buildSnapshot]);
 
   useEffect(() => {
     if (!project || viewMode === "layers") {
@@ -523,6 +685,97 @@ function App() {
     setLayerOpacities((prev) => ({ ...prev, [layerId]: opacity }));
   }
 
+  async function handleSaveProject() {
+    const snapshot = buildSnapshot();
+    if (!snapshot) {
+      setError(t("errors.noProjectSource"));
+      return;
+    }
+
+    try {
+      await saveProjectFile(snapshot);
+      setExposureFlash(t("project.saved"));
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.saveProject"),
+      );
+    }
+  }
+
+  async function handleOpenProject() {
+    try {
+      if (isTauri()) {
+        const json = await readProjectFileFromDisk();
+        if (!json) {
+          return;
+        }
+        skipPersistRef.current = true;
+        await restoreFromSnapshot(parseProjectFile(json));
+        skipPersistRef.current = false;
+        return;
+      }
+
+      projectInputRef.current?.click();
+    } catch (err) {
+      skipPersistRef.current = false;
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.loadProject"),
+      );
+    }
+  }
+
+  async function handleProjectFileInput(fileList: FileList | null) {
+    const file = fileList?.[0];
+    if (!file) {
+      return;
+    }
+
+    try {
+      skipPersistRef.current = true;
+      await restoreFromSnapshot(parseProjectFile(await file.text()));
+      skipPersistRef.current = false;
+    } catch (err) {
+      skipPersistRef.current = false;
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.loadProject"),
+      );
+    }
+  }
+
+  function handleNewProject() {
+    skipPersistRef.current = true;
+    setProject(null);
+    setProjectSource(null);
+    setVisibleLayerIds(new Set());
+    setSelectedLayerId(null);
+    setLayerOpacities({});
+    setExposureLayerId(null);
+    setSettings(DEFAULT_SETTINGS);
+    setJob(null);
+    setEngraveLineCount(0);
+    setChainCount(0);
+    setRingCount(0);
+    setDisplayChains([]);
+    setShowHatch(false);
+    setSimOpen(false);
+    setSimPlaying(false);
+    setSimProgress(0);
+    setShowGcodeMinimap(false);
+    setExposureStatus(null);
+    setExposureFlash(null);
+    setViewMode("top");
+    setDisplayUnit("mm");
+    setGridStep(defaultGridStep("mm"));
+    setFlipHorizontal(false);
+    setViewerTool("pan");
+    setError(null);
+    lastGeneratedFingerprintRef.current = null;
+    void clearAutosave().finally(() => {
+      skipPersistRef.current = false;
+    });
+  }
+
   async function handleDownload() {
     if (!job) {
       return;
@@ -600,11 +853,15 @@ function App() {
   return (
     <main className="app-shell">
       <AppToolbar
-        loading={loading}
+        loading={loading || bootstrapping}
+        hasProject={project !== null}
         gridStep={gridStep}
         displayUnit={displayUnit}
         onOpen={() => fileInputRef.current?.click()}
         onLoadSamples={() => void loadSamples()}
+        onSaveProject={() => void handleSaveProject()}
+        onOpenProject={() => void handleOpenProject()}
+        onNewProject={handleNewProject}
         onGridStepChange={setGridStep}
         onUnitChange={handleUnitChange}
       />
@@ -616,10 +873,20 @@ function App() {
         accept=".gbr,.gtl,.gbl,.gko,.gts,.gbs,.gto,.gbo,.drl,.GTL,.GBL,.GKO,.GTS,.GBS,.GTO,.GBO,.DRL"
         onChange={(event) => void loadFiles(event.target.files)}
       />
+      <input
+        ref={projectInputRef}
+        type="file"
+        hidden
+        accept=".json,.gerber-expose.json,application/json"
+        onChange={(event) => {
+          void handleProjectFileInput(event.target.files);
+          event.target.value = "";
+        }}
+      />
 
       {error ? <div className="error-banner">{error}</div> : null}
 
-      {loading ? (
+      {loading || bootstrapping ? (
         <LoadingSplash
           phase={loadingPhase}
           fileCount={loadingFileCount}
@@ -627,9 +894,9 @@ function App() {
         />
       ) : null}
 
-      {!project ? (
+      {!project && !bootstrapping && !loading ? (
         <StartScreen loading={loading} onFiles={(files) => void loadFiles(files)} onLoadSamples={() => void loadSamples()} />
-      ) : (
+      ) : project ? (
         <div className="workspace">
           <ResizablePanel side="left" title={t("panels.layers")} defaultWidth={300}>
             <LayerPanel
@@ -738,7 +1005,7 @@ function App() {
             <MachinePanel job={job} onStatusChange={handleMachineStatusChange} />
           </ResizablePanel>
         </div>
-      )}
+      ) : null}
 
       <AppStatusBar
         unit={displayUnit}
@@ -746,7 +1013,7 @@ function App() {
         zoom={project ? viewerZoom : 100}
         machineLine={machineFooterLine}
         message={
-          loading
+          loading || bootstrapping
             ? t(`load.${loadingPhase}`)
             : generatingExposure || exposurePreviewStale
               ? (exposureStatus ?? t("exposure.generatingGcode"))

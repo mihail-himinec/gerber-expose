@@ -1,0 +1,95 @@
+import { fetchSampleFiles } from "../gerber/loadSamples";
+import type { LaserProjectV1, ProjectSnapshotInput, ProjectSource } from "./types";
+import { PROJECT_FILE_VERSION } from "./types";
+
+export async function readFilesAsSource(files: File[]): Promise<ProjectSource> {
+  const inline = await Promise.all(
+    files.map(async (file) => ({
+      name: file.name,
+      content: await file.text(),
+    })),
+  );
+  return { kind: "inline", files: inline };
+}
+
+export async function filesFromProjectSource(source: ProjectSource): Promise<File[]> {
+  if (source.kind === "sample") {
+    return fetchSampleFiles();
+  }
+
+  return source.files.map(
+    (file) => new File([file.content], file.name, { type: "text/plain" }),
+  );
+}
+
+export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV1 {
+  const snapshot: LaserProjectV1 = {
+    version: PROJECT_FILE_VERSION,
+    source: input.source,
+    ui: {
+      viewMode: input.viewMode,
+      visibleLayerIds: [...input.visibleLayerIds],
+      selectedLayerId: input.selectedLayerId,
+      layerOpacities: input.layerOpacities,
+      exposureLayerId: input.exposureLayerId,
+      displayUnit: input.displayUnit,
+      gridStep: input.gridStep,
+      flipHorizontal: input.flipHorizontal,
+      showHatch: input.showHatch,
+      viewerTool: input.viewerTool,
+    },
+    exposure: input.settings,
+  };
+
+  if (input.job) {
+    snapshot.gcode = {
+      job: input.job,
+      engraveLineCount: input.engraveLineCount,
+      chainCount: input.chainCount,
+      ringCount: input.ringCount,
+      geometryFingerprint: input.geometryFingerprint,
+    };
+  }
+
+  return snapshot;
+}
+
+export function defaultProjectFilename(source: ProjectSource): string {
+  if (source.kind === "inline" && source.files[0]) {
+    const base = source.files[0].name.replace(/\.[^.]+$/, "") || "project";
+    return `${base}.gerber-expose.json`;
+  }
+  return "sample.gerber-expose.json";
+}
+
+export function parseProjectFile(json: string): LaserProjectV1 {
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    throw new Error("Invalid project file");
+  }
+
+  if (
+    !data ||
+    typeof data !== "object" ||
+    (data as LaserProjectV1).version !== PROJECT_FILE_VERSION
+  ) {
+    throw new Error("Unsupported project version");
+  }
+
+  const project = data as LaserProjectV1;
+  if (!project.source || !project.ui || !project.exposure) {
+    throw new Error("Invalid project file");
+  }
+
+  return project;
+}
+
+export function projectToJson(project: LaserProjectV1): string {
+  try {
+    return JSON.stringify(project);
+  } catch {
+    throw new Error("Project is too large to serialize");
+  }
+}

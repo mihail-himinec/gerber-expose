@@ -41,6 +41,9 @@ const ERROR_MESSAGE_KEYS: Record<string, string> = {
   "No exposure lines — check layer and spot/pitch settings": "errors.noExposureLines",
   "Ошибка генерации G-кода": "errors.generateGcode",
   "G-code generation failed": "errors.generateGcode",
+  "Invalid project file": "errors.loadProject",
+  "Unsupported project version": "errors.loadProject",
+  "Project is too large to serialize": "errors.projectTooLarge",
 };
 
 export function translateError(

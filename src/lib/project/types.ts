@@ -1,0 +1,82 @@
+import type { ExposurePlanSettings } from "../cam/exposure";
+import type { EngraveChain } from "../cam/serpentine";
+import type { GcodeJob } from "../cam/gcode";
+import type { BoardViewMode } from "../viewer/viewMode";
+import type { DisplayUnit } from "../viewer/units";
+
+export type SavedViewerTool = "select" | "pan" | "measure-distance" | "measure-angle";
+
+export const PROJECT_FILE_VERSION = 1 as const;
+export const PROJECT_FILE_EXTENSION = ".gerber-expose.json";
+
+export type ProjectSource =
+  | { kind: "sample" }
+  | { kind: "inline"; files: Array<{ name: string; content: string }> };
+
+export interface LaserProjectV1 {
+  version: typeof PROJECT_FILE_VERSION;
+  source: ProjectSource;
+  ui: {
+    viewMode: BoardViewMode;
+    visibleLayerIds: string[];
+    selectedLayerId: string | null;
+    layerOpacities: Record<string, number>;
+    exposureLayerId: string | null;
+    displayUnit: DisplayUnit;
+    gridStep: number;
+    flipHorizontal: boolean;
+    showHatch: boolean;
+    viewerTool: SavedViewerTool;
+  };
+  exposure: ExposurePlanSettings;
+  gcode?: {
+    job: GcodeJob;
+    engraveLineCount: number;
+    chainCount: number;
+    ringCount: number;
+    /** Legacy field — ignored on save, rebuilt on restore when missing. */
+    displayChains?: EngraveChain[];
+    geometryFingerprint: string | null;
+  };
+}
+
+export interface ProjectSnapshotInput {
+  source: ProjectSource;
+  viewMode: BoardViewMode;
+  visibleLayerIds: Set<string>;
+  selectedLayerId: string | null;
+  layerOpacities: Record<string, number>;
+  exposureLayerId: string | null;
+  displayUnit: DisplayUnit;
+  gridStep: number;
+  flipHorizontal: boolean;
+  showHatch: boolean;
+  viewerTool: SavedViewerTool;
+  settings: ExposurePlanSettings;
+  job: GcodeJob | null;
+  engraveLineCount: number;
+  chainCount: number;
+  ringCount: number;
+  displayChains: EngraveChain[];
+  geometryFingerprint: string | null;
+}
+
+export interface RestoredSessionUi {
+  viewMode: BoardViewMode;
+  visibleLayerIds: Set<string>;
+  selectedLayerId: string | null;
+  layerOpacities: Record<string, number>;
+  exposureLayerId: string | null;
+  displayUnit: DisplayUnit;
+  gridStep: number;
+  flipHorizontal: boolean;
+  showHatch: boolean;
+  viewerTool: SavedViewerTool;
+  settings: ExposurePlanSettings;
+  job: GcodeJob | null;
+  engraveLineCount: number;
+  chainCount: number;
+  ringCount: number;
+  displayChains: EngraveChain[];
+  geometryFingerprint: string | null;
+}

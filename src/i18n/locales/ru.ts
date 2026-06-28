@@ -15,11 +15,17 @@ export const ru = {
     open: "Открыть",
     project: "Проект",
     projectMenu: "Меню проекта",
+    saveProject: "Сохранить проект",
+    openProject: "Открыть проект",
+    newProject: "Новый проект",
     loadSample: "Загрузить пример",
     grid: "Шаг сетки: {{step}}{{unit}}",
     gridStep: "Шаг сетки",
     unit: "Unit:",
     unitPicker: "Единицы измерения",
+  },
+  project: {
+    saved: "Проект сохранён",
   },
   start: {
     title: "Перетащите Gerber файлы сюда",
@@ -216,5 +222,9 @@ export const ru = {
     layerNotFound: "Слой не найден в plotResult",
     noExposureLines: "Нет линий экспонирования — проверьте слой и параметры пятна/шага",
     downloadGcode: "Не удалось сохранить G-code",
+    loadProject: "Не удалось открыть проект",
+    saveProject: "Не удалось сохранить проект",
+    noProjectSource: "Нет исходных Gerber файлов — откройте файлы заново",
+    projectTooLarge: "Проект слишком большой для сохранения",
   },
 } as const satisfies Messages;

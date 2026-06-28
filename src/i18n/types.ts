@@ -19,11 +19,17 @@ export interface Messages {
     open: string;
     project: string;
     projectMenu: string;
+    saveProject: string;
+    openProject: string;
+    newProject: string;
     loadSample: string;
     grid: string;
     gridStep: string;
     unit: string;
     unitPicker: string;
+  };
+  project: {
+    saved: string;
   };
   start: {
     title: string;
@@ -218,5 +224,9 @@ export interface Messages {
     layerNotFound: string;
     noExposureLines: string;
     downloadGcode: string;
+    loadProject: string;
+    saveProject: string;
+    noProjectSource: string;
+    projectTooLarge: string;
   };
 }

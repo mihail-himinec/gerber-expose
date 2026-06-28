@@ -15,11 +15,17 @@ export const en: Messages = {
     open: "Open",
     project: "Project",
     projectMenu: "Project menu",
+    saveProject: "Save project",
+    openProject: "Open project",
+    newProject: "New project",
     loadSample: "Load sample",
     grid: "Grid: {{step}}{{unit}}",
     gridStep: "Grid step",
     unit: "Unit:",
     unitPicker: "Display units",
+  },
+  project: {
+    saved: "Project saved",
   },
   start: {
     title: "Drop Gerber files here",
@@ -216,5 +222,9 @@ export const en: Messages = {
     layerNotFound: "Layer not found in plotResult",
     noExposureLines: "No exposure lines — check layer and spot/pitch settings",
     downloadGcode: "Failed to save G-code",
+    loadProject: "Failed to open project",
+    saveProject: "Failed to save project",
+    noProjectSource: "No Gerber source files — reopen the files",
+    projectTooLarge: "Project is too large to save",
   },
 };

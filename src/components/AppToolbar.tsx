@@ -11,20 +11,28 @@ import { Menu } from "./ui/Menu";
 
 interface AppToolbarProps {
   loading: boolean;
+  hasProject: boolean;
   gridStep: number;
   displayUnit: DisplayUnit;
   onOpen: () => void;
   onLoadSamples: () => void;
+  onSaveProject: () => void;
+  onOpenProject: () => void;
+  onNewProject: () => void;
   onGridStepChange: (step: number) => void;
   onUnitChange: (unit: DisplayUnit) => void;
 }
 
 export function AppToolbar({
   loading,
+  hasProject,
   gridStep,
   displayUnit,
   onOpen,
   onLoadSamples,
+  onSaveProject,
+  onOpenProject,
+  onNewProject,
   onGridStepChange,
   onUnitChange,
 }: AppToolbarProps) {
@@ -56,6 +64,21 @@ export function AppToolbar({
               </>
             }
             items={[
+              {
+                label: t("toolbar.saveProject"),
+                onClick: onSaveProject,
+                disabled: loading || !hasProject,
+              },
+              {
+                label: t("toolbar.openProject"),
+                onClick: onOpenProject,
+                disabled: loading,
+              },
+              {
+                label: t("toolbar.newProject"),
+                onClick: onNewProject,
+                disabled: loading || !hasProject,
+              },
               {
                 label: t("toolbar.loadSample"),
                 onClick: onLoadSamples,
