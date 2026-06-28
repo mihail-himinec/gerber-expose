@@ -136,6 +136,26 @@ function appendPathFillRegions(
   });
 }
 
+/** Open SVG stroke subpath — one buffered edge per segment (SVG stroke, not interior fill). */
+function appendOpenStrokeSubpathFootprint(
+  subpath: Point[],
+  half: number,
+  regions: RenderFillRegion[],
+): void {
+  for (let i = 0; i < subpath.length - 1; i += 1) {
+    const a = subpath[i];
+    const b = subpath[i + 1];
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9) {
+      continue;
+    }
+    for (const footprint of bufferOpenPolyline([a, b], half)) {
+      if (footprint.length >= 3) {
+        regions.push({ contours: plotContours([footprint]), evenOdd: false });
+      }
+    }
+  }
+}
+
 /** Closed SVG stroke subpath (…Z) — ring footprint, not solid interior. */
 function appendStrokeSubpathFootprint(
   subpath: Point[],
@@ -154,11 +174,7 @@ function appendStrokeSubpathFootprint(
     return;
   }
 
-  for (const footprint of bufferOpenPolyline(subpath, half)) {
-    if (footprint.length >= 3) {
-      regions.push({ contours: plotContours([footprint]), evenOdd: false });
-    }
-  }
+  appendOpenStrokeSubpathFootprint(subpath, half, regions);
 }
 
 function isClosedSubpath(points: Point[]): boolean {
