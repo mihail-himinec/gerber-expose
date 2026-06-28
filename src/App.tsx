@@ -6,7 +6,8 @@ import { AppToolbar } from "./components/AppToolbar";
 import { BoardPropertiesPanel } from "./components/BoardPropertiesPanel";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposurePanel } from "./components/ExposurePanel";
-import { ExposureSimIsland } from "./components/ExposureSimIsland";
+import { ExposureSimIsland, type ExposureSimIslandHandle } from "./components/ExposureSimIsland";
+import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
 import { LayerPanel } from "./components/LayerPanel";
 import { MachinePanel } from "./components/MachinePanel";
 import { ResizablePanel } from "./components/ResizablePanel";
@@ -31,9 +32,11 @@ import { composeBoardSvg } from "./lib/gerber/composeBoard";
 import {
   exposureLayerMatchesView,
   exposableLayers,
+  inferInitialViewMode,
   isExposableLayer,
   pickExposureLayerForView,
   pickExposureLayerForViewChange,
+  viewModeForLayerSide,
 } from "./lib/gerber/exposureLayer";
 import { downloadText, loadGerberFiles } from "./lib/gerber/loadGerber";
 import { fetchSampleFiles } from "./lib/gerber/loadSamples";
@@ -47,6 +50,8 @@ import {
 } from "./lib/viewer/units";
 import { translateError, useI18n } from "./i18n";
 import { engravePathLength } from "./lib/viewer/camSimulation";
+import { buildGcodeSimMap, type GcodeSimMap } from "./lib/cam/gcodeSimMap";
+import type { CamSimUiRefs } from "./lib/viewer/camSimUi";
 
 const DEFAULT_SETTINGS: ExposurePlanSettings = {
   linePitch: 0.065,
@@ -86,7 +91,7 @@ function App() {
   const [simPlaying, setSimPlaying] = useState(false);
   const [simProgress, setSimProgress] = useState(0);
   const [simSpeed, setSimSpeed] = useState(10);
-  const simPlayingRef = useRef(false);
+  const [showGcodeMinimap, setShowGcodeMinimap] = useState(false);
   const [generatingExposure, setGeneratingExposure] = useState(false);
   const [exposureStatus, setExposureStatus] = useState<string | null>(null);
   const [exposureFlash, setExposureFlash] = useState<string | null>(null);
@@ -100,6 +105,10 @@ function App() {
   const [flipHorizontal, setFlipHorizontal] = useState(false);
   const lastGeneratedFingerprintRef = useRef<string | null>(null);
   const generateRequestRef = useRef(0);
+  const gcodeMinimapRef = useRef<GcodeSimMinimapHandle>(null);
+  const exposureSimRef = useRef<ExposureSimIslandHandle>(null);
+  const camSimUiRef = useRef<CamSimUiRefs>({});
+  const gcodeSimMapRef = useRef<GcodeSimMap | null>(null);
 
   const exposureGeometryKey = useMemo(() => {
     if (!exposureLayerId) {
@@ -137,8 +146,12 @@ function App() {
       setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
       setLayerOpacities({});
 
-      const defaultCopper = pickExposureLayerForView(loaded.readResult.layers, "top");
-      setExposureLayerId(defaultCopper);
+      const initialView = inferInitialViewMode(
+        loaded.readResult.layers,
+        loaded.readResult.layers[0]?.id,
+      );
+      setViewMode(initialView);
+      setExposureLayerId(pickExposureLayerForView(loaded.readResult.layers, initialView));
       setJob(null);
       setEngraveLineCount(0);
       setChainCount(0);
@@ -170,8 +183,12 @@ function App() {
       setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
       setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
       setLayerOpacities({});
-      const defaultCopper = pickExposureLayerForView(loaded.readResult.layers, "top");
-      setExposureLayerId(defaultCopper);
+      const initialView = inferInitialViewMode(
+        loaded.readResult.layers,
+        loaded.readResult.layers[0]?.id,
+      );
+      setViewMode(initialView);
+      setExposureLayerId(pickExposureLayerForView(loaded.readResult.layers, initialView));
       setJob(null);
       setEngraveLineCount(0);
       setChainCount(0);
@@ -255,8 +272,31 @@ function App() {
     return sourceUnitsToMm(engravePathLength(displayChains), project.sourceUnits);
   }, [project, displayChains]);
 
+  const simMap = useMemo(() => (job ? buildGcodeSimMap(job.gcode) : null), [job]);
+  gcodeSimMapRef.current = simMap;
+
+  useEffect(() => {
+    camSimUiRef.current.setProgress = (progress) => {
+      exposureSimRef.current?.setProgress(progress);
+    };
+    camSimUiRef.current.setActiveLine = (line) => {
+      gcodeMinimapRef.current?.setActiveLine(line);
+    };
+  });
+
   const camSimActive = simOpen && displayChains.length > 0;
   const camOverlayVisible = showHatch && !camSimActive && displayChains.length > 0;
+
+  useEffect(() => {
+    if (!camSimActive || !showGcodeMinimap || !simMap) {
+      return;
+    }
+    requestAnimationFrame(() => {
+      const progress = exposureSimRef.current?.getProgress() ?? simProgress;
+      gcodeMinimapRef.current?.reset();
+      gcodeMinimapRef.current?.setActiveLine(simMap.lineIndexAtProgress(progress).line);
+    });
+  }, [camSimActive, showGcodeMinimap, simMap, simProgress]);
 
   const handleGenerate = useCallback(() => {
     if (!project || !exposureLayerId) {
@@ -333,41 +373,21 @@ function App() {
     }
   }, [project, exposureLayerId, settings, t]);
 
-  simPlayingRef.current = simPlaying;
+  const syncSimUi = useCallback(
+    (progress: number) => {
+      setSimProgress(progress);
+      exposureSimRef.current?.setProgress(progress);
+      gcodeMinimapRef.current?.setActiveLine(simMap?.lineIndexAtProgress(progress).line ?? 0);
+    },
+    [simMap],
+  );
 
-  useEffect(() => {
-    if (!simOpen || !simPlaying || engraveLengthMm <= 0) {
-      return;
-    }
-
-    let last = performance.now();
-    let raf = 0;
-
-    const tick = (now: number) => {
-      if (!simPlayingRef.current) {
-        return;
-      }
-
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-
-      setSimProgress((prev) => {
-        const delta = ((settings.feedRate / 60) * simSpeed * dt) / engraveLengthMm;
-        const next = prev + delta;
-        if (next >= 1) {
-          simPlayingRef.current = false;
-          setSimPlaying(false);
-          return 1;
-        }
-        return next;
-      });
-
-      raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [simOpen, simPlaying, engraveLengthMm, settings.feedRate, simSpeed]);
+  const handleCamSimComplete = useCallback(() => {
+    setSimPlaying(false);
+    setSimProgress(1);
+    exposureSimRef.current?.setProgress(1);
+    gcodeMinimapRef.current?.setActiveLine(simMap?.lineIndexAtProgress(1).line ?? 0);
+  }, [simMap]);
 
   const handleStartSim = useCallback(() => {
     if (displayChains.length === 0) {
@@ -383,11 +403,13 @@ function App() {
     setSimOpen(false);
     setSimPlaying(false);
     setSimProgress(0);
+    setShowGcodeMinimap(false);
   }, []);
 
   const handleSimPlayPause = useCallback(() => {
     if (simProgress >= 1) {
       setSimProgress(0);
+      gcodeMinimapRef.current?.reset();
       setSimPlaying(true);
       return;
     }
@@ -397,12 +419,16 @@ function App() {
   const handleSimReset = useCallback(() => {
     setSimPlaying(false);
     setSimProgress(0);
+    gcodeMinimapRef.current?.reset();
   }, []);
 
-  const handleSimProgressChange = useCallback((progress: number) => {
-    setSimPlaying(false);
-    setSimProgress(progress);
-  }, []);
+  const handleSimProgressChange = useCallback(
+    (progress: number) => {
+      setSimPlaying(false);
+      syncSimUi(progress);
+    },
+    [syncSimUi],
+  );
 
   useEffect(() => {
     if (!project || !exposureLayerId || !lastGeneratedFingerprintRef.current) {
@@ -456,8 +482,26 @@ function App() {
   function selectLayer(layerId: string) {
     setSelectedLayerId(layerId);
     const layer = project?.readResult.layers.find((item) => item.id === layerId);
-    if (layer && isExposableLayer(layer)) {
+    if (!layer) {
+      return;
+    }
+
+    const nextView = viewModeForLayerSide(layer);
+    if (nextView) {
+      setViewMode(nextView);
+    }
+
+    if (isExposableLayer(layer)) {
       setExposureLayerId(layerId);
+    }
+  }
+
+  function handleExposureLayerChange(layerId: string) {
+    setExposureLayerId(layerId);
+    const layer = project?.readResult.layers.find((item) => item.id === layerId);
+    const nextView = layer ? viewModeForLayerSide(layer) : null;
+    if (nextView) {
+      setViewMode(nextView);
     }
   }
 
@@ -590,7 +634,14 @@ function App() {
               camChains={displayChains}
               camOverlayVisible={camOverlayVisible}
               camSimActive={camSimActive}
+              camSimPlaying={simPlaying}
               camSimProgress={simProgress}
+              camSimSpeed={simSpeed}
+              camSimFeedRate={settings.feedRate}
+              camSimLengthMm={engraveLengthMm}
+              camSimUiRef={camSimUiRef}
+              gcodeSimMapRef={gcodeSimMapRef}
+              onCamSimComplete={handleCamSimComplete}
               camSpotDiameterSource={camSpotDiameterSource}
               viewMode={viewMode}
               viewBox={project.viewBox}
@@ -601,10 +652,14 @@ function App() {
               onStatusChange={handleViewerStatus}
               onRegisterActions={handleViewerActions}
             />
+            {camSimActive && job && showGcodeMinimap ? (
+              <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
+            ) : null}
             <div className="viewer-islands-bar">
               <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
               {camSimActive ? (
                 <ExposureSimIsland
+                  ref={exposureSimRef}
                   playing={simPlaying}
                   progress={simProgress}
                   speed={simSpeed}
@@ -616,6 +671,8 @@ function App() {
                   onProgressChange={handleSimProgressChange}
                   onSpeedChange={setSimSpeed}
                   onClose={handleCloseSim}
+                  showMinimap={showGcodeMinimap}
+                  onToggleMinimap={() => setShowGcodeMinimap((prev) => !prev)}
                 />
               ) : null}
             </div>
@@ -637,7 +694,7 @@ function App() {
               }
               exposureLayers={exposableLayers(project.readResult.layers)}
               exposureLayerId={exposureLayerId}
-              onExposureLayerChange={setExposureLayerId}
+              onExposureLayerChange={handleExposureLayerChange}
               onChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
               onGenerate={handleGenerate}
               onDownload={handleDownload}

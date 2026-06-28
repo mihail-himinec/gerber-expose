@@ -127,6 +127,8 @@ export interface Messages {
     simSpeed: string;
     simProgress: string;
     simDurationHint: string;
+    simMinimapShow: string;
+    simMinimapHide: string;
   };
   traceOffset: {
     chamferBridge: string;
@@ -139,6 +141,10 @@ export interface Messages {
     copy: string;
     copied: string;
     close: string;
+  };
+  gcodeMinimap: {
+    title: string;
+    currentLine: string;
   };
   machine: {
     title: string;

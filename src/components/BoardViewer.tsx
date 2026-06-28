@@ -5,7 +5,10 @@ import { boardPixelSize, pxToMm } from "../lib/viewer/displayScale";
 import { viewBoxToMm } from "../lib/gerber/sourceUnits";
 import type { SourceUnits } from "../lib/gerber/sourceUnits";
 import { drawCamOverlay } from "../lib/viewer/camCanvas";
-import { drawCamSimulation } from "../lib/viewer/camSimulation";
+import type { CamSimUiRefs } from "../lib/viewer/camSimUi";
+import { buildEngravePathIndex, type EngravePathIndex } from "../lib/viewer/camEngravePath";
+import { drawCamSimulation, resetCamSimulation } from "../lib/viewer/camSimulation";
+import type { GcodeSimMap } from "../lib/cam/gcodeSimMap";
 import { drawViewerGrid } from "../lib/viewer/gridCanvas";
 import { toMm, type DisplayUnit } from "../lib/viewer/units";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
@@ -20,7 +23,14 @@ interface BoardViewerProps {
   camChains?: EngraveChain[];
   camOverlayVisible?: boolean;
   camSimActive?: boolean;
+  camSimPlaying?: boolean;
   camSimProgress?: number;
+  camSimSpeed?: number;
+  camSimFeedRate?: number;
+  camSimLengthMm?: number;
+  camSimUiRef?: MutableRefObject<CamSimUiRefs>;
+  gcodeSimMapRef?: MutableRefObject<GcodeSimMap | null>;
+  onCamSimComplete?: () => void;
   /** Laser spot diameter in Gerber/source units. */
   camSpotDiameterSource?: number;
   viewMode?: BoardViewMode;
@@ -45,7 +55,14 @@ export function BoardViewer({
   camChains,
   camOverlayVisible = false,
   camSimActive = false,
+  camSimPlaying = false,
   camSimProgress = 0,
+  camSimSpeed = 10,
+  camSimFeedRate = 3000,
+  camSimLengthMm = 0,
+  camSimUiRef,
+  gcodeSimMapRef,
+  onCamSimComplete,
   camSpotDiameterSource,
   viewMode = "top",
   viewBox,
@@ -84,7 +101,11 @@ export function BoardViewer({
   const camChainsRef = useRef(camChains ?? []);
   const camOverlayVisibleRef = useRef(camOverlayVisible);
   const camSimActiveRef = useRef(camSimActive);
+  const camSimPlayingRef = useRef(camSimPlaying);
   const camSimProgressRef = useRef(camSimProgress);
+  const camSimSpeedRef = useRef(camSimSpeed);
+  const camSimFeedRateRef = useRef(camSimFeedRate);
+  const camSimLengthMmRef = useRef(camSimLengthMm);
   const viewModeRef = useRef(viewMode);
   const flipHorizontalRef = useRef(flipHorizontal);
   viewBoxRef.current = viewBox;
@@ -96,12 +117,24 @@ export function BoardViewer({
   camChainsRef.current = camChains ?? [];
   camOverlayVisibleRef.current = camOverlayVisible;
   camSimActiveRef.current = camSimActive;
-  camSimProgressRef.current = camSimProgress;
+  camSimPlayingRef.current = camSimPlaying;
+  camSimSpeedRef.current = camSimSpeed;
+  camSimFeedRateRef.current = camSimFeedRate;
+  camSimLengthMmRef.current = camSimLengthMm;
   viewModeRef.current = viewMode;
   flipHorizontalRef.current = flipHorizontal;
 
   const onStatusChangeRef = useRef(onStatusChange);
   onStatusChangeRef.current = onStatusChange;
+  const onCamSimCompleteRef = useRef(onCamSimComplete);
+  onCamSimCompleteRef.current = onCamSimComplete;
+  const camSimUiRefProp = useRef(camSimUiRef);
+  camSimUiRefProp.current = camSimUiRef;
+  const gcodeSimMapRefProp = useRef(gcodeSimMapRef);
+  gcodeSimMapRefProp.current = gcodeSimMapRef;
+  const pathIndexRef = useRef<EngravePathIndex | null>(null);
+  const gcodeSegHintRef = useRef(0);
+  const lastGcodeLineRef = useRef(-1);
 
   const applyView = useCallback(() => {
     const stage = stageRef.current;
@@ -148,14 +181,18 @@ export function BoardViewer({
       const showCam =
         spotSource != null && spotSource > 0 && chains.length > 0;
       if (showCam && camSimActiveRef.current) {
-        drawCamSimulation(
-          camCanvas,
-          stage.clientWidth,
-          stage.clientHeight,
-          camOptions,
-          camSimProgressRef.current,
-        );
-        camCanvas.style.visibility = "visible";
+        const pathIndex = pathIndexRef.current;
+        if (pathIndex) {
+          drawCamSimulation(
+            camCanvas,
+            stage.clientWidth,
+            stage.clientHeight,
+            camOptions,
+            pathIndex,
+            camSimProgressRef.current * pathIndex.totalLength,
+          );
+          camCanvas.style.visibility = "visible";
+        }
       } else if (showCam && camOverlayVisibleRef.current) {
         drawCamOverlay(camCanvas, stage.clientWidth, stage.clientHeight, camOptions);
         camCanvas.style.visibility = "visible";
@@ -167,6 +204,43 @@ export function BoardViewer({
         camCanvas.style.visibility = "hidden";
       }
     }
+  }, []);
+
+  const applyCamFrame = useCallback(() => {
+    const stage = stageRef.current;
+    const camCanvas = camCanvasRef.current;
+    if (!stage || !camCanvas || !camSimActiveRef.current) {
+      return;
+    }
+
+    const pathIndex = pathIndexRef.current;
+    const spotSource = camSpotDiameterSourceRef.current;
+    const chains = camChainsRef.current;
+    if (!pathIndex || spotSource == null || spotSource <= 0 || chains.length === 0) {
+      return;
+    }
+
+    const pan = panRef.current;
+    const totalScale = fitScaleRef.current * zoomRef.current;
+    drawCamSimulation(
+      camCanvas,
+      stage.clientWidth,
+      stage.clientHeight,
+      {
+        chains,
+        viewBox: viewBoxRef.current,
+        boardWidthPx: widthPxRef.current,
+        boardHeightPx: heightPxRef.current,
+        spotDiameterSource: spotSource,
+        viewMode: viewModeRef.current,
+        flipHorizontal: flipHorizontalRef.current,
+        pan,
+        totalScale,
+      },
+      pathIndex,
+      camSimProgressRef.current * pathIndex.totalLength,
+    );
+    camCanvas.style.visibility = "visible";
   }, []);
 
   const scheduleViewUpdate = useCallback(() => {
@@ -231,6 +305,34 @@ export function BoardViewer({
   }, [applyFit, onRegisterActions]);
 
   useEffect(() => {
+    if (camSimPlayingRef.current) {
+      return;
+    }
+    camSimProgressRef.current = camSimProgress;
+    if (camSimActiveRef.current) {
+      resetCamSimulation(camCanvasRef.current);
+      applyView();
+    }
+  }, [camSimProgress, applyView]);
+
+  useEffect(() => {
+    if (camSimActive && camChains && camChains.length > 0) {
+      pathIndexRef.current = buildEngravePathIndex(camChains);
+      gcodeSegHintRef.current = 0;
+      lastGcodeLineRef.current = -1;
+    }
+  }, [camSimActive, camChains]);
+
+  useEffect(() => {
+    resetCamSimulation(camCanvasRef.current);
+    if (camSimActive) {
+      camSimProgressRef.current = camSimProgress;
+      gcodeSegHintRef.current = 0;
+      lastGcodeLineRef.current = -1;
+    }
+  }, [camSimActive]);
+
+  useEffect(() => {
     applyView();
   }, [
     viewBoxMm,
@@ -239,11 +341,75 @@ export function BoardViewer({
     camChains,
     camOverlayVisible,
     camSimActive,
-    camSimProgress,
     camSpotDiameterSource,
     viewMode,
     applyView,
   ]);
+
+  useEffect(() => {
+    if (!camSimActive || !camSimPlaying || camSimLengthMm <= 0) {
+      return;
+    }
+
+    let last = performance.now();
+    let lastUiReport = 0;
+    let raf = 0;
+
+    function reportUi(progress: number): void {
+      camSimUiRefProp.current?.current?.setProgress?.(progress);
+      const map = gcodeSimMapRefProp.current?.current;
+      if (!map) {
+        return;
+      }
+      const { line, hint } = map.lineIndexAtProgress(progress, gcodeSegHintRef.current);
+      gcodeSegHintRef.current = hint;
+      if (line === lastGcodeLineRef.current) {
+        return;
+      }
+      lastGcodeLineRef.current = line;
+      camSimUiRefProp.current?.current?.setActiveLine?.(line);
+    }
+
+    const tick = (now: number) => {
+      if (!camSimPlayingRef.current || !camSimActiveRef.current) {
+        return;
+      }
+
+      const lengthMm = camSimLengthMmRef.current;
+      if (lengthMm <= 0) {
+        return;
+      }
+
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      const delta =
+        ((camSimFeedRateRef.current / 60) * camSimSpeedRef.current * dt) / lengthMm;
+      let next = camSimProgressRef.current + delta;
+
+      if (next >= 1) {
+        next = 1;
+        camSimProgressRef.current = next;
+        applyCamFrame();
+        reportUi(next);
+        onCamSimCompleteRef.current?.();
+        return;
+      }
+
+      camSimProgressRef.current = next;
+      applyCamFrame();
+
+      if (now - lastUiReport >= 100) {
+        reportUi(next);
+        lastUiReport = now;
+      }
+
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [camSimActive, camSimPlaying, camSimLengthMm, applyCamFrame]);
 
   useEffect(() => {
     const stage = stageRef.current;

@@ -124,6 +124,8 @@ export const ru = {
     simSpeed: "Скорость",
     simProgress: "Прогресс",
     simDurationHint: "Примерное время гравировки при текущей скорости",
+    simMinimapShow: "Показать G-код",
+    simMinimapHide: "Скрыть G-код",
   },
   traceOffset: {
     chamferBridge: "Фаска-мост",
@@ -136,6 +138,10 @@ export const ru = {
     copy: "Копировать",
     copied: "Скопировано",
     close: "Закрыть",
+  },
+  gcodeMinimap: {
+    title: "G-код",
+    currentLine: "{{line}} / {{total}}",
   },
   machine: {
     title: "MKS GRBL",

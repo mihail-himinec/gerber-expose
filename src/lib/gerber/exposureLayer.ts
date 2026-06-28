@@ -18,6 +18,44 @@ export function exposableLayers(layers: Layer[]): Layer[] {
   return layers.filter(isExposableLayer);
 }
 
+export function viewModeForLayerSide(layer: Layer): BoardViewMode | null {
+  if (layer.side === "top") {
+    return "top";
+  }
+  if (layer.side === "bottom") {
+    return "bottom";
+  }
+  return null;
+}
+
+/** Pick initial board view from layers — prefer explicit side on exposure/default layer. */
+export function inferInitialViewMode(layers: Layer[], preferredLayerId?: string | null): BoardViewMode {
+  const preferred = preferredLayerId
+    ? layers.find((layer) => layer.id === preferredLayerId)
+    : undefined;
+  if (preferred) {
+    const view = viewModeForLayerSide(preferred);
+    if (view) {
+      return view;
+    }
+  }
+
+  for (const layer of exposableLayers(layers)) {
+    const view = viewModeForLayerSide(layer);
+    if (view) {
+      return view;
+    }
+  }
+
+  const bottomCopper = layers.some((layer) => layer.type === "copper" && layer.side === "bottom");
+  const topCopper = layers.some((layer) => layer.type === "copper" && layer.side === "top");
+  if (bottomCopper && !topCopper) {
+    return "bottom";
+  }
+
+  return "top";
+}
+
 export function pickExposureLayerForView(
   layers: Layer[],
   viewMode: BoardViewMode,

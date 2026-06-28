@@ -124,6 +124,8 @@ export const en: Messages = {
     simSpeed: "Playback speed",
     simProgress: "Progress",
     simDurationHint: "Estimated engrave time at current speed",
+    simMinimapShow: "Show G-code panel",
+    simMinimapHide: "Hide G-code panel",
   },
   traceOffset: {
     chamferBridge: "ChamferBridge",
@@ -136,6 +138,10 @@ export const en: Messages = {
     copy: "Copy",
     copied: "Copied",
     close: "Close",
+  },
+  gcodeMinimap: {
+    title: "G-code",
+    currentLine: "{{line}} / {{total}}",
   },
   machine: {
     title: "MKS GRBL",
