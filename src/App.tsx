@@ -601,22 +601,24 @@ function App() {
               onStatusChange={handleViewerStatus}
               onRegisterActions={handleViewerActions}
             />
-            <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
-            {camSimActive ? (
-              <ExposureSimIsland
-                playing={simPlaying}
-                progress={simProgress}
-                speed={simSpeed}
-                engraveLengthMm={engraveLengthMm}
-                feedRate={settings.feedRate}
-                disabled={exposurePreviewStale || generatingExposure}
-                onPlayPause={handleSimPlayPause}
-                onReset={handleSimReset}
-                onProgressChange={handleSimProgressChange}
-                onSpeedChange={setSimSpeed}
-                onClose={handleCloseSim}
-              />
-            ) : null}
+            <div className="viewer-islands-bar">
+              <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
+              {camSimActive ? (
+                <ExposureSimIsland
+                  playing={simPlaying}
+                  progress={simProgress}
+                  speed={simSpeed}
+                  engraveLengthMm={engraveLengthMm}
+                  feedRate={settings.feedRate}
+                  disabled={exposurePreviewStale || generatingExposure}
+                  onPlayPause={handleSimPlayPause}
+                  onReset={handleSimReset}
+                  onProgressChange={handleSimProgressChange}
+                  onSpeedChange={setSimSpeed}
+                  onClose={handleCloseSim}
+                />
+              ) : null}
+            </div>
           </section>
 
           <ResizablePanel side="right" title={t("panels.properties")} defaultWidth={340}>
