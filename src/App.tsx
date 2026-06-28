@@ -6,6 +6,7 @@ import { AppToolbar } from "./components/AppToolbar";
 import { BoardPropertiesPanel } from "./components/BoardPropertiesPanel";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposurePanel } from "./components/ExposurePanel";
+import { ExposureSimIsland } from "./components/ExposureSimIsland";
 import { LayerPanel } from "./components/LayerPanel";
 import { MachinePanel } from "./components/MachinePanel";
 import { ResizablePanel } from "./components/ResizablePanel";
@@ -25,7 +26,7 @@ import {
   DEFAULT_MACHINE_STATUS,
   type MachineStatusSnapshot,
 } from "./lib/grbl/machineStatus";
-import { mmToSourceUnits } from "./lib/gerber/sourceUnits";
+import { detectSourceUnits, mmToSourceUnits, sourceUnitsToMm } from "./lib/gerber/sourceUnits";
 import { composeBoardSvg } from "./lib/gerber/composeBoard";
 import {
   exposureLayerMatchesView,
@@ -35,7 +36,6 @@ import {
   pickExposureLayerForViewChange,
 } from "./lib/gerber/exposureLayer";
 import { downloadText, loadGerberFiles } from "./lib/gerber/loadGerber";
-import { detectSourceUnits } from "./lib/gerber/sourceUnits";
 import { fetchSampleFiles } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import {
@@ -46,6 +46,7 @@ import {
   type DisplayUnit,
 } from "./lib/viewer/units";
 import { translateError, useI18n } from "./i18n";
+import { engravePathLength } from "./lib/viewer/camSimulation";
 
 const DEFAULT_SETTINGS: ExposurePlanSettings = {
   linePitch: 0.065,
@@ -81,6 +82,11 @@ function App() {
   const [ringCount, setRingCount] = useState(0);
   const [displayChains, setDisplayChains] = useState<EngraveChain[]>([]);
   const [showHatch, setShowHatch] = useState(false);
+  const [simOpen, setSimOpen] = useState(false);
+  const [simPlaying, setSimPlaying] = useState(false);
+  const [simProgress, setSimProgress] = useState(0);
+  const [simSpeed, setSimSpeed] = useState(10);
+  const simPlayingRef = useRef(false);
   const [generatingExposure, setGeneratingExposure] = useState(false);
   const [exposureStatus, setExposureStatus] = useState<string | null>(null);
   const [exposureFlash, setExposureFlash] = useState<string | null>(null);
@@ -139,6 +145,9 @@ function App() {
       setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
+      setSimOpen(false);
+      setSimPlaying(false);
+      setSimProgress(0);
       setExposureStatus(null);
       setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
@@ -169,6 +178,9 @@ function App() {
       setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
+      setSimOpen(false);
+      setSimPlaying(false);
+      setSimProgress(0);
       setExposureStatus(null);
       setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
@@ -203,6 +215,9 @@ function App() {
       setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
+      setSimOpen(false);
+      setSimPlaying(false);
+      setSimProgress(0);
       setExposureStatus(null);
       setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
@@ -233,7 +248,15 @@ function App() {
     return mmToSourceUnits(settings.spotDiameterMm, project.sourceUnits);
   }, [project, settings.spotDiameterMm]);
 
-  const camOverlayVisible = showHatch && displayChains.length > 0;
+  const engraveLengthMm = useMemo(() => {
+    if (!project || displayChains.length === 0) {
+      return 0;
+    }
+    return sourceUnitsToMm(engravePathLength(displayChains), project.sourceUnits);
+  }, [project, displayChains]);
+
+  const camSimActive = simOpen && displayChains.length > 0;
+  const camOverlayVisible = showHatch && !camSimActive && displayChains.length > 0;
 
   const handleGenerate = useCallback(() => {
     if (!project || !exposureLayerId) {
@@ -279,6 +302,9 @@ function App() {
       setRingCount(plan.debug.ringCount);
       setDisplayChains(plan.displayChains);
       setShowHatch(true);
+      setSimOpen(false);
+      setSimPlaying(false);
+      setSimProgress(0);
       lastGeneratedFingerprintRef.current = exposureGeometryFingerprint(exposureLayerId, settings);
       setExposureStatus(null);
     } catch (err) {
@@ -291,6 +317,9 @@ function App() {
       setRingCount(0);
       setDisplayChains([]);
       setShowHatch(false);
+      setSimOpen(false);
+      setSimPlaying(false);
+      setSimProgress(0);
       setExposureStatus(null);
       setExposureFlash(null);
       lastGeneratedFingerprintRef.current = null;
@@ -303,6 +332,77 @@ function App() {
       }
     }
   }, [project, exposureLayerId, settings, t]);
+
+  simPlayingRef.current = simPlaying;
+
+  useEffect(() => {
+    if (!simOpen || !simPlaying || engraveLengthMm <= 0) {
+      return;
+    }
+
+    let last = performance.now();
+    let raf = 0;
+
+    const tick = (now: number) => {
+      if (!simPlayingRef.current) {
+        return;
+      }
+
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+
+      setSimProgress((prev) => {
+        const delta = ((settings.feedRate / 60) * simSpeed * dt) / engraveLengthMm;
+        const next = prev + delta;
+        if (next >= 1) {
+          simPlayingRef.current = false;
+          setSimPlaying(false);
+          return 1;
+        }
+        return next;
+      });
+
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [simOpen, simPlaying, engraveLengthMm, settings.feedRate, simSpeed]);
+
+  const handleStartSim = useCallback(() => {
+    if (displayChains.length === 0) {
+      return;
+    }
+    setShowHatch(false);
+    setSimOpen(true);
+    setSimProgress(0);
+    setSimPlaying(true);
+  }, [displayChains.length]);
+
+  const handleCloseSim = useCallback(() => {
+    setSimOpen(false);
+    setSimPlaying(false);
+    setSimProgress(0);
+  }, []);
+
+  const handleSimPlayPause = useCallback(() => {
+    if (simProgress >= 1) {
+      setSimProgress(0);
+      setSimPlaying(true);
+      return;
+    }
+    setSimPlaying((prev) => !prev);
+  }, [simProgress]);
+
+  const handleSimReset = useCallback(() => {
+    setSimPlaying(false);
+    setSimProgress(0);
+  }, []);
+
+  const handleSimProgressChange = useCallback((progress: number) => {
+    setSimPlaying(false);
+    setSimProgress(progress);
+  }, []);
 
   useEffect(() => {
     if (!project || !exposureLayerId || !lastGeneratedFingerprintRef.current) {
@@ -489,6 +589,8 @@ function App() {
               boardSvg={boardSvg}
               camChains={displayChains}
               camOverlayVisible={camOverlayVisible}
+              camSimActive={camSimActive}
+              camSimProgress={simProgress}
               camSpotDiameterSource={camSpotDiameterSource}
               viewMode={viewMode}
               viewBox={project.viewBox}
@@ -500,6 +602,21 @@ function App() {
               onRegisterActions={handleViewerActions}
             />
             <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
+            {camSimActive ? (
+              <ExposureSimIsland
+                playing={simPlaying}
+                progress={simProgress}
+                speed={simSpeed}
+                engraveLengthMm={engraveLengthMm}
+                feedRate={settings.feedRate}
+                disabled={exposurePreviewStale || generatingExposure}
+                onPlayPause={handleSimPlayPause}
+                onReset={handleSimReset}
+                onProgressChange={handleSimProgressChange}
+                onSpeedChange={setSimSpeed}
+                onClose={handleCloseSim}
+              />
+            ) : null}
           </section>
 
           <ResizablePanel side="right" title={t("panels.properties")} defaultWidth={340}>
@@ -523,7 +640,9 @@ function App() {
               onGenerate={handleGenerate}
               onDownload={handleDownload}
               onShowHatch={() => setShowHatch((prev) => !prev)}
+              onStartSim={handleStartSim}
               showHatch={showHatch}
+              simOpen={simOpen}
               exposureLayerMismatch={exposureLayerMismatch}
               previewStale={exposurePreviewStale}
               generating={generatingExposure}

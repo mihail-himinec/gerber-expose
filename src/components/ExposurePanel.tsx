@@ -33,7 +33,9 @@ interface ExposurePanelProps {
   onGenerate: () => void;
   onDownload: () => void;
   onShowHatch: () => void;
+  onStartSim: () => void;
   showHatch: boolean;
+  simOpen?: boolean;
   exposureLayerMismatch?: boolean;
   generating?: boolean;
   flashMessage?: string | null;
@@ -55,7 +57,9 @@ export function ExposurePanel({
   onGenerate,
   onDownload,
   onShowHatch,
+  onStartSim,
   showHatch,
+  simOpen = false,
   exposureLayerMismatch = false,
   generating = false,
   flashMessage = null,
@@ -260,21 +264,32 @@ export function ExposurePanel({
           </div>
         ) : null}
 
-        {job ? (
+        {hasResult ? (
           <div className="exposure-actions__secondary">
             <button
               type="button"
               onClick={onShowHatch}
-              disabled={disabled || generating || engraveLineCount === 0}
+              disabled={disabled || generating || engraveLineCount === 0 || simOpen}
             >
               {showHatch ? t("exposure.hidePath") : t("exposure.showPath")}
             </button>
-            <button type="button" onClick={() => setGcodeViewerOpen(true)}>
-              {t("exposure.viewGcode")}
+            <button
+              type="button"
+              onClick={onStartSim}
+              disabled={disabled || generating || engraveLineCount === 0 || previewStale}
+            >
+              {t("exposure.simulate")}
             </button>
-            <button type="button" onClick={onDownload}>
-              {t("exposure.download")}
-            </button>
+            {job ? (
+              <>
+                <button type="button" onClick={() => setGcodeViewerOpen(true)}>
+                  {t("exposure.viewGcode")}
+                </button>
+                <button type="button" onClick={onDownload}>
+                  {t("exposure.download")}
+                </button>
+              </>
+            ) : null}
           </div>
         ) : null}
       </div>

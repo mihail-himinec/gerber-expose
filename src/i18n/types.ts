@@ -118,6 +118,15 @@ export interface Messages {
     generatingPath: string;
     generatingGcode: string;
     exposureLines: string;
+    simulate: string;
+    simToolbar: string;
+    simPlay: string;
+    simPause: string;
+    simReset: string;
+    simClose: string;
+    simSpeed: string;
+    simProgress: string;
+    simDurationHint: string;
   };
   traceOffset: {
     chamferBridge: string;

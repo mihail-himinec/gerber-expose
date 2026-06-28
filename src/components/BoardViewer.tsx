@@ -5,6 +5,7 @@ import { boardPixelSize, pxToMm } from "../lib/viewer/displayScale";
 import { viewBoxToMm } from "../lib/gerber/sourceUnits";
 import type { SourceUnits } from "../lib/gerber/sourceUnits";
 import { drawCamOverlay } from "../lib/viewer/camCanvas";
+import { drawCamSimulation } from "../lib/viewer/camSimulation";
 import { drawViewerGrid } from "../lib/viewer/gridCanvas";
 import { toMm, type DisplayUnit } from "../lib/viewer/units";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
@@ -18,6 +19,8 @@ interface BoardViewerProps {
   boardSvg: string;
   camChains?: EngraveChain[];
   camOverlayVisible?: boolean;
+  camSimActive?: boolean;
+  camSimProgress?: number;
   /** Laser spot diameter in Gerber/source units. */
   camSpotDiameterSource?: number;
   viewMode?: BoardViewMode;
@@ -41,6 +44,8 @@ export function BoardViewer({
   boardSvg,
   camChains,
   camOverlayVisible = false,
+  camSimActive = false,
+  camSimProgress = 0,
   camSpotDiameterSource,
   viewMode = "top",
   viewBox,
@@ -78,6 +83,8 @@ export function BoardViewer({
   const camSpotDiameterSourceRef = useRef(camSpotDiameterSource);
   const camChainsRef = useRef(camChains ?? []);
   const camOverlayVisibleRef = useRef(camOverlayVisible);
+  const camSimActiveRef = useRef(camSimActive);
+  const camSimProgressRef = useRef(camSimProgress);
   const viewModeRef = useRef(viewMode);
   const flipHorizontalRef = useRef(flipHorizontal);
   viewBoxRef.current = viewBox;
@@ -88,6 +95,8 @@ export function BoardViewer({
   camSpotDiameterSourceRef.current = camSpotDiameterSource;
   camChainsRef.current = camChains ?? [];
   camOverlayVisibleRef.current = camOverlayVisible;
+  camSimActiveRef.current = camSimActive;
+  camSimProgressRef.current = camSimProgress;
   viewModeRef.current = viewMode;
   flipHorizontalRef.current = flipHorizontal;
 
@@ -125,18 +134,30 @@ export function BoardViewer({
     if (camCanvas) {
       const spotSource = camSpotDiameterSourceRef.current;
       const chains = camChainsRef.current;
-      if (camOverlayVisibleRef.current && spotSource != null && spotSource > 0 && chains.length > 0) {
-        drawCamOverlay(camCanvas, stage.clientWidth, stage.clientHeight, {
-          chains,
-          viewBox: viewBoxRef.current,
-          boardWidthPx: widthPxRef.current,
-          boardHeightPx: heightPxRef.current,
-          spotDiameterSource: spotSource,
-          viewMode: viewModeRef.current,
-          flipHorizontal: flipHorizontalRef.current,
-          pan,
-          totalScale,
-        });
+      const camOptions = {
+        chains,
+        viewBox: viewBoxRef.current,
+        boardWidthPx: widthPxRef.current,
+        boardHeightPx: heightPxRef.current,
+        spotDiameterSource: spotSource ?? 0,
+        viewMode: viewModeRef.current,
+        flipHorizontal: flipHorizontalRef.current,
+        pan,
+        totalScale,
+      };
+      const showCam =
+        spotSource != null && spotSource > 0 && chains.length > 0;
+      if (showCam && camSimActiveRef.current) {
+        drawCamSimulation(
+          camCanvas,
+          stage.clientWidth,
+          stage.clientHeight,
+          camOptions,
+          camSimProgressRef.current,
+        );
+        camCanvas.style.visibility = "visible";
+      } else if (showCam && camOverlayVisibleRef.current) {
+        drawCamOverlay(camCanvas, stage.clientWidth, stage.clientHeight, camOptions);
         camCanvas.style.visibility = "visible";
       } else {
         const ctx = camCanvas.getContext("2d");
@@ -217,6 +238,8 @@ export function BoardViewer({
     flipHorizontal,
     camChains,
     camOverlayVisible,
+    camSimActive,
+    camSimProgress,
     camSpotDiameterSource,
     viewMode,
     applyView,
