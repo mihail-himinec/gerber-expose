@@ -1,15 +1,30 @@
 import type { Element, Root } from "hast";
 
-import { bufferOpenPolyline } from "./clipperGeom";
+import { bufferOpenPolyline, offsetPolygons } from "./clipperGeom";
 import type { Point } from "./extractGeometry";
 
 const ARC_STEPS = 16;
 
 type HastNode = Root | Element | { type: string; value?: string };
 
-/** Polygons in SVG display coordinates (same as tracespace renderer output). */
-export function extractCopperPolygonsFromRender(root: Element): Point[][] {
-  const polygons: Point[][] = [];
+/** One ink region from tracespace layer render — plot coords, Y-up. */
+export interface RenderFillRegion {
+  contours: Point[][];
+  /** Compound filled paths: holes via even-odd (matches viewer fill-rule). */
+  evenOdd: boolean;
+}
+
+function plotContour(contour: Point[]): Point[] {
+  return contour.map(([x, y]) => [x, -y] as Point);
+}
+
+function plotContours(contours: Point[][]): Point[][] {
+  return contours.map(plotContour);
+}
+
+/** WYSIWYG fill regions from layer render SVG — stroke footprints + even-odd pours. */
+export function extractFillRegionsFromRender(root: Element): RenderFillRegion[] {
+  const regions: RenderFillRegion[] = [];
 
   walk(root, (element) => {
     const tag = element.tagName;
@@ -19,8 +34,15 @@ export function extractCopperPolygonsFromRender(root: Element): Point[][] {
       const cx = num(props.cx);
       const cy = num(props.cy);
       const r = num(props.r);
-      if (r > 0) {
-        polygons.push(approximateCircle(cx, cy, r));
+      const width = strokeWidth(props);
+      const fill = fillMode(props);
+      if (r <= 0) {
+        return;
+      }
+      if (width > 0 && (fill === "none" || fill === "transparent")) {
+        appendStrokeSubpathFootprint(closePolygon(approximateCircle(cx, cy, r)), width / 2, regions);
+      } else {
+        regions.push({ contours: plotContours([approximateCircle(cx, cy, r)]), evenOdd: false });
       }
       return;
     }
@@ -31,12 +53,17 @@ export function extractCopperPolygonsFromRender(root: Element): Point[][] {
       const width = num(props.width);
       const height = num(props.height);
       if (width > 0 && height > 0) {
-        polygons.push([
-          [x, y],
-          [x + width, y],
-          [x + width, y + height],
-          [x, y + height],
-        ]);
+        regions.push({
+          contours: plotContours([
+            [
+              [x, y],
+              [x + width, y],
+              [x + width, y + height],
+              [x, y + height],
+            ],
+          ]),
+          evenOdd: false,
+        });
       }
       return;
     }
@@ -44,26 +71,124 @@ export function extractCopperPolygonsFromRender(root: Element): Point[][] {
     if (tag === "polygon") {
       const points = parsePoints(String(props.points ?? ""));
       if (points.length >= 3) {
-        polygons.push(points);
+        regions.push({ contours: plotContours([points]), evenOdd: false });
       }
       return;
     }
 
     if (tag === "path") {
-      const d = String(props.d ?? "");
-      const strokeWidth = num(props.strokeWidth, 0);
-      const fill = String(props.fill ?? "currentColor");
-      const isStrokePath = strokeWidth > 0 && (fill === "none" || fill === "transparent");
-
-      if (isStrokePath) {
-        appendPathStrokePolygon(d, strokeWidth, polygons);
-      } else {
-        appendFilledPathPolygons(d, polygons);
-      }
+      appendPathFillRegions(dString(props), strokeWidth(props), fillMode(props), regions);
     }
   });
 
-  return polygons.filter((poly) => poly.length >= 3);
+  return regions;
+}
+
+/** Polygons in plot/Gerber coordinates (Y-up). */
+export function extractCopperPolygonsFromRender(root: Element): Point[][] {
+  return extractFillRegionsFromRender(root)
+    .flatMap((region) => region.contours)
+    .filter((poly) => poly.length >= 3);
+}
+
+function dString(props: Record<string, unknown>): string {
+  return String(props.d ?? "");
+}
+
+function strokeWidth(props: Record<string, unknown>): number {
+  return num(props.strokeWidth, 0);
+}
+
+function fillMode(props: Record<string, unknown>): string {
+  return String(props.fill ?? "currentColor");
+}
+
+function appendPathFillRegions(
+  d: string,
+  width: number,
+  fill: string,
+  regions: RenderFillRegion[],
+): void {
+  const isStrokePath = width > 0 && (fill === "none" || fill === "transparent");
+
+  if (isStrokePath) {
+    for (const subpath of parsePathSubpaths(d, { closeOpenSubpaths: false })) {
+      if (subpath.length < 2) {
+        continue;
+      }
+
+      const half = Math.max(width, 0.01) / 2;
+      appendStrokeSubpathFootprint(subpath, half, regions);
+    }
+    return;
+  }
+
+  const subpaths = parsePathSubpaths(d, { closeOpenSubpaths: true }).filter(
+    (subpath) => subpath.length >= 3,
+  );
+  if (subpaths.length === 0) {
+    return;
+  }
+
+  regions.push({
+    contours: plotContours(subpaths),
+    evenOdd: subpaths.length > 1,
+  });
+}
+
+/** Closed SVG stroke subpath (…Z) — ring footprint, not solid interior. */
+function appendStrokeSubpathFootprint(
+  subpath: Point[],
+  half: number,
+  regions: RenderFillRegion[],
+): void {
+  if (isClosedSubpath(subpath)) {
+    const ringContours = strokeRingContours(subpath, half);
+    if (ringContours.length === 0) {
+      return;
+    }
+    regions.push({
+      contours: plotContours(ringContours),
+      evenOdd: ringContours.length > 1,
+    });
+    return;
+  }
+
+  for (const footprint of bufferOpenPolyline(subpath, half)) {
+    if (footprint.length >= 3) {
+      regions.push({ contours: plotContours([footprint]), evenOdd: false });
+    }
+  }
+}
+
+function isClosedSubpath(points: Point[]): boolean {
+  if (points.length < 3) {
+    return false;
+  }
+  const [fx, fy] = points[0];
+  const [lx, ly] = points[points.length - 1];
+  return Math.hypot(fx - lx, fy - ly) < 0.0005;
+}
+
+function strokeRingContours(subpath: Point[], half: number): Point[][] {
+  let loop = subpath;
+  const [fx, fy] = loop[0];
+  const [lx, ly] = loop[loop.length - 1];
+  if (Math.hypot(fx - lx, fy - ly) > 0.0005) {
+    loop = [...loop, [fx, fy]];
+  }
+
+  const outer = offsetPolygons([loop], half);
+  if (outer.length === 0) {
+    return [];
+  }
+
+  const inner = offsetPolygons([loop], -half);
+  if (inner.length === 0) {
+    return outer;
+  }
+
+  return [...outer, ...inner];
 }
 
 function walk(node: HastNode, visit: (element: Element) => void): void {
@@ -87,25 +212,6 @@ function walk(node: HastNode, visit: (element: Element) => void): void {
     if (typeof child !== "string") {
       walk(child, visit);
     }
-  }
-}
-
-function appendFilledPathPolygons(d: string, polygons: Point[][]): void {
-  for (const subpath of parsePathSubpaths(d, { closeOpenSubpaths: true })) {
-    if (subpath.length >= 3) {
-      polygons.push(subpath);
-    }
-  }
-}
-
-function appendPathStrokePolygon(d: string, width: number, polygons: Point[][]): void {
-  for (const subpath of parsePathSubpaths(d, { closeOpenSubpaths: false })) {
-    if (subpath.length < 2) {
-      continue;
-    }
-
-    const half = Math.max(width, 0.01) / 2;
-    polygons.push(...bufferOpenPolyline(subpath, half));
   }
 }
 
@@ -160,10 +266,24 @@ function parsePathSubpaths(
     }
 
     if (token === "A") {
+      const rx = Number(tokens[i + 1]);
+      const ry = Number(tokens[i + 2]);
+      const rot = Number(tokens[i + 3]);
+      const largeArc = Number(tokens[i + 4]);
+      const sweep = Number(tokens[i + 5]);
       const x = Number(tokens[i + 6]);
       const y = Number(tokens[i + 7]);
-      if (Number.isFinite(x) && Number.isFinite(y)) {
-        current.push([x, y]);
+      if (
+        current.length > 0 &&
+        Number.isFinite(rx) &&
+        Number.isFinite(ry) &&
+        Number.isFinite(x) &&
+        Number.isFinite(y)
+      ) {
+        const start = current[current.length - 1];
+        for (const point of tessellateSvgArc(start, rx, ry, rot, largeArc, sweep, [x, y])) {
+          current.push(point);
+        }
       }
       i += 8;
       continue;
@@ -213,6 +333,103 @@ function approximateCircle(cx: number, cy: number, r: number): Point[] {
   return points;
 }
 
+/** SVG elliptical arc → polyline (W3C endpoint-to-center parameterization). */
+function tessellateSvgArc(
+  start: Point,
+  rx: number,
+  ry: number,
+  xAxisRotationDeg: number,
+  largeArcFlag: number,
+  sweepFlag: number,
+  end: Point,
+): Point[] {
+  const [x1, y1] = start;
+  const [x2, y2] = end;
+
+  if (Math.hypot(x2 - x1, y2 - y1) < 1e-9 || (rx <= 0 && ry <= 0)) {
+    return [end];
+  }
+
+  if (rx <= 0) {
+    rx = Math.abs(rx);
+  }
+  if (ry <= 0) {
+    ry = Math.abs(ry);
+  }
+
+  const phi = (xAxisRotationDeg * Math.PI) / 180;
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+
+  const dx2 = (x1 - x2) / 2;
+  const dy2 = (y1 - y2) / 2;
+  const x1p = cosPhi * dx2 + sinPhi * dy2;
+  const y1p = -sinPhi * dx2 + cosPhi * dy2;
+
+  rx = Math.abs(rx);
+  ry = Math.abs(ry);
+  let rxSq = rx * rx;
+  let rySq = ry * ry;
+  const x1pSq = x1p * x1p;
+  const y1pSq = y1p * y1p;
+
+  const lambda = x1pSq / rxSq + y1pSq / rySq;
+  if (lambda > 1) {
+    const scale = Math.sqrt(lambda);
+    rx *= scale;
+    ry *= scale;
+    rxSq = rx * rx;
+    rySq = ry * ry;
+  }
+
+  const sign = largeArcFlag === sweepFlag ? -1 : 1;
+  const num = rxSq * rySq - rxSq * y1pSq - rySq * x1pSq;
+  const den = rxSq * y1pSq + rySq * x1pSq;
+  const coef = den === 0 ? 0 : sign * Math.sqrt(Math.max(0, num / den));
+  const cxp = (coef * (rx * y1p)) / ry;
+  const cyp = (coef * (-ry * x1p)) / rx;
+
+  const cx = cosPhi * cxp - sinPhi * cyp + (x1 + x2) / 2;
+  const cy = sinPhi * cxp + cosPhi * cyp + (y1 + y2) / 2;
+
+  const angleBetween = (ux: number, uy: number, vx: number, vy: number): number => {
+    const dot = ux * vx + uy * vy;
+    const len = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    let angle = Math.acos(Math.min(1, Math.max(-1, dot / Math.max(len, 1e-12))));
+    if (ux * vy - uy * vx < 0) {
+      angle = -angle;
+    }
+    return angle;
+  };
+
+  const theta1 = angleBetween(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+  let delta = angleBetween(
+    (x1p - cxp) / rx,
+    (y1p - cyp) / ry,
+    (-x1p - cxp) / rx,
+    (-y1p - cyp) / ry,
+  );
+
+  if (sweepFlag === 0 && delta > 0) {
+    delta -= Math.PI * 2;
+  } else if (sweepFlag === 1 && delta < 0) {
+    delta += Math.PI * 2;
+  }
+
+  const arcLen = Math.abs(delta) * Math.max(rx, ry);
+  const steps = Math.max(4, Math.ceil((arcLen / Math.max(rx, ry)) * ARC_STEPS));
+  const points: Point[] = [];
+
+  for (let step = 1; step <= steps; step += 1) {
+    const angle = theta1 + (delta * step) / steps;
+    const x = cx + rx * Math.cos(phi) * Math.cos(angle) - ry * Math.sin(phi) * Math.sin(angle);
+    const y = cy + rx * Math.sin(phi) * Math.cos(angle) + ry * Math.cos(phi) * Math.sin(angle);
+    points.push([x, y]);
+  }
+
+  return points;
+}
+
 
 function num(value: unknown, fallback = 0): number {
   const parsed = Number(value);
@@ -220,5 +437,5 @@ function num(value: unknown, fallback = 0): number {
 }
 
 export function svgPolygonsToPlot(polygons: Point[][]): Point[][] {
-  return polygons.map((polygon) => polygon.map(([x, y]) => [x, -y] as Point));
+  return plotContours(polygons);
 }

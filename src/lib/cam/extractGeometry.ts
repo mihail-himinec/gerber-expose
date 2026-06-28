@@ -33,7 +33,7 @@ export function extractLayerPolygonsFromPlot(tree: ImageTree): Point[][] {
   return polygons.filter((poly) => poly.length >= 3);
 }
 
-/** One group per Gerber graphic — stroke subchains stay together for even-odd holes (O, e, a…). */
+/** One group per Gerber graphic — flattened at hatch time for cross-graphic letter counters. */
 export function extractHatchGroupsFromPlot(tree: ImageTree): Point[][][] {
   const groups: Point[][][] = [];
 
@@ -65,6 +65,23 @@ export function pathCenterlineFromSegments(segments: PathSegment[]): Point[] {
 
 export function regionPolygonFromSegments(segments: PathSegment[]): Point[] {
   return segmentsToPolygon(segments);
+}
+
+/** Pen-up separated closed contours from an IMAGE_REGION graphic (outer + holes). */
+export function regionContoursFromSegments(segments: PathSegment[]): Point[][] {
+  const contours: Point[][] = [];
+  for (const chain of pathSubchainsFromSegments(segments)) {
+    if (chain.length >= 3) {
+      contours.push(closePolygon(chain));
+    }
+  }
+  if (contours.length === 0) {
+    const fallback = regionPolygonFromSegments(segments);
+    if (fallback.length >= 3) {
+      contours.push(fallback);
+    }
+  }
+  return contours;
 }
 
 export function pathIsClosed(centerline: Point[], width: number): boolean {

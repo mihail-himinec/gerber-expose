@@ -1,4 +1,5 @@
-import type { PlotResult } from "@tracespace/core";
+import type { PlotResult, RenderLayersResult } from "@tracespace/core";
+import type { Element } from "hast";
 
 import type { Layer } from "../gerber/types";
 
@@ -142,6 +143,7 @@ function traceStrokesForDisplay(elements: ExposureElement[]): TracePreviewStroke
 /** Vector exposure from plot-tree (Gerber geometry) — no bitmap raster. */
 export function planExposureFromLayer(
   plotResult: PlotResult,
+  renderLayersResult: RenderLayersResult,
   layerId: string,
   viewBox: [number, number, number, number],
   sourceUnits: SourceUnits,
@@ -151,6 +153,11 @@ export function planExposureFromLayer(
   const tree = plotResult.plotTreesById[layerId];
   if (!tree) {
     throw new Error("Слой не найден в plotResult");
+  }
+
+  const render = renderLayersResult.rendersById[layerId] as Element | undefined;
+  if (!render) {
+    throw new Error("Слой не найден в renderLayersResult");
   }
 
   const units = sourceUnits;
@@ -165,6 +172,7 @@ export function planExposureFromLayer(
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
+    layerRender: render,
   });
   if (fill.chains.length === 0) {
     throw new Error("Нет линий экспонирования — проверьте слой и параметры пятна/шага");

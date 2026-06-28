@@ -1,13 +1,11 @@
 import type { ImageTree } from "@tracespace/plotter";
+import type { Element } from "hast";
 
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
-import {
-  partitionGraphicHatchClusters,
-  type HatchClusterMode,
-} from "./compoundHatchCluster";
 import { countElementsByKind, extractExposureElements } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
-import { boundingBox, extractHatchGroupsFromPlot, type Point } from "./extractGeometry";
+import { extractFillRegionsFromRender } from "./extractRenderGeometry";
+import { boundingBox, type Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 import { generateHatch, type HatchSegment } from "./hatch";
 import { serpentineOrder, type EngraveChain } from "./serpentine";
@@ -26,51 +24,55 @@ function hatchSegmentsToChains(segments: HatchSegment[]): EngraveChain[] {
   }));
 }
 
-function fillContoursHatch(
+function hatchRegion(
   contours: Point[][],
+  evenOdd: boolean,
   params: ExposureCamParams,
   margin: number,
-  mode: HatchClusterMode,
-): EngraveChain[] {
+): {
+  chains: EngraveChain[];
+  travelSegments: HatchSegment[];
+} {
   const valid = contours.filter((contour) => contour.length >= 3);
   if (valid.length === 0) {
-    return [];
+    return { chains: [], travelSegments: [] };
   }
 
-  const bb = boundingBox(valid);
-  const segments = generateHatch(valid, bb, {
+  if (!evenOdd && valid.length === 1) {
+    const contour = valid[0];
+    const bbox = boundingBox([contour]);
+    const segments = generateHatch([contour], bbox, {
+      linePitch: params.rowStep,
+      margin,
+    });
+    if (segments.length === 0) {
+      return { chains: [], travelSegments: [] };
+    }
+    return {
+      chains: hatchSegmentsToChains(serpentineOrder(segments, params.rowStep)),
+      travelSegments: [],
+    };
+  }
+
+  const bbox = boundingBox(valid);
+  const segments = generateHatch(valid, bbox, {
     linePitch: params.rowStep,
     margin,
-    evenOddCompound: mode === "evenOdd",
-    mergeIntervals: mode === "merge",
+    evenOddCompound: evenOdd || valid.length > 1,
   });
   if (segments.length === 0) {
-    return [];
-  }
-  return hatchSegmentsToChains(serpentineOrder(segments, params.rowStep));
-}
-
-/** Hatch one Gerber graphic — compound even-odd for frames/letter holes, per-contour for junctions. */
-function fillGraphicHatch(
-  group: Point[][],
-  params: ExposureCamParams,
-  margin: number,
-): EngraveChain[][] {
-  const clusters = partitionGraphicHatchClusters(group);
-  const results: EngraveChain[][] = [];
-
-  for (const cluster of clusters) {
-    const chains = fillContoursHatch(cluster.contours, params, margin, cluster.mode);
-    if (chains.length > 0) {
-      results.push(chains);
-    }
+    return { chains: [], travelSegments: [] };
   }
 
-  return results;
+  return {
+    chains: hatchSegmentsToChains(serpentineOrder(segments, params.rowStep)),
+    travelSegments: [],
+  };
 }
 
-/** Scanline hatch grouped by Gerber graphic with even-odd holes (frames, O, e…). */
+/** Scanline hatch from tracespace layer render — WYSIWYG with board viewer. */
 export function buildHatchExposureFill(
+  render: Element,
   plotTree: ImageTree,
   params: ExposureCamParams,
   marginOrOptions: number | HatchExposureFillOptions = 0,
@@ -78,16 +80,32 @@ export function buildHatchExposureFill(
   const margin =
     typeof marginOrOptions === "number" ? marginOrOptions : (marginOrOptions.margin ?? 0);
 
+  const regions = extractFillRegionsFromRender(render);
   const elementCounts = countElementsByKind(extractExposureElements(plotTree, params.rowStep));
   const componentGroups: EngraveChain[][] = [];
+  const allTravel: HatchSegment[] = [];
   let serpentineRegions = 0;
+  let traceRegions = 0;
 
-  const groups = extractHatchGroupsFromPlot(plotTree);
-  for (const group of groups) {
-    for (const chains of fillGraphicHatch(group, params, margin)) {
+  for (const region of regions) {
+    const { chains, travelSegments } = hatchRegion(
+      region.contours,
+      region.evenOdd,
+      params,
+      margin,
+    );
+    if (chains.length === 0) {
+      continue;
+    }
+
+    if (region.evenOdd) {
       serpentineRegions += 1;
       componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
+    } else {
+      traceRegions += 1;
+      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
     }
+    allTravel.push(...travelSegments);
   }
 
   const { chains: orderedChains, travelSegments: orderTravel } =
@@ -96,12 +114,12 @@ export function buildHatchExposureFill(
   return {
     segments: [],
     chains: orderedChains,
-    travelSegments: orderTravel,
+    travelSegments: [...allTravel, ...orderTravel],
     concentricRegions: 0,
     serpentineRegions,
-    traceRegions: 0,
+    traceRegions,
     gapFillRegions: 0,
-    regionCount: serpentineRegions,
+    regionCount: regions.length,
     ringCount: 0,
     elementCounts,
   };

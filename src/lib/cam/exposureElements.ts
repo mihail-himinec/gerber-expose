@@ -9,11 +9,12 @@ import {
 } from "@tracespace/plotter";
 
 import type { Point } from "./extractGeometry";
+import { polygonArea } from "./clipperGeom";
 import {
   pathIsClosed,
   pathSubchainsFromSegments,
   polygonAspectRatio,
-  regionPolygonFromSegments,
+  regionContoursFromSegments,
   shapeToPolygon,
 } from "./extractGeometry";
 import { isComplexFillRegion } from "./polygonTopology";
@@ -41,7 +42,8 @@ export interface PadElement {
 
 export interface PourElement {
   kind: "pour";
-  polygon: Point[];
+  /** One closed contour per pen-up subchain; multiple contours → even-odd holes. */
+  contours: Point[][];
 }
 
 export type ExposureElement = TraceElement | PadElement | PourElement;
@@ -80,9 +82,9 @@ function collectExposureElement(
       break;
     }
     case IMAGE_REGION: {
-      const polygon = regionPolygonFromSegments(graphic.segments);
-      if (polygon.length >= 3) {
-        elements.push({ kind: "pour", polygon });
+      const contours = regionContoursFromSegments(graphic.segments);
+      if (contours.length > 0) {
+        elements.push({ kind: "pour", contours });
       }
       break;
     }
@@ -114,7 +116,7 @@ function collectExposureElement(
       }
       const kind = classifyShapePolygon(polygon, pitch);
       if (kind === "pour") {
-        elements.push({ kind: "pour", polygon });
+        elements.push({ kind: "pour", contours: [polygon] });
       } else {
         elements.push({ kind: "pad", shape: { type: "polygon", points: polygon } });
       }
@@ -158,6 +160,19 @@ export function padShapeToPolygon(shape: PadShape): Point[] {
     case "polygon":
       return shape.points;
   }
+}
+
+/** Largest contour — used by offset pour fill when a single polygon is required. */
+export function pourPrimaryContour(element: PourElement): Point[] {
+  if (element.contours.length === 0) {
+    return [];
+  }
+  if (element.contours.length === 1) {
+    return element.contours[0];
+  }
+  return element.contours.reduce((best, contour) =>
+    polygonArea(contour) > polygonArea(best) ? contour : best,
+  );
 }
 
 export function countElementsByKind(elements: ExposureElement[]): Record<ExposureElementKind, number> {

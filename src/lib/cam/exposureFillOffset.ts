@@ -6,6 +6,7 @@ import {
   countElementsByKind,
   extractExposureElements,
   padShapeToPolygon,
+  pourPrimaryContour,
   type ExposureElement,
   type PadElement,
   type TraceElement,
@@ -215,7 +216,7 @@ export function buildOffsetExposureFill(
       continue;
     }
 
-    const polygon = element.polygon;
+    const polygon = pourPrimaryContour(element);
     if (polygon.length < 3) {
       continue;
     }

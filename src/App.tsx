@@ -262,6 +262,7 @@ function App() {
       );
       const plan = planExposureFromLayer(
         project.plotResult,
+        project.renderLayersResult,
         exposureLayerId,
         project.viewBox,
         sourceUnits,

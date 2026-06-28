@@ -69,7 +69,7 @@ elements.forEach((el, id) => {
   } else if (el.kind === "pad") {
     copperPolys.push({ id, poly: padShapeToPolygon(el.shape) });
   } else {
-    copperPolys.push({ id, poly: el.polygon });
+    copperPolys.push({ id, poly: el.kind === "pour" ? el.contours[0] : null });
   }
 });
 

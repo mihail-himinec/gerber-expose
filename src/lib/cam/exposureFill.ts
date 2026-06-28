@@ -1,4 +1,5 @@
 import type { ImageTree } from "@tracespace/plotter";
+import type { Element } from "hast";
 
 import {
   DEFAULT_EXPOSURE_FILL_ALGORITHM,
@@ -32,6 +33,8 @@ export interface ExposureFillOptions {
   margin?: number;
   algorithm?: ExposureFillAlgorithm;
   traceOffsetStrategy?: TraceOffsetStrategy;
+  /** Layer render from tracespace — required for hatch (WYSIWYG with viewer). */
+  layerRender?: Element;
 }
 
 export function buildExposureFill(
@@ -43,7 +46,10 @@ export function buildExposureFill(
   const algorithm = options.algorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM;
 
   if (algorithm === "hatch") {
-    return buildHatchExposureFill(plotTree, params, { margin });
+    if (!options.layerRender) {
+      throw new Error("Для штриховки нужен render слоя (tracespace renderLayers)");
+    }
+    return buildHatchExposureFill(options.layerRender, plotTree, params, { margin });
   }
 
   return buildOffsetExposureFill(
