@@ -1,7 +1,7 @@
 /** How wide-trace parallel passes are generated from the centerline. */
 export type TraceOffsetStrategy = "clipper-seam" | "analytic-walk" | "analytic-legs";
 
-export const DEFAULT_TRACE_OFFSET_STRATEGY: TraceOffsetStrategy = "analytic-walk";
+export const DEFAULT_TRACE_OFFSET_STRATEGY: TraceOffsetStrategy = "clipper-seam";
 
 export const TRACE_OFFSET_STRATEGIES: TraceOffsetStrategy[] = [
   "clipper-seam",

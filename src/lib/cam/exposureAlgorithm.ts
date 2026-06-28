@@ -3,7 +3,7 @@ export type ExposureFillAlgorithm = "hatch" | "offset";
 
 export const EXPOSURE_FILL_ALGORITHMS: ExposureFillAlgorithm[] = ["hatch", "offset"];
 
-export const DEFAULT_EXPOSURE_FILL_ALGORITHM: ExposureFillAlgorithm = "offset";
+export const DEFAULT_EXPOSURE_FILL_ALGORITHM: ExposureFillAlgorithm = "hatch";
 
 export const EXPOSURE_FILL_ALGORITHM_I18N_KEY: Record<ExposureFillAlgorithm, string> = {
   hatch: "exposure.algorithmHatch",
