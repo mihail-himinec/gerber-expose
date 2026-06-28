@@ -33,6 +33,7 @@ for (const layer of readResult.layers.filter(
     evenOddRegions: evenOdd,
     traceRegions: fill.traceRegions,
     serpentineRegions: fill.serpentineRegions,
+    outlineChains: fill.ringCount,
     chains: fill.chains.length,
   });
 }

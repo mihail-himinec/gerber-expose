@@ -8,6 +8,7 @@ import { extractFillRegionsFromRender } from "./extractRenderGeometry";
 import { boundingBox, type Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 import { generateHatch, type HatchSegment } from "./hatch";
+import { outlineChainsFromContours } from "./regionOutline";
 import { serpentineOrder, type EngraveChain } from "./serpentine";
 
 export interface HatchExposureFillOptions {
@@ -86,6 +87,7 @@ export function buildHatchExposureFill(
   const allTravel: HatchSegment[] = [];
   let serpentineRegions = 0;
   let traceRegions = 0;
+  let ringCount = 0;
 
   for (const region of regions) {
     const { chains, travelSegments } = hatchRegion(
@@ -94,17 +96,21 @@ export function buildHatchExposureFill(
       params,
       margin,
     );
-    if (chains.length === 0) {
+    const outlineChains = outlineChainsFromContours(region.contours, params.rowStep);
+    const regionChains = [...chains, ...outlineChains];
+    if (regionChains.length === 0) {
       continue;
     }
 
+    ringCount += outlineChains.length;
+
+    const kind = region.evenOdd ? ("pour" as const) : ("trace" as const);
     if (region.evenOdd) {
       serpentineRegions += 1;
-      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
     } else {
       traceRegions += 1;
-      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
     }
+    componentGroups.push(regionChains.map((chain) => ({ ...chain, kind })));
     allTravel.push(...travelSegments);
   }
 
@@ -120,7 +126,7 @@ export function buildHatchExposureFill(
     traceRegions,
     gapFillRegions: 0,
     regionCount: regions.length,
-    ringCount: 0,
+    ringCount,
     elementCounts,
   };
 }
