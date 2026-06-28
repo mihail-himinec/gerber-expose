@@ -1,7 +1,8 @@
 import type { Element, Root } from "hast";
 
-import { bufferOpenPolyline, offsetPolygons } from "./clipperGeom";
+import { bufferOpenPolyline, offsetPolygons, polygonArea } from "./clipperGeom";
 import type { Point } from "./extractGeometry";
+import { pointInsidePolygon } from "./polygonTopology";
 
 const ARC_STEPS = 16;
 
@@ -12,6 +13,8 @@ export interface RenderFillRegion {
   contours: Point[][];
   /** Compound filled paths: holes via even-odd (matches viewer fill-rule). */
   evenOdd: boolean;
+  /** Buffered SVG stroke — outline/ring only, not solid interior hatch. */
+  strokeFootprint?: boolean;
 }
 
 function plotContour(contour: Point[]): Point[] {
@@ -24,6 +27,7 @@ function plotContours(contours: Point[][]): Point[][] {
 
 /** WYSIWYG fill regions from layer render SVG — stroke footprints + even-odd pours. */
 export function extractFillRegionsFromRender(root: Element): RenderFillRegion[] {
+  const fillPathBboxes = collectFillPathBboxes(root);
   const regions: RenderFillRegion[] = [];
 
   walk(root, (element) => {
@@ -42,7 +46,11 @@ export function extractFillRegionsFromRender(root: Element): RenderFillRegion[] 
       if (width > 0 && (fill === "none" || fill === "transparent")) {
         appendStrokeSubpathFootprint(closePolygon(approximateCircle(cx, cy, r)), width / 2, regions);
       } else {
-        regions.push({ contours: plotContours([approximateCircle(cx, cy, r)]), evenOdd: false });
+        regions.push({
+          contours: plotContours([approximateCircle(cx, cy, r)]),
+          evenOdd: false,
+          strokeFootprint: false,
+        });
       }
       return;
     }
@@ -63,6 +71,7 @@ export function extractFillRegionsFromRender(root: Element): RenderFillRegion[] 
             ],
           ]),
           evenOdd: false,
+          strokeFootprint: false,
         });
       }
       return;
@@ -71,13 +80,19 @@ export function extractFillRegionsFromRender(root: Element): RenderFillRegion[] 
     if (tag === "polygon") {
       const points = parsePoints(String(props.points ?? ""));
       if (points.length >= 3) {
-        regions.push({ contours: plotContours([points]), evenOdd: false });
+        regions.push({ contours: plotContours([points]), evenOdd: false, strokeFootprint: false });
       }
       return;
     }
 
     if (tag === "path") {
-      appendPathFillRegions(dString(props), strokeWidth(props), fillMode(props), regions);
+      appendPathFillRegions(
+        dString(props),
+        strokeWidth(props),
+        fillMode(props),
+        fillPathBboxes,
+        regions,
+      );
     }
   });
 
@@ -107,11 +122,16 @@ function appendPathFillRegions(
   d: string,
   width: number,
   fill: string,
+  fillPathBboxes: Set<string>,
   regions: RenderFillRegion[],
 ): void {
   const isStrokePath = width > 0 && (fill === "none" || fill === "transparent");
 
   if (isStrokePath) {
+    if (fillPathBboxes.has(svgPathBBoxKey(d))) {
+      return;
+    }
+
     for (const subpath of parsePathSubpaths(d, { closeOpenSubpaths: false })) {
       if (subpath.length < 2) {
         continue;
@@ -130,10 +150,141 @@ function appendPathFillRegions(
     return;
   }
 
-  regions.push({
-    contours: plotContours(subpaths),
-    evenOdd: subpaths.length > 1,
+  regions.push(...subpathsToFillRegions(subpaths));
+}
+
+function collectFillPathBboxes(root: Element): Set<string> {
+  const keys = new Set<string>();
+
+  walk(root, (element) => {
+    if (element.tagName !== "path") {
+      return;
+    }
+
+    const props = element.properties ?? {};
+    const width = strokeWidth(props);
+    const fill = fillMode(props);
+    if (width > 0 || fill === "none" || fill === "transparent") {
+      return;
+    }
+
+    keys.add(svgPathBBoxKey(dString(props)));
   });
+
+  return keys;
+}
+
+function svgPathBBoxKey(d: string): string {
+  const nums = d.match(/[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?/g)?.map(Number) ?? [];
+  if (nums.length < 4) {
+    return d;
+  }
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const x = nums[i];
+    const y = nums[i + 1];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      continue;
+    }
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+
+  return [minX, maxX, minY, maxY].map((value) => value.toFixed(4)).join("|");
+}
+
+/** Split sibling islands; keep even-odd only for nested outer+hole groups. */
+function subpathsToFillRegions(subpaths: Point[][]): RenderFillRegion[] {
+  const valid = subpaths.filter((subpath) => subpath.length >= 3);
+  if (valid.length === 0) {
+    return [];
+  }
+  if (valid.length === 1) {
+    return [{ contours: plotContours(valid), evenOdd: false, strokeFootprint: false }];
+  }
+
+  const parent = findImmediateContainer(valid);
+
+  function root(index: number): number {
+    let current = index;
+    while (parent[current] !== -1) {
+      current = parent[current];
+    }
+    return current;
+  }
+
+  const groups = new Map<number, number[]>();
+  for (let index = 0; index < valid.length; index += 1) {
+    const rootIndex = root(index);
+    const members = groups.get(rootIndex) ?? [];
+    members.push(index);
+    groups.set(rootIndex, members);
+  }
+
+  const regions: RenderFillRegion[] = [];
+  for (const indices of groups.values()) {
+    regions.push({
+      contours: plotContours(indices.map((index) => valid[index])),
+      evenOdd: indices.length > 1,
+      strokeFootprint: false,
+    });
+  }
+
+  return regions;
+}
+
+function polygonCentroid(polygon: Point[]): Point {
+  let sumX = 0;
+  let sumY = 0;
+  for (const [x, y] of polygon) {
+    sumX += x;
+    sumY += y;
+  }
+  const count = Math.max(polygon.length, 1);
+  return [sumX / count, sumY / count];
+}
+
+/** Smallest-area container whose interior contains the subpath centroid. */
+function findImmediateContainer(subpaths: Point[][]): number[] {
+  const parent = new Array<number>(subpaths.length).fill(-1);
+
+  for (let index = 0; index < subpaths.length; index += 1) {
+    const centroid = polygonCentroid(subpaths[index]);
+    const area = Math.abs(polygonArea(subpaths[index]));
+    let bestParent = -1;
+    let bestArea = Infinity;
+
+    for (let candidate = 0; candidate < subpaths.length; candidate += 1) {
+      if (candidate === index) {
+        continue;
+      }
+
+      const candidateArea = Math.abs(polygonArea(subpaths[candidate]));
+      if (candidateArea <= area) {
+        continue;
+      }
+
+      if (!pointInsidePolygon(centroid, subpaths[candidate])) {
+        continue;
+      }
+
+      if (candidateArea < bestArea) {
+        bestParent = candidate;
+        bestArea = candidateArea;
+      }
+    }
+
+    parent[index] = bestParent;
+  }
+
+  return parent;
 }
 
 /** Open SVG stroke subpath — one buffered edge per segment (SVG stroke, not interior fill). */
@@ -150,7 +301,11 @@ function appendOpenStrokeSubpathFootprint(
     }
     for (const footprint of bufferOpenPolyline([a, b], half)) {
       if (footprint.length >= 3) {
-        regions.push({ contours: plotContours([footprint]), evenOdd: false });
+        regions.push({
+          contours: plotContours([footprint]),
+          evenOdd: false,
+          strokeFootprint: true,
+        });
       }
     }
   }
@@ -170,6 +325,7 @@ function appendStrokeSubpathFootprint(
     regions.push({
       contours: plotContours(ringContours),
       evenOdd: ringContours.length > 1,
+      strokeFootprint: true,
     });
     return;
   }

@@ -4,8 +4,8 @@ import type { Element } from "hast";
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
 import { countElementsByKind, extractExposureElements } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
-import { extractFillRegionsFromRender } from "./extractRenderGeometry";
-import { boundingBox, type Point } from "./extractGeometry";
+import { extractFillRegionsFromRender, type RenderFillRegion } from "./extractRenderGeometry";
+import { boundingBox, polygonMinDimension, type Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 import { generateHatch, type HatchSegment } from "./hatch";
 import { outlineChainsFromContours } from "./regionOutline";
@@ -13,6 +13,8 @@ import { serpentineOrder, type EngraveChain } from "./serpentine";
 
 export interface HatchExposureFillOptions {
   margin?: number;
+  /** tracespace layer type — silkscreen stroke marks stay outline-only. */
+  layerType?: string | null;
 }
 
 /** One G1 chain per scanline — avoids serpentine bridges that fail clip on thin traces. */
@@ -25,17 +27,51 @@ function hatchSegmentsToChains(segments: HatchSegment[]): EngraveChain[] {
   }));
 }
 
-function hatchRegion(
+/** Silk pad marks — outline only; copper/mask traces always get infill hatch. */
+function shouldHatchStrokeFootprint(
   contours: Point[][],
   evenOdd: boolean,
+  layerType: string | null | undefined,
+): boolean {
+  if (evenOdd) {
+    return true;
+  }
+
+  if (layerType !== "silkscreen") {
+    return true;
+  }
+
+  const contour = contours[0];
+  if (!contour || contour.length < 3) {
+    return false;
+  }
+
+  const bb = boundingBox([contour]);
+  const width = bb.maxX - bb.minX;
+  const height = bb.maxY - bb.minY;
+  const minDim = polygonMinDimension(contour);
+  const maxDim = Math.max(width, height, 1e-9);
+  const aspect = maxDim / Math.max(minDim, 1e-9);
+
+  return minDim < 0.012 || aspect > 10;
+}
+
+function hatchRegion(
+  region: RenderFillRegion,
   params: ExposureCamParams,
   margin: number,
+  layerType: string | null | undefined,
 ): {
   chains: EngraveChain[];
   travelSegments: HatchSegment[];
 } {
+  const { contours, evenOdd, strokeFootprint = false } = region;
   const valid = contours.filter((contour) => contour.length >= 3);
   if (valid.length === 0) {
+    return { chains: [], travelSegments: [] };
+  }
+
+  if (strokeFootprint && !shouldHatchStrokeFootprint(valid, evenOdd, layerType)) {
     return { chains: [], travelSegments: [] };
   }
 
@@ -59,7 +95,7 @@ function hatchRegion(
   const segments = generateHatch(valid, bbox, {
     linePitch: params.rowStep,
     margin,
-    evenOddCompound: evenOdd || valid.length > 1,
+    evenOddCompound: evenOdd,
   });
   if (segments.length === 0) {
     return { chains: [], travelSegments: [] };
@@ -78,8 +114,10 @@ export function buildHatchExposureFill(
   params: ExposureCamParams,
   marginOrOptions: number | HatchExposureFillOptions = 0,
 ): ExposureFillResult {
-  const margin =
-    typeof marginOrOptions === "number" ? marginOrOptions : (marginOrOptions.margin ?? 0);
+  const options: HatchExposureFillOptions =
+    typeof marginOrOptions === "number" ? { margin: marginOrOptions } : marginOrOptions;
+  const margin = options.margin ?? 0;
+  const layerType = options.layerType;
 
   const regions = extractFillRegionsFromRender(render);
   const elementCounts = countElementsByKind(extractExposureElements(plotTree, params.rowStep));
@@ -90,12 +128,7 @@ export function buildHatchExposureFill(
   let ringCount = 0;
 
   for (const region of regions) {
-    const { chains, travelSegments } = hatchRegion(
-      region.contours,
-      region.evenOdd,
-      params,
-      margin,
-    );
+    const { chains, travelSegments } = hatchRegion(region, params, margin, layerType);
     const outlineChains = outlineChainsFromContours(region.contours, params.rowStep);
     const regionChains = [...chains, ...outlineChains];
     if (regionChains.length === 0) {

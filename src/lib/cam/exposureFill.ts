@@ -35,6 +35,7 @@ export interface ExposureFillOptions {
   traceOffsetStrategy?: TraceOffsetStrategy;
   /** Layer render from tracespace — required for hatch (WYSIWYG with viewer). */
   layerRender?: Element;
+  layerType?: string | null;
 }
 
 export function buildExposureFill(
@@ -49,7 +50,10 @@ export function buildExposureFill(
     if (!options.layerRender) {
       throw new Error("Для штриховки нужен render слоя (tracespace renderLayers)");
     }
-    return buildHatchExposureFill(options.layerRender, plotTree, params, { margin });
+    return buildHatchExposureFill(options.layerRender, plotTree, params, {
+      margin,
+      layerType: options.layerType,
+    });
   }
 
   return buildOffsetExposureFill(

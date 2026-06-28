@@ -168,11 +168,13 @@ export function planExposureFromLayer(
 
   const camParams = buildExposureCamParams(pitch, spot);
   const elements = extractExposureElements(tree, pitch);
+  const layer = _layers.find((item) => item.id === layerId);
   const fill = buildExposureFill(tree, camParams, {
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
     layerRender: render,
+    layerType: layer?.type ?? null,
   });
   if (fill.chains.length === 0) {
     throw new Error("Нет линий экспонирования — проверьте слой и параметры пятна/шага");
