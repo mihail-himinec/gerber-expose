@@ -1,9 +1,10 @@
 import type { ImageTree } from "@tracespace/plotter";
 
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
+import { clusterCompoundHatchContours } from "./compoundHatchCluster";
 import { countElementsByKind, extractExposureElements } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
-import { boundingBox, extractLayerPolygonsFromPlot, type Point } from "./extractGeometry";
+import { boundingBox, extractHatchGroupsFromPlot, type Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 import { generateHatch, type HatchSegment } from "./hatch";
 import { serpentineOrder, type EngraveChain } from "./serpentine";
@@ -22,15 +23,22 @@ function hatchSegmentsToChains(segments: HatchSegment[]): EngraveChain[] {
   }));
 }
 
-function fillPolygonHatch(
-  polygon: Point[],
+function fillContoursHatch(
+  contours: Point[][],
   params: ExposureCamParams,
   margin: number,
+  evenOddCompound: boolean,
 ): EngraveChain[] {
-  const bb = boundingBox([polygon]);
-  const segments = generateHatch([polygon], bb, {
+  const valid = contours.filter((contour) => contour.length >= 3);
+  if (valid.length === 0) {
+    return [];
+  }
+
+  const bb = boundingBox(valid);
+  const segments = generateHatch(valid, bb, {
     linePitch: params.rowStep,
     margin,
+    evenOddCompound,
   });
   if (segments.length === 0) {
     return [];
@@ -38,7 +46,27 @@ function fillPolygonHatch(
   return hatchSegmentsToChains(serpentineOrder(segments, params.rowStep));
 }
 
-/** Scanline hatch — one buffered polygon per fill region. */
+/** Hatch one Gerber graphic — compound even-odd for frames/letter holes, per-contour for junctions. */
+function fillGraphicHatch(
+  group: Point[][],
+  params: ExposureCamParams,
+  margin: number,
+): EngraveChain[][] {
+  const clusters = clusterCompoundHatchContours(group);
+  const results: EngraveChain[][] = [];
+
+  for (const cluster of clusters) {
+    const evenOdd = cluster.length >= 2;
+    const chains = fillContoursHatch(cluster, params, margin, evenOdd);
+    if (chains.length > 0) {
+      results.push(chains);
+    }
+  }
+
+  return results;
+}
+
+/** Scanline hatch grouped by Gerber graphic with even-odd holes (frames, O, e…). */
 export function buildHatchExposureFill(
   plotTree: ImageTree,
   params: ExposureCamParams,
@@ -51,17 +79,12 @@ export function buildHatchExposureFill(
   const componentGroups: EngraveChain[][] = [];
   let serpentineRegions = 0;
 
-  const polygons = extractLayerPolygonsFromPlot(plotTree);
-  for (const polygon of polygons) {
-    if (polygon.length < 3) {
-      continue;
+  const groups = extractHatchGroupsFromPlot(plotTree);
+  for (const group of groups) {
+    for (const chains of fillGraphicHatch(group, params, margin)) {
+      serpentineRegions += 1;
+      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
     }
-    const chains = fillPolygonHatch(polygon, params, margin);
-    if (chains.length === 0) {
-      continue;
-    }
-    serpentineRegions += 1;
-    componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
   }
 
   const { chains: orderedChains, travelSegments: orderTravel } =
