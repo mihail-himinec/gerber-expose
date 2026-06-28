@@ -18,6 +18,7 @@ export const ru = {
     saveProject: "Сохранить проект",
     openProject: "Открыть проект",
     newProject: "Новый проект",
+    samplesMenu: "Примеры",
     loadSample: "Загрузить пример",
     grid: "Шаг сетки: {{step}}{{unit}}",
     gridStep: "Шаг сетки",
@@ -32,7 +33,21 @@ export const ru = {
     hint: "Поддерживаются .gbr, .gtl, .gbl, .gts, .gbs, .gto, .gbo, .drl, .gko и другие",
     subhint: "Мгновенный preview · без настройки",
     pickFiles: "Выбрать файлы",
-    loadSample: "Или загрузить пример проекта →",
+    loadSample: "Или открыть пример →",
+  },
+  samples: {
+    easyedaDemo: {
+      title: "EasyEDA — двухсторонняя плата",
+      description: "9 слоёв: медь, маска, шелк, сверловка",
+    },
+    mchck: {
+      title: "MC HCK",
+      description: "Компактная KiCad-плата, 8 слоёв",
+    },
+    clockblock: {
+      title: "ClockBlock",
+      description: "KiCad-плата с пастой и двумя drill-файлами",
+    },
   },
   load: {
     title: "Открытие проекта",

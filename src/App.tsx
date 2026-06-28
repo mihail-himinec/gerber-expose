@@ -42,7 +42,7 @@ import {
   gcodeFilenameForLayer,
 } from "./lib/gerber/exposureLayer";
 import { downloadText, loadGerberFiles } from "./lib/gerber/loadGerber";
-import { fetchSampleFiles } from "./lib/gerber/loadSamples";
+import { fetchSampleFiles, listSampleProjects } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import { clearAutosave, loadAutosave, saveAutosave } from "./lib/project/autosave";
 import { readProjectFileFromDisk, saveProjectFile } from "./lib/project/projectFile";
@@ -84,6 +84,7 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
 
 function App() {
   const { t, locale } = useI18n();
+  const sampleProjects = useMemo(() => listSampleProjects(), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const projectInputRef = useRef<HTMLInputElement>(null);
   const viewerActionsRef = useRef<ViewerActions | null>(null);
@@ -320,16 +321,16 @@ function App() {
     }
   }, [applyLoadedProject, beginLoading, endLoading, t]);
 
-  const loadSamples = useCallback(async () => {
+  const loadSample = useCallback(async (sampleId: string) => {
     await beginLoading({ sample: true });
 
     try {
       setLoadingPhase("fetchingSamples");
-      const files = await fetchSampleFiles();
+      const files = await fetchSampleFiles(sampleId);
       setLoadingFileCount(files.length);
       const loaded = await loadGerberFiles(files, setLoadingPhase);
       applyLoadedProject(loaded);
-      setProjectSource({ kind: "sample" });
+      setProjectSource({ kind: "sample", id: sampleId });
     } catch (err) {
       setError(
         err instanceof Error ? translateError(err.message, t) : t("errors.loadSample"),
@@ -855,10 +856,11 @@ function App() {
       <AppToolbar
         loading={loading || bootstrapping}
         hasProject={project !== null}
+        samples={sampleProjects}
         gridStep={gridStep}
         displayUnit={displayUnit}
         onOpen={() => fileInputRef.current?.click()}
-        onLoadSamples={() => void loadSamples()}
+        onLoadSample={(sampleId) => void loadSample(sampleId)}
         onSaveProject={() => void handleSaveProject()}
         onOpenProject={() => void handleOpenProject()}
         onNewProject={handleNewProject}
@@ -895,7 +897,12 @@ function App() {
       ) : null}
 
       {!project && !bootstrapping && !loading ? (
-        <StartScreen loading={loading} onFiles={(files) => void loadFiles(files)} onLoadSamples={() => void loadSamples()} />
+        <StartScreen
+          loading={loading}
+          samples={sampleProjects}
+          onFiles={(files) => void loadFiles(files)}
+          onLoadSample={(sampleId) => void loadSample(sampleId)}
+        />
       ) : project ? (
         <div className="workspace">
           <ResizablePanel side="left" title={t("panels.layers")} defaultWidth={300}>

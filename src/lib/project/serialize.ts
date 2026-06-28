@@ -1,4 +1,4 @@
-import { fetchSampleFiles } from "../gerber/loadSamples";
+import { DEFAULT_SAMPLE_ID, fetchSampleFiles, resolveSampleId } from "../gerber/loadSamples";
 import type { LaserProjectV1, ProjectSnapshotInput, ProjectSource } from "./types";
 import { PROJECT_FILE_VERSION } from "./types";
 
@@ -14,7 +14,7 @@ export async function readFilesAsSource(files: File[]): Promise<ProjectSource> {
 
 export async function filesFromProjectSource(source: ProjectSource): Promise<File[]> {
   if (source.kind === "sample") {
-    return fetchSampleFiles();
+    return fetchSampleFiles(resolveSampleId(source));
   }
 
   return source.files.map(
@@ -55,11 +55,14 @@ export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV
 }
 
 export function defaultProjectFilename(source: ProjectSource): string {
+  if (source.kind === "sample") {
+    return `${resolveSampleId(source)}.gerber-expose.json`;
+  }
   if (source.kind === "inline" && source.files[0]) {
     const base = source.files[0].name.replace(/\.[^.]+$/, "") || "project";
     return `${base}.gerber-expose.json`;
   }
-  return "sample.gerber-expose.json";
+  return "project.gerber-expose.json";
 }
 
 export function parseProjectFile(json: string): LaserProjectV1 {
@@ -81,6 +84,10 @@ export function parseProjectFile(json: string): LaserProjectV1 {
   const project = data as LaserProjectV1;
   if (!project.source || !project.ui || !project.exposure) {
     throw new Error("Invalid project file");
+  }
+
+  if (project.source.kind === "sample" && !("id" in project.source)) {
+    project.source = { kind: "sample", id: DEFAULT_SAMPLE_ID };
   }
 
   return project;

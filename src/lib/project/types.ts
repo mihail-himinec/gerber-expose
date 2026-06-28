@@ -10,7 +10,7 @@ export const PROJECT_FILE_VERSION = 1 as const;
 export const PROJECT_FILE_EXTENSION = ".gerber-expose.json";
 
 export type ProjectSource =
-  | { kind: "sample" }
+  | { kind: "sample"; id: string }
   | { kind: "inline"; files: Array<{ name: string; content: string }> };
 
 export interface LaserProjectV1 {

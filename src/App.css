@@ -2243,6 +2243,37 @@ select:focus-visible {
   cursor: not-allowed;
 }
 
+.ui-menu__submenu {
+  position: relative;
+}
+
+.ui-menu__item--submenu {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ui-menu__panel--sub {
+  top: -0.25rem;
+  left: calc(100% + 4px);
+}
+
+.ui-menu--align-center > .ui-menu__panel {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ui-menu--align-center .ui-menu__panel--sub {
+  transform: none;
+}
+
+.start-link.ui-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .toolbar-right .ui-dropdown__menu {
   right: 0;
   left: auto;

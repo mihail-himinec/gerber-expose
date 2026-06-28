@@ -18,6 +18,7 @@ export const en: Messages = {
     saveProject: "Save project",
     openProject: "Open project",
     newProject: "New project",
+    samplesMenu: "Samples",
     loadSample: "Load sample",
     grid: "Grid: {{step}}{{unit}}",
     gridStep: "Grid step",
@@ -32,7 +33,21 @@ export const en: Messages = {
     hint: "Supports .gbr, .gtl, .gbl, .gts, .gbs, .gto, .gbo, .drl, .gko and more",
     subhint: "Instant preview · no setup",
     pickFiles: "Choose files",
-    loadSample: "Or load a sample project →",
+    loadSample: "Or open a sample →",
+  },
+  samples: {
+    easyedaDemo: {
+      title: "EasyEDA — two-layer board",
+      description: "9 layers: copper, mask, silk, drill",
+    },
+    mchck: {
+      title: "MC HCK",
+      description: "Compact KiCad board, 8 layers",
+    },
+    clockblock: {
+      title: "ClockBlock",
+      description: "KiCad board with paste and two drill files",
+    },
   },
   load: {
     title: "Opening project",

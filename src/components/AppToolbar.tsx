@@ -5,6 +5,8 @@ import {
   unitLabel,
 } from "../lib/viewer/units";
 import type { Locale } from "../i18n";
+import type { SampleProject } from "../lib/gerber/loadSamples";
+import { buildSampleMenuItem } from "../lib/gerber/sampleMenu";
 import { useI18n } from "../i18n";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
@@ -12,10 +14,11 @@ import { Menu } from "./ui/Menu";
 interface AppToolbarProps {
   loading: boolean;
   hasProject: boolean;
+  samples: SampleProject[];
   gridStep: number;
   displayUnit: DisplayUnit;
   onOpen: () => void;
-  onLoadSamples: () => void;
+  onLoadSample: (sampleId: string) => void;
   onSaveProject: () => void;
   onOpenProject: () => void;
   onNewProject: () => void;
@@ -26,10 +29,11 @@ interface AppToolbarProps {
 export function AppToolbar({
   loading,
   hasProject,
+  samples,
   gridStep,
   displayUnit,
   onOpen,
-  onLoadSamples,
+  onLoadSample,
   onSaveProject,
   onOpenProject,
   onNewProject,
@@ -79,11 +83,7 @@ export function AppToolbar({
                 onClick: onNewProject,
                 disabled: loading || !hasProject,
               },
-              {
-                label: t("toolbar.loadSample"),
-                onClick: onLoadSamples,
-                disabled: loading,
-              },
+              buildSampleMenuItem(samples, onLoadSample, loading, t),
             ]}
           />
         </div>

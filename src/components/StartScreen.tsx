@@ -1,14 +1,18 @@
 import { useState } from "react";
 
+import type { SampleProject } from "../lib/gerber/loadSamples";
 import { useI18n } from "../i18n";
+import { Menu } from "./ui/Menu";
+import { buildSampleMenuItem } from "../lib/gerber/sampleMenu";
 
 interface StartScreenProps {
   loading: boolean;
+  samples: SampleProject[];
   onFiles: (files: FileList | null) => void;
-  onLoadSamples: () => void;
+  onLoadSample: (sampleId: string) => void;
 }
 
-export function StartScreen({ loading, onFiles, onLoadSamples }: StartScreenProps) {
+export function StartScreen({ loading, samples, onFiles, onLoadSample }: StartScreenProps) {
   const { t } = useI18n();
   const [dragOver, setDragOver] = useState(false);
 
@@ -58,10 +62,29 @@ export function StartScreen({ loading, onFiles, onLoadSamples }: StartScreenProp
           {loading ? t("common.loading") : t("start.pickFiles")}
         </label>
 
-        <button type="button" className="start-link" onClick={onLoadSamples} disabled={loading}>
-          {t("start.loadSample")}
-        </button>
+        {samples.length > 0 ? (
+          <Menu
+            align="center"
+            triggerClassName="start-link"
+            ariaLabel={t("toolbar.samplesMenu")}
+            trigger={
+              <>
+                <span>{t("start.loadSample")}</span>
+                <IconChevronDown />
+              </>
+            }
+            items={[buildSampleMenuItem(samples, onLoadSample, loading, t)]}
+          />
+        ) : null}
       </div>
     </section>
+  );
+}
+
+function IconChevronDown() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
   );
 }

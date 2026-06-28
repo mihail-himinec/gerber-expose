@@ -22,6 +22,7 @@ export interface Messages {
     saveProject: string;
     openProject: string;
     newProject: string;
+    samplesMenu: string;
     loadSample: string;
     grid: string;
     gridStep: string;
@@ -37,6 +38,20 @@ export interface Messages {
     subhint: string;
     pickFiles: string;
     loadSample: string;
+  };
+  samples: {
+    easyedaDemo: {
+      title: string;
+      description: string;
+    };
+    mchck: {
+      title: string;
+      description: string;
+    };
+    clockblock: {
+      title: string;
+      description: string;
+    };
   };
   load: {
     title: string;
