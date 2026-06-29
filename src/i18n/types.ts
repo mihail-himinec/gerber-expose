@@ -132,6 +132,12 @@ export interface Messages {
     previewStale: string;
     layerMismatch: string;
     gcodeLayer: string;
+    processMode: string;
+    processEngrave: string;
+    processIsolation: string;
+    processClear: string;
+    clearBorder: string;
+    isolationPasses: string;
     fillAlgorithm: string;
     algorithmHatch: string;
     algorithmOffset: string;

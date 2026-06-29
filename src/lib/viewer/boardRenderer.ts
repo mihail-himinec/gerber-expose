@@ -216,7 +216,7 @@ function getMaskCanvas(w: number, h: number): HTMLCanvasElement {
 
 /**
  * Composite PCB look: substrate → copper → translucent soldermask (with pad openings)
- * → solder paste → drill knockout → silkscreen → board edge.
+ * → drill knockout → solder paste → silkscreen → board edge.
  */
 function drawComposite(
   ctx: CanvasRenderingContext2D,
@@ -274,19 +274,20 @@ function drawComposite(
   // Pad openings already reveal the copper beneath the mask knockout above.
   applyBoardTransform(ctx, opts, dpr);
 
+  // Drill holes — drawn right after the mask so the bare hole sits on top of the
+  // copper/mask and never gets covered by solder paste on the pad.
+  for (const layer of roles.drill) {
+    const paths = cache.byLayerId.get(layer.id);
+    if (paths) {
+      fillLayer(ctx, paths, PALETTE.drill, 1);
+    }
+  }
+
   // Solder paste
   for (const layer of roles.solderpaste) {
     const paths = cache.byLayerId.get(layer.id);
     if (paths) {
       fillLayer(ctx, paths, PALETTE.paste, layer.opacity * 0.9);
-    }
-  }
-
-  // Drill holes (knockout look)
-  for (const layer of roles.drill) {
-    const paths = cache.byLayerId.get(layer.id);
-    if (paths) {
-      fillLayer(ctx, paths, PALETTE.drill, 1);
     }
   }
 
@@ -325,7 +326,14 @@ function drawLayersFlat(
 ): void {
   applyBoardTransform(ctx, opts, dpr);
 
-  for (const layer of scene.layers) {
+  // Drill holes drawn last so they stay visible over copper/soldermask — component
+  // mounting holes sit inside pads and would otherwise be hidden by later layers.
+  const ordered = [
+    ...scene.layers.filter((l) => l.type !== "drill"),
+    ...scene.layers.filter((l) => l.type === "drill"),
+  ];
+
+  for (const layer of ordered) {
     const paths = cache.byLayerId.get(layer.id);
     if (!paths) {
       continue;

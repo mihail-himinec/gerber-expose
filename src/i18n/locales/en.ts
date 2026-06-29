@@ -129,6 +129,12 @@ export const en: Messages = {
     layerMismatch:
       "Exposure layer does not match the board view — the toolpath may not align with the preview.",
     gcodeLayer: "Layer for G-code",
+    processMode: "Laser process",
+    processEngrave: "Positive",
+    processIsolation: "Isolation",
+    processClear: "Negative",
+    clearBorder: "Clear border, mm",
+    isolationPasses: "Isolation passes",
     fillAlgorithm: "Fill algorithm",
     algorithmHatch: "Hatch (whole layer)",
     algorithmOffset: "Trace offset",

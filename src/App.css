@@ -1192,6 +1192,48 @@ select:focus-visible {
   padding-top: 0.15rem;
 }
 
+.toggle-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.toggle-group__btn {
+  padding: 0.4rem 0.5rem;
+  border: none;
+  border-radius: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.toggle-group__btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.toggle-group__btn--active {
+  color: #fff;
+  background: var(--accent, #3b82f6);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.25);
+}
+
+.toggle-group__btn--active:hover {
+  color: #fff;
+  background: var(--accent, #3b82f6);
+}
+
 .form-grid .ui-field {
   display: flex;
   flex-direction: column;

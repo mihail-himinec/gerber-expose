@@ -1,6 +1,6 @@
 import type { PlotResult, ReadResult, RenderLayersResult } from "@tracespace/core";
 
-import { buildLayerModel } from "../layer";
+import { buildLayerModel, flattenOutlineLayer } from "../layer";
 import type { Layer } from "../gerber/types";
 
 import { buildCamPlan } from "./camPlan";
@@ -17,6 +17,7 @@ import { mmToSourceUnits, sourceUnitsToMm, viewBoxToMm } from "../gerber/sourceU
 import { buildExposureCamParams, pitchFromSpot } from "./exposurePitch";
 import { buildExposureGcodeFromChains, type ExposureGcodeSettings, type GcodeJob } from "./gcode";
 import type { HatchSegment } from "./hatch";
+import { DEFAULT_PROCESS_MODE, type ProcessMode } from "./processMode";
 import { countEngraveLines } from "./serpentine";
 import type { EngraveChain } from "./serpentine";
 import {
@@ -32,6 +33,12 @@ export interface ExposurePlanSettings extends ExposureGcodeSettings {
   margin: number;
   fillAlgorithm: ExposureFillAlgorithm;
   traceOffsetStrategy: TraceOffsetStrategy;
+  /** Laser process — engrave copper, isolate around it, or clear the negative. */
+  processMode: ProcessMode;
+  /** Copper-clear border around the board (mm). */
+  clearBorderMm: number;
+  /** Isolation pass count. */
+  isolationPasses: number;
 }
 
 export interface TracePreviewStroke {
@@ -75,6 +82,57 @@ function chainsToMm(chains: EngraveChain[], units: SourceUnits): EngraveChain[] 
       ([x, y]) => [sourceUnitsToMm(x, units), sourceUnitsToMm(y, units)] as Point,
     ),
   }));
+}
+
+function signedArea(polygon: Point[]): number {
+  let sum = 0;
+  for (let i = 0; i < polygon.length; i += 1) {
+    const [x1, y1] = polygon[i];
+    const [x2, y2] = polygon[(i + 1) % polygon.length];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return sum / 2;
+}
+
+/** Closed board-outline loops (plot coords, CCW) from the outline layer, if present. */
+function boardOutlinePolygons(plotResult: PlotResult, layers: Layer[]): Point[][] | null {
+  const outline = layers.find((layer) => layer.type === "outline");
+  if (!outline) {
+    return null;
+  }
+  const tree = plotResult.plotTreesById[outline.id];
+  if (!tree) {
+    return null;
+  }
+
+  const flat = flattenOutlineLayer(tree);
+  const candidates: { polygon: Point[]; area: number }[] = [];
+  for (const island of flat.islands) {
+    for (const contour of island.contours) {
+      if (contour.length < 3) {
+        continue;
+      }
+      const area = Math.abs(signedArea(contour));
+      if (area < 1e-9) {
+        continue;
+      }
+      candidates.push({
+        polygon: signedArea(contour) < 0 ? [...contour].reverse() : contour,
+        area,
+      });
+    }
+  }
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  // Drop tiny loops (mounting-hole circles, fiducials drawn on the outline layer)
+  // so only real board outlines define the clear boundary.
+  const maxArea = candidates.reduce((max, item) => Math.max(max, item.area), 0);
+  const loops = candidates
+    .filter((item) => item.area >= maxArea * 0.05)
+    .map((item) => item.polygon);
+  return loops.length > 0 ? loops : null;
 }
 
 function resolvePitchMm(settings: Partial<ExposurePlanSettings>): number {
@@ -170,11 +228,18 @@ export function planExposureFromLayer(
   const camParams = buildExposureCamParams(pitch, spot);
   const layer = _layers.find((item) => item.id === layerId);
   const model = buildLayerModel(layerId, parseTree, tree, pitch);
+  const processMode = settings.processMode ?? DEFAULT_PROCESS_MODE;
+  const boardOutline =
+    processMode === "clear" ? boardOutlinePolygons(plotResult, _layers) : null;
   const camPlan = buildCamPlan(model, camParams, {
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
     layerType: layer?.type ?? null,
+    processMode,
+    clearBorder: mmToSourceUnits(settings.clearBorderMm ?? 1, units),
+    isolationPasses: settings.isolationPasses ?? 4,
+    boardOutline,
   });
   const fill = camPlan.fill;
 
@@ -232,5 +297,8 @@ export function exposureGeometryFingerprint(
     margin: settings.margin,
     fillAlgorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
+    processMode: settings.processMode ?? DEFAULT_PROCESS_MODE,
+    clearBorderMm: settings.clearBorderMm,
+    isolationPasses: settings.isolationPasses,
   });
 }

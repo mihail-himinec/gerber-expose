@@ -13,6 +13,7 @@ import {
   TRACE_OFFSET_STRATEGIES,
   TRACE_OFFSET_STRATEGY_I18N_KEY,
 } from "../lib/cam/traceOffsetStrategy";
+import { PROCESS_MODES, PROCESS_MODE_I18N_KEY } from "../lib/cam/processMode";
 import { formatCount } from "../lib/formatCount";
 import type { Layer } from "../lib/gerber/types";
 import { useI18n } from "../i18n";
@@ -86,22 +87,47 @@ export function ExposurePanel({
           onChange={onExposureLayerChange}
         />
 
-        <Select
-          className="form-grid__span"
-          label={t("exposure.fillAlgorithm")}
-          value={settings.fillAlgorithm}
-          options={EXPOSURE_FILL_ALGORITHMS.map((value) => ({
-            value,
-            label: t(EXPOSURE_FILL_ALGORITHM_I18N_KEY[value]),
-          }))}
-          onChange={(value) => {
-            if (isExposureFillAlgorithm(value)) {
-              onChange({ fillAlgorithm: value });
-            }
-          }}
-        />
+        <div className="ui-field form-grid__span">
+          <span className="ui-field__label">{t("exposure.processMode")}</span>
+          <div
+            className="toggle-group"
+            role="group"
+            aria-label={t("exposure.processMode")}
+          >
+            {PROCESS_MODES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={`toggle-group__btn${
+                  settings.processMode === value ? " toggle-group__btn--active" : ""
+                }`}
+                aria-pressed={settings.processMode === value}
+                onClick={() => onChange({ processMode: value })}
+              >
+                {t(PROCESS_MODE_I18N_KEY[value])}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        {settings.fillAlgorithm === "offset" ? (
+        {settings.processMode === "engrave" ? (
+          <Select
+            className="form-grid__span"
+            label={t("exposure.fillAlgorithm")}
+            value={settings.fillAlgorithm}
+            options={EXPOSURE_FILL_ALGORITHMS.map((value) => ({
+              value,
+              label: t(EXPOSURE_FILL_ALGORITHM_I18N_KEY[value]),
+            }))}
+            onChange={(value) => {
+              if (isExposureFillAlgorithm(value)) {
+                onChange({ fillAlgorithm: value });
+              }
+            }}
+          />
+        ) : null}
+
+        {settings.processMode === "engrave" && settings.fillAlgorithm === "offset" ? (
           <Select
             className="form-grid__span"
             label={t("exposure.traceOffset")}
@@ -116,6 +142,31 @@ export function ExposurePanel({
               }
             }}
           />
+        ) : null}
+
+        {settings.processMode === "clear" ? (
+          <Field className="form-grid__span" label={t("exposure.clearBorder")}>
+            <Input
+              type="number"
+              min={0}
+              step={0.1}
+              value={settings.clearBorderMm ?? 1}
+              onChange={(e) => onChange({ clearBorderMm: Number(e.target.value) })}
+            />
+          </Field>
+        ) : null}
+
+        {settings.processMode === "isolation" ? (
+          <Field className="form-grid__span" label={t("exposure.isolationPasses")}>
+            <Input
+              type="number"
+              min={1}
+              max={20}
+              step={1}
+              value={settings.isolationPasses ?? 4}
+              onChange={(e) => onChange({ isolationPasses: Math.round(Number(e.target.value)) })}
+            />
+          </Field>
         ) : null}
 
         <Field label={t("exposure.spotDiameter")}>

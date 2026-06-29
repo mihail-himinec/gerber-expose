@@ -129,6 +129,12 @@ export const ru = {
     layerMismatch:
       "Слой экспонирования не совпадает с видом платы — траектория может не совпасть с картинкой.",
     gcodeLayer: "Слой для G-кода",
+    processMode: "Процесс лазера",
+    processEngrave: "Позитив",
+    processIsolation: "Изоляция",
+    processClear: "Негатив",
+    clearBorder: "Отступ очистки, мм",
+    isolationPasses: "Проходов изоляции",
     fillAlgorithm: "Алгоритм заливки",
     algorithmHatch: "Штриховка",
     algorithmOffset: "Офсет дорожек",

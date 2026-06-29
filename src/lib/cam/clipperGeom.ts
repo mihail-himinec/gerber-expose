@@ -47,6 +47,16 @@ export function unionPolygons(polygons: Point[][]): Point[][] {
   return fromPaths64(result);
 }
 
+/** Union with even-odd rule — keeps nested holes (e.g. the bowl of "o", annular voids). */
+export function unionPolygonsEvenOdd(polygons: Point[][]): Point[][] {
+  const paths = toPaths64(polygons);
+  if (paths.length === 0) {
+    return [];
+  }
+  const result = clipperUnion(paths, FillRule.EvenOdd);
+  return fromPaths64(result);
+}
+
 export function intersectPolygons(subject: Point[][], clip: Point[][]): Point[][] {
   const subjectPaths = toPaths64(subject);
   const clipPaths = toPaths64(clip);
