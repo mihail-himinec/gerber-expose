@@ -54,6 +54,10 @@ function MenuRow({
   };
 
   if (item.children && item.children.length > 0) {
+    const allLeaves = item.children.every((child) => !child.children?.length);
+    const scrollClass =
+      allLeaves && item.children.length > 8 ? " ui-menu__panel--scroll" : "";
+
     return (
       <div
         className="ui-menu__submenu"
@@ -72,7 +76,7 @@ function MenuRow({
           <IconChevronRight />
         </button>
         <div
-          className={`ui-menu__panel ui-menu__panel--sub${subOpen ? " ui-menu__panel--sub-open" : ""}`}
+          className={`ui-menu__panel ui-menu__panel--sub${scrollClass}${subOpen ? " ui-menu__panel--sub-open" : ""}`}
           role="menu"
           aria-hidden={!subOpen}
         >

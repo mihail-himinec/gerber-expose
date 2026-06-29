@@ -1,7 +1,15 @@
+import {
+  fetchBuiltInPatternFiles,
+  isBuiltInPatternId,
+  listBuiltInPatterns,
+} from "../patterns";
+
 export interface SampleProject {
   id: string;
-  /** Display name — matches the folder name under samples/. */
+  /** Display name — folder name for files, i18n key for built-in patterns. */
   title: string;
+  kind: "file" | "pattern";
+  category?: "pcb" | "laser";
 }
 
 const SAMPLE_GLOB = import.meta.glob("/samples/*/*", {
@@ -13,7 +21,7 @@ const SAMPLE_GLOB = import.meta.glob("/samples/*/*", {
 const SAMPLE_GERBER_EXT =
   /\.(gtl|gbl|gto|gbo|gts|gbs|gtp|gbp|gko|gdl|drl|pho|gbr)$/i;
 
-function discoverSampleProjects(): SampleProject[] {
+function discoverFileSamples(): SampleProject[] {
   const byId = new Map<string, SampleProject>();
 
   for (const path of Object.keys(SAMPLE_GLOB)) {
@@ -27,7 +35,7 @@ function discoverSampleProjects(): SampleProject[] {
       continue;
     }
     if (!byId.has(id)) {
-      byId.set(id, { id, title: id });
+      byId.set(id, { id, title: id, kind: "file" });
     }
   }
 
@@ -36,24 +44,39 @@ function discoverSampleProjects(): SampleProject[] {
   );
 }
 
-const DISCOVERED_SAMPLES = discoverSampleProjects();
+function discoverPatternSamples(): SampleProject[] {
+  return listBuiltInPatterns().map((pattern) => ({
+    id: pattern.id,
+    title: pattern.titleKey,
+    kind: "pattern" as const,
+    category: pattern.category,
+  }));
+}
 
-export const DEFAULT_SAMPLE_ID = DISCOVERED_SAMPLES[0]?.id ?? "easyeda-demo";
+const DISCOVERED_FILE_SAMPLES = discoverFileSamples();
+const DISCOVERED_PATTERN_SAMPLES = discoverPatternSamples();
 
-const sampleIdsWithFiles = new Set(DISCOVERED_SAMPLES.map((sample) => sample.id));
+export const DEFAULT_SAMPLE_ID = DISCOVERED_FILE_SAMPLES[0]?.id ?? "easyeda-demo";
+
+const sampleIdsWithFiles = new Set(DISCOVERED_FILE_SAMPLES.map((sample) => sample.id));
+const patternIds = new Set(DISCOVERED_PATTERN_SAMPLES.map((sample) => sample.id));
 
 export function listSampleProjects(): SampleProject[] {
-  return DISCOVERED_SAMPLES;
+  return [...DISCOVERED_PATTERN_SAMPLES, ...DISCOVERED_FILE_SAMPLES];
 }
 
 export function resolveSampleId(source: { kind: "sample"; id?: string }): string {
-  if (source.id && sampleIdsWithFiles.has(source.id)) {
+  if (source.id && (sampleIdsWithFiles.has(source.id) || patternIds.has(source.id))) {
     return source.id;
   }
   return DEFAULT_SAMPLE_ID;
 }
 
 export async function fetchSampleFiles(sampleId: string = DEFAULT_SAMPLE_ID): Promise<File[]> {
+  if (isBuiltInPatternId(sampleId)) {
+    return fetchBuiltInPatternFiles(sampleId);
+  }
+
   const files: File[] = [];
 
   for (const [path, content] of Object.entries(SAMPLE_GLOB)) {

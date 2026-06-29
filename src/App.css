@@ -2739,12 +2739,26 @@ select:focus-visible {
 .ui-menu__panel--sub {
   top: -0.25rem;
   left: 100%;
-  max-height: min(60vh, 320px);
-  overflow-y: auto;
+  z-index: 210;
+  overflow: visible;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transition: opacity 0.12s ease, visibility 0.12s ease;
+}
+
+.ui-menu__submenu .ui-menu__submenu > .ui-menu__panel--sub {
+  z-index: 220;
+}
+
+.ui-menu__submenu .ui-menu__submenu .ui-menu__submenu > .ui-menu__panel--sub {
+  z-index: 230;
+}
+
+.ui-menu__panel--sub.ui-menu__panel--scroll {
+  max-height: min(60vh, 320px);
+  overflow-y: auto;
+  overflow-x: visible;
 }
 
 .ui-menu__panel--sub-open {

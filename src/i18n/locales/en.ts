@@ -249,6 +249,14 @@ export const en: Messages = {
     zoom: "Zoom: {{zoom}}%",
     dropHint: "Ready — drop Gerber files to begin",
   },
+  patterns: {
+    testPatterns: "Test patterns",
+    examples: "Sample boards",
+    categoryPcb: "PCB",
+    categoryLaser: "Laser",
+    pcbFeatures: "PCB geometry (traces, polygons, drills)",
+    laserCalibration: "Laser calibration (grid, focus, power)",
+  },
   errors: {
     loadGerber: "Failed to load Gerber",
     loadSample: "Failed to load sample",

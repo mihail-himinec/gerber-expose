@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { SampleProject } from "../lib/gerber/loadSamples";
+import { buildSamplesMenuItems } from "../lib/gerber/sampleMenu";
 import type { RecentProjectMeta } from "../lib/project/recentProjects";
 import { useI18n } from "../i18n";
 import { Menu } from "./ui/Menu";
@@ -117,11 +118,7 @@ export function StartScreen({
                     <IconChevronDown />
                   </>
                 }
-                items={samples.map((sample) => ({
-                  label: sample.title,
-                  onClick: () => onLoadSample(sample.id),
-                  disabled: loading,
-                }))}
+                items={buildSamplesMenuItems(samples, onLoadSample, loading, t)}
               />
             ) : null}
           </div>

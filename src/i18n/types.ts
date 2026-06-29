@@ -252,6 +252,14 @@ export interface Messages {
     zoom: string;
     dropHint: string;
   };
+  patterns: {
+    testPatterns: string;
+    examples: string;
+    categoryPcb: string;
+    categoryLaser: string;
+    pcbFeatures: string;
+    laserCalibration: string;
+  };
   errors: {
     loadGerber: string;
     loadSample: string;

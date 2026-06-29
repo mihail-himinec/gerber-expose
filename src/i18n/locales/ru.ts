@@ -249,6 +249,14 @@ export const ru = {
     zoom: "Масштаб: {{zoom}}%",
     dropHint: "Готово — перетащите Gerber файлы для начала",
   },
+  patterns: {
+    testPatterns: "Тестовые паттерны",
+    examples: "Примеры плат",
+    categoryPcb: "Плата",
+    categoryLaser: "Лазер",
+    pcbFeatures: "Геометрия PCB (дорожки, полигоны, отверстия)",
+    laserCalibration: "Калибровка лазера (сетка, фокус, мощность)",
+  },
   errors: {
     loadGerber: "Не удалось загрузить Gerber",
     loadSample: "Не удалось загрузить пример",
