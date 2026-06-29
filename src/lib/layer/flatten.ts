@@ -87,21 +87,36 @@ function pathGraphicToIslands(path: ImagePath): FlattenedIsland[] {
       continue;
     }
 
-    const loops = bufferStrokePolyline(chain, half, false);
-    if (pathIsClosed(chain, width)) {
-      closedLoops.push(...loops.filter((loop) => loop.length >= 3));
+    const loops = bufferStrokePolyline(chain, half, false).filter(
+      (loop) => loop.length >= 3,
+    );
+    if (loops.length === 0) {
       continue;
     }
 
-    for (const loop of loops) {
-      if (loop.length >= 3) {
-        islands.push({
-          contours: [loop],
-          evenOdd: false,
-          source: "trace",
-        });
-      }
+    if (pathIsClosed(chain, width)) {
+      closedLoops.push(...loops);
+      continue;
     }
+
+    // A single stroke whose buffer produced more than one contour has self-overlapped
+    // into a ring (outer boundary + inner hole) — e.g. a silk circle or the bowl of an
+    // open-drawn "e". Keep the contours grouped as one even-odd island so the interior
+    // stays open in CAM hatching, matching the viewer's nonzero compositing.
+    if (loops.length > 1) {
+      islands.push({
+        contours: loops,
+        evenOdd: true,
+        source: "trace",
+      });
+      continue;
+    }
+
+    islands.push({
+      contours: loops,
+      evenOdd: false,
+      source: "trace",
+    });
   }
 
   if (closedLoops.length > 0) {
