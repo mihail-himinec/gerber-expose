@@ -22,6 +22,9 @@ export interface Messages {
     saveProject: string;
     openProject: string;
     newProject: string;
+    goHome: string;
+    openRecent: string;
+    recentEmpty: string;
     samplesMenu: string;
     loadSample: string;
     grid: string;
@@ -38,6 +41,13 @@ export interface Messages {
     subhint: string;
     pickFiles: string;
     loadSample: string;
+    openProject: string;
+    recentTitle: string;
+    recentEmpty: string;
+    recentEmptyHint: string;
+    layers: string;
+    sampleBadge: string;
+    removeRecent: string;
   };
   samples: {
     easyedaDemo: {

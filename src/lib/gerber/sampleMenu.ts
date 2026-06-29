@@ -12,7 +12,7 @@ export function buildSampleMenuItem(
     label: t("toolbar.samplesMenu"),
     disabled,
     children: samples.map((sample) => ({
-      label: t(sample.titleKey),
+      label: sample.title,
       onClick: () => onLoadSample(sample.id),
       disabled,
     })),

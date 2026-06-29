@@ -1,4 +1,8 @@
-import { DEFAULT_SAMPLE_ID, SAMPLE_PROJECTS, type SampleProject } from "./sampleCatalog";
+export interface SampleProject {
+  id: string;
+  /** Display name — matches the folder name under samples/. */
+  title: string;
+}
 
 const SAMPLE_GLOB = import.meta.glob("/samples/*/*", {
   query: "?raw",
@@ -6,32 +10,48 @@ const SAMPLE_GLOB = import.meta.glob("/samples/*/*", {
   eager: true,
 });
 
-function sampleIdsWithFiles(): Set<string> {
-  const ids = new Set<string>();
+const SAMPLE_GERBER_EXT =
+  /\.(gtl|gbl|gto|gbo|gts|gbs|gtp|gbp|gko|gdl|drl|pho|gbr)$/i;
+
+function discoverSampleProjects(): SampleProject[] {
+  const byId = new Map<string, SampleProject>();
+
   for (const path of Object.keys(SAMPLE_GLOB)) {
     const parts = path.split("/");
     const id = parts[2];
-    if (id) {
-      ids.add(id);
+    const name = parts[parts.length - 1];
+    if (!id || !name || name.startsWith(".")) {
+      continue;
+    }
+    if (!SAMPLE_GERBER_EXT.test(name)) {
+      continue;
+    }
+    if (!byId.has(id)) {
+      byId.set(id, { id, title: id });
     }
   }
-  return ids;
+
+  return [...byId.values()].sort((a, b) =>
+    a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
+  );
 }
 
+const DISCOVERED_SAMPLES = discoverSampleProjects();
+
+export const DEFAULT_SAMPLE_ID = DISCOVERED_SAMPLES[0]?.id ?? "easyeda-demo";
+
+const sampleIdsWithFiles = new Set(DISCOVERED_SAMPLES.map((sample) => sample.id));
+
 export function listSampleProjects(): SampleProject[] {
-  const available = sampleIdsWithFiles();
-  return SAMPLE_PROJECTS.filter((sample) => available.has(sample.id));
+  return DISCOVERED_SAMPLES;
 }
 
 export function resolveSampleId(source: { kind: "sample"; id?: string }): string {
-  if (source.id && sampleIdsWithFiles().has(source.id)) {
+  if (source.id && sampleIdsWithFiles.has(source.id)) {
     return source.id;
   }
   return DEFAULT_SAMPLE_ID;
 }
-
-const SAMPLE_GERBER_EXT =
-  /\.(gtl|gbl|gto|gbo|gts|gbs|gtp|gbp|gko|gdl|drl|pho|gbr)$/i;
 
 export async function fetchSampleFiles(sampleId: string = DEFAULT_SAMPLE_ID): Promise<File[]> {
   const files: File[] = [];
@@ -56,6 +76,3 @@ export async function fetchSampleFiles(sampleId: string = DEFAULT_SAMPLE_ID): Pr
 
   return files;
 }
-
-export { DEFAULT_SAMPLE_ID, SAMPLE_PROJECTS };
-export type { SampleProject };

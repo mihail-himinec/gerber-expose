@@ -6,7 +6,9 @@ import {
 } from "../lib/viewer/units";
 import type { Locale } from "../i18n";
 import type { SampleProject } from "../lib/gerber/loadSamples";
+import type { RecentProjectMeta } from "../lib/project/recentProjects";
 import { buildSampleMenuItem } from "../lib/gerber/sampleMenu";
+import type { MenuItem } from "./ui/Menu";
 import { useI18n } from "../i18n";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
@@ -15,10 +17,13 @@ interface AppToolbarProps {
   loading: boolean;
   hasProject: boolean;
   samples: SampleProject[];
+  recentProjects: RecentProjectMeta[];
   gridStep: number;
   displayUnit: DisplayUnit;
   onOpen: () => void;
+  onGoHome: () => void;
   onLoadSample: (sampleId: string) => void;
+  onOpenRecent: (id: string) => void;
   onSaveProject: () => void;
   onOpenProject: () => void;
   onNewProject: () => void;
@@ -30,10 +35,13 @@ export function AppToolbar({
   loading,
   hasProject,
   samples,
+  recentProjects,
   gridStep,
   displayUnit,
   onOpen,
+  onGoHome,
   onLoadSample,
+  onOpenRecent,
   onSaveProject,
   onOpenProject,
   onNewProject,
@@ -43,13 +51,32 @@ export function AppToolbar({
   const { t, locale, setLocale } = useI18n();
   const unitSuffix = unitLabel(displayUnit);
 
+  const recentMenuItem: MenuItem =
+    recentProjects.length === 0
+      ? { label: t("toolbar.openRecent"), disabled: true, children: [] }
+      : {
+          label: t("toolbar.openRecent"),
+          disabled: loading,
+          children: recentProjects.map((recent) => ({
+            label: recent.name,
+            onClick: () => onOpenRecent(recent.id),
+            disabled: loading,
+          })),
+        };
+
   return (
     <header className="app-toolbar">
       <div className="toolbar-left">
-        <div className="toolbar-brand">
+        <button
+          type="button"
+          className="toolbar-brand"
+          onClick={onGoHome}
+          disabled={loading}
+          aria-label={t("toolbar.goHome")}
+        >
           <span className="brand-mark" aria-hidden>G</span>
           <span className="toolbar-brand__title">Gerber Expose</span>
-        </div>
+        </button>
 
         <div className="toolbar-left__actions">
           <button type="button" className="toolbar-text-btn" onClick={onOpen} disabled={loading}>
@@ -83,6 +110,7 @@ export function AppToolbar({
                 onClick: onNewProject,
                 disabled: loading || !hasProject,
               },
+              recentMenuItem,
               buildSampleMenuItem(samples, onLoadSample, loading, t),
             ]}
           />

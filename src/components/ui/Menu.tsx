@@ -15,6 +15,8 @@ interface MenuProps {
   align?: "start" | "center";
 }
 
+const SUBMENU_CLOSE_DELAY_MS = 220;
+
 function MenuRow({
   item,
   onClose,
@@ -23,13 +25,40 @@ function MenuRow({
   onClose: () => void;
 }) {
   const [subOpen, setSubOpen] = useState(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const openSubmenu = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setSubOpen(true);
+  };
+
+  const scheduleCloseSubmenu = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = setTimeout(() => {
+      setSubOpen(false);
+      closeTimerRef.current = null;
+    }, SUBMENU_CLOSE_DELAY_MS);
+  };
 
   if (item.children && item.children.length > 0) {
     return (
       <div
         className="ui-menu__submenu"
-        onMouseEnter={() => setSubOpen(true)}
-        onMouseLeave={() => setSubOpen(false)}
+        onMouseEnter={openSubmenu}
+        onMouseLeave={scheduleCloseSubmenu}
       >
         <button
           type="button"
@@ -42,13 +71,15 @@ function MenuRow({
           <span>{item.label}</span>
           <IconChevronRight />
         </button>
-        {subOpen ? (
-          <div className="ui-menu__panel ui-menu__panel--sub" role="menu">
-            {item.children.map((child) => (
-              <MenuRow key={child.label} item={child} onClose={onClose} />
-            ))}
-          </div>
-        ) : null}
+        <div
+          className={`ui-menu__panel ui-menu__panel--sub${subOpen ? " ui-menu__panel--sub-open" : ""}`}
+          role="menu"
+          aria-hidden={!subOpen}
+        >
+          {item.children.map((child) => (
+            <MenuRow key={child.label} item={child} onClose={onClose} />
+          ))}
+        </div>
       </div>
     );
   }

@@ -45,6 +45,16 @@ import { downloadText, loadGerberFiles } from "./lib/gerber/loadGerber";
 import { fetchSampleFiles, listSampleProjects } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import { clearAutosave, loadAutosave, saveAutosave } from "./lib/project/autosave";
+import {
+  getRecentSnapshot,
+  inlineProjectName,
+  listRecentProjects,
+  projectSourceKey,
+  removeRecentProject,
+  upsertRecentProject,
+  type RecentProjectMeta,
+} from "./lib/project/recentProjects";
+import { renderProjectThumbnail } from "./lib/viewer/thumbnail";
 import { readProjectFileFromDisk, saveProjectFile } from "./lib/project/projectFile";
 import { restoredSessionFromProject, augmentRestoredSessionWithCamPreview } from "./lib/project/restore";
 import {
@@ -91,6 +101,8 @@ function App() {
   const skipPersistRef = useRef(true);
   const [project, setProject] = useState<GerberProject | null>(null);
   const [projectSource, setProjectSource] = useState<ProjectSource | null>(null);
+  const [recentProjects, setRecentProjects] = useState<RecentProjectMeta[]>([]);
+  const recentThumbRef = useRef<{ id: string; data: string } | null>(null);
   const [bootstrapping, setBootstrapping] = useState(true);
   const [loading, setLoading] = useState(false);
   const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("preparing");
@@ -149,6 +161,24 @@ function App() {
       setViewerZoom(status.zoom);
     },
     [],
+  );
+
+  const refreshRecents = useCallback(async () => {
+    try {
+      setRecentProjects(await listRecentProjects());
+    } catch {
+      // Ignore an unreadable recents store.
+    }
+  }, []);
+
+  const projectDisplayName = useCallback(
+    (source: ProjectSource): string => {
+      if (source.kind === "sample") {
+        return sampleProjects.find((sample) => sample.id === source.id)?.title ?? source.id;
+      }
+      return inlineProjectName(source.files.map((file) => file.name));
+    },
+    [sampleProjects],
   );
 
   const applyRestoredSession = useCallback(
@@ -365,19 +395,54 @@ function App() {
   }, [restoreFromSnapshot]);
 
   useEffect(() => {
+    void refreshRecents();
+  }, [refreshRecents]);
+
+  useEffect(() => {
     if (skipPersistRef.current || bootstrapping || loading || !project || !projectSource) {
       return;
     }
 
     const timer = window.setTimeout(() => {
       const snapshot = buildSnapshot();
-      if (snapshot) {
-        void saveAutosave(snapshot);
+      if (!snapshot) {
+        return;
       }
+      void saveAutosave(snapshot);
+
+      const id = projectSourceKey(snapshot.source);
+      let thumbnail: string | undefined;
+      if (recentThumbRef.current?.id === id) {
+        thumbnail = recentThumbRef.current.data;
+      } else {
+        const data = renderProjectThumbnail(project, viewMode, visibleLayerIds) ?? undefined;
+        if (data) {
+          recentThumbRef.current = { id, data };
+          thumbnail = data;
+        }
+      }
+
+      void upsertRecentProject({
+        id,
+        name: projectDisplayName(snapshot.source),
+        snapshot,
+        layerCount: project.readResult.layers.length,
+        thumbnail,
+      }).then(refreshRecents);
     }, 800);
 
     return () => window.clearTimeout(timer);
-  }, [bootstrapping, loading, project, projectSource, buildSnapshot]);
+  }, [
+    bootstrapping,
+    loading,
+    project,
+    projectSource,
+    buildSnapshot,
+    viewMode,
+    visibleLayerIds,
+    projectDisplayName,
+    refreshRecents,
+  ]);
 
   useEffect(() => {
     if (!project || viewMode === "layers") {
@@ -745,6 +810,35 @@ function App() {
     }
   }
 
+  async function handleOpenRecent(id: string) {
+    try {
+      const snapshot = await getRecentSnapshot(id);
+      if (!snapshot) {
+        await removeRecentProject(id);
+        await refreshRecents();
+        return;
+      }
+      recentThumbRef.current = null;
+      skipPersistRef.current = true;
+      await restoreFromSnapshot(snapshot);
+      skipPersistRef.current = false;
+    } catch (err) {
+      skipPersistRef.current = false;
+      setError(
+        err instanceof Error ? translateError(err.message, t) : t("errors.loadProject"),
+      );
+    }
+  }
+
+  async function handleRemoveRecent(id: string) {
+    try {
+      await removeRecentProject(id);
+      await refreshRecents();
+    } catch {
+      // Ignore failures removing a recent entry.
+    }
+  }
+
   function handleNewProject() {
     skipPersistRef.current = true;
     setProject(null);
@@ -858,10 +952,13 @@ function App() {
         loading={loading || bootstrapping}
         hasProject={project !== null}
         samples={sampleProjects}
+        recentProjects={recentProjects}
         gridStep={gridStep}
         displayUnit={displayUnit}
         onOpen={() => fileInputRef.current?.click()}
+        onGoHome={handleNewProject}
         onLoadSample={(sampleId) => void loadSample(sampleId)}
+        onOpenRecent={(id) => void handleOpenRecent(id)}
         onSaveProject={() => void handleSaveProject()}
         onOpenProject={() => void handleOpenProject()}
         onNewProject={handleNewProject}
@@ -901,8 +998,12 @@ function App() {
         <StartScreen
           loading={loading}
           samples={sampleProjects}
+          recentProjects={recentProjects}
           onFiles={(files) => void loadFiles(files)}
           onLoadSample={(sampleId) => void loadSample(sampleId)}
+          onOpenRecent={(id) => void handleOpenRecent(id)}
+          onRemoveRecent={(id) => void handleRemoveRecent(id)}
+          onOpenProject={() => void handleOpenProject()}
         />
       ) : project ? (
         <div className="workspace">
