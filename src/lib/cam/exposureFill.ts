@@ -1,3 +1,4 @@
+import type { GerberTree } from "@tracespace/parser";
 import type { ImageTree } from "@tracespace/plotter";
 import type { Element } from "hast";
 
@@ -6,6 +7,7 @@ import {
   type ExposureFillAlgorithm,
 } from "./exposureAlgorithm";
 import { buildHatchExposureFill } from "./exposureFillHatch";
+import { buildVectorHatchExposureFill } from "./exposureFillVector";
 import { buildOffsetExposureFill } from "./exposureFillOffset";
 import type { ExposureCamParams } from "./exposurePitch";
 import type { HatchSegment } from "./hatch";
@@ -29,13 +31,19 @@ export interface ExposureFillResult {
   elementCounts: Record<"trace" | "pad" | "pour", number>;
 }
 
+export type ExposureFillSource = "vector" | "svg";
+
 export interface ExposureFillOptions {
   margin?: number;
   algorithm?: ExposureFillAlgorithm;
   traceOffsetStrategy?: TraceOffsetStrategy;
-  /** Layer render from tracespace — required for hatch (WYSIWYG with viewer). */
+  /** Layer render from tracespace — only for hatch + fillSource=svg. */
   layerRender?: Element;
   layerType?: string | null;
+  /** Gerber parse tree — LPC/LPD pour flatten (vector hatch). */
+  parseTree?: GerberTree;
+  /** vector = plot flatten (default); svg = legacy render WYSIWYG. */
+  fillSource?: ExposureFillSource;
 }
 
 export function buildExposureFill(
@@ -45,12 +53,20 @@ export function buildExposureFill(
 ): ExposureFillResult {
   const margin = options.margin ?? 0;
   const algorithm = options.algorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM;
+  const fillSource = options.fillSource ?? "vector";
 
   if (algorithm === "hatch") {
-    if (!options.layerRender) {
-      throw new Error("Для штриховки нужен render слоя (tracespace renderLayers)");
+    if (fillSource === "svg") {
+      if (!options.layerRender) {
+        throw new Error("Для SVG-штриховки нужен render слоя (fillSource=svg)");
+      }
+      return buildHatchExposureFill(options.layerRender, plotTree, params, {
+        margin,
+        layerType: options.layerType,
+      });
     }
-    return buildHatchExposureFill(options.layerRender, plotTree, params, {
+
+    return buildVectorHatchExposureFill(plotTree, options.parseTree, params, {
       margin,
       layerType: options.layerType,
     });

@@ -6,6 +6,7 @@ import type {
   RenderLayersResult,
 } from "@tracespace/core";
 
+import type { FlattenedLayer } from "../layer";
 import type { SourceUnits } from "./sourceUnits";
 
 export interface GerberProject {
@@ -17,6 +18,8 @@ export interface GerberProject {
   layerSvgs: Record<string, string>;
   boardTopSvg: string;
   boardBottomSvg: string;
+  /** Per-layer vector geometry for canvas viewer (plot coords). */
+  flattenedLayersById: Record<string, FlattenedLayer>;
   viewBox: [number, number, number, number];
   sourceUnits: SourceUnits;
 }

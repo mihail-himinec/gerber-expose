@@ -1751,46 +1751,13 @@ select:focus-visible {
   z-index: 2;
 }
 
-.viewer-content {
+.viewer-stage-board {
   position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  transform-origin: 0 0;
-  will-change: transform;
-}
-
-.viewer-content__mirror {
+  inset: 0;
   width: 100%;
   height: 100%;
-  transform: scaleX(-1);
-  transform-origin: center center;
-}
-
-.viewer-layers-stack {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.viewer-board {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-}
-
-.viewer-board svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  shape-rendering: geometricPrecision;
-}
-
-.viewer-board svg .hatch-overlay,
-.viewer-board svg .cam-layer {
   pointer-events: none;
+  z-index: 1;
 }
 
 .viewer-overlay--cam {

@@ -14,6 +14,7 @@ import {
   type ImageTree,
   type PathSegment,
   type Position,
+  type RectangleShape,
   type Shape,
 } from "@tracespace/plotter";
 
@@ -91,20 +92,49 @@ export function pathIsClosed(centerline: Point[], width: number): boolean {
   );
 }
 
+/**
+ * Rectangle pad → polygon, honoring the Gerber corner radius (`r`).
+ * Rounded pads (EasyEDA/KiCad oblong pads) otherwise become sharp rectangles whose
+ * corners poke into the pour clearance and short to the copper fill.
+ */
+export function rectangleShapeToPolygon(shape: RectangleShape): Point[] {
+  const { x, y, xSize, ySize } = shape;
+  const x2 = x + xSize;
+  const y2 = y + ySize;
+  const r = Math.min(shape.r ?? 0, xSize / 2, ySize / 2);
+
+  if (r <= 1e-9) {
+    return [
+      [x, y],
+      [x2, y],
+      [x2, y2],
+      [x, y2],
+    ];
+  }
+
+  const steps = Math.max(4, Math.min(24, Math.ceil(r * ARC_STEPS * 12)));
+  const points: Point[] = [];
+  const arc = (cx: number, cy: number, from: number, to: number): void => {
+    for (let i = 0; i <= steps; i += 1) {
+      const t = from + (to - from) * (i / steps);
+      points.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+    }
+  };
+
+  const HALF_PI = Math.PI / 2;
+  arc(x2 - r, y + r, -HALF_PI, 0); // bottom-right
+  arc(x2 - r, y2 - r, 0, HALF_PI); // top-right
+  arc(x + r, y2 - r, HALF_PI, Math.PI); // top-left
+  arc(x + r, y + r, Math.PI, Math.PI + HALF_PI); // bottom-left
+  return points;
+}
+
 export function shapeToPolygon(shape: Shape): Point[] | null {
   switch (shape.type) {
     case CIRCLE:
       return approximateCircle(shape.cx, shape.cy, shape.r, circleSteps(shape.r));
-    case RECTANGLE: {
-      const x2 = shape.x + shape.xSize;
-      const y2 = shape.y + shape.ySize;
-      return [
-        [shape.x, shape.y],
-        [x2, shape.y],
-        [x2, y2],
-        [shape.x, y2],
-      ];
-    }
+    case RECTANGLE:
+      return rectangleShapeToPolygon(shape);
     case POLYGON:
       return shape.points.length >= 3
         ? shape.points.map(([x, y]) => [x, y] as Point)
@@ -167,17 +197,9 @@ function appendShapePolygons(shape: Shape, polygons: Point[][]): void {
         approximateCircle(shape.cx, shape.cy, shape.r, circleSteps(shape.r)),
       );
       break;
-    case RECTANGLE: {
-      const x2 = shape.x + shape.xSize;
-      const y2 = shape.y + shape.ySize;
-      polygons.push([
-        [shape.x, shape.y],
-        [x2, shape.y],
-        [x2, y2],
-        [shape.x, y2],
-      ]);
+    case RECTANGLE:
+      polygons.push(rectangleShapeToPolygon(shape));
       break;
-    }
     case POLYGON:
       if (shape.points.length >= 3) {
         polygons.push(shape.points.map(([x, y]) => [x, y] as Point));

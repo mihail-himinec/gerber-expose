@@ -76,6 +76,7 @@ export function augmentRestoredSessionWithCamPreview(
       sourceUnits,
       session.settings,
       loaded.readResult.layers,
+      loaded.readResult,
     );
 
     return {

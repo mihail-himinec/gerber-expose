@@ -107,19 +107,16 @@ function hatchRegion(
   };
 }
 
-/** Scanline hatch from tracespace layer render — WYSIWYG with board viewer. */
-export function buildHatchExposureFill(
-  render: Element,
+/** Hatch a list of fill regions — shared by SVG and vector flatten pipelines. */
+export function buildHatchFromFillRegions(
+  regions: RenderFillRegion[],
   plotTree: ImageTree,
   params: ExposureCamParams,
-  marginOrOptions: number | HatchExposureFillOptions = 0,
+  options: HatchExposureFillOptions = {},
 ): ExposureFillResult {
-  const options: HatchExposureFillOptions =
-    typeof marginOrOptions === "number" ? { margin: marginOrOptions } : marginOrOptions;
   const margin = options.margin ?? 0;
   const layerType = options.layerType;
 
-  const regions = extractFillRegionsFromRender(render);
   const elementCounts = countElementsByKind(extractExposureElements(plotTree, params.rowStep));
   const componentGroups: EngraveChain[][] = [];
   const allTravel: HatchSegment[] = [];
@@ -162,4 +159,18 @@ export function buildHatchExposureFill(
     ringCount,
     elementCounts,
   };
+}
+
+/** Scanline hatch from tracespace layer render — WYSIWYG with board viewer. */
+export function buildHatchExposureFill(
+  render: Element,
+  plotTree: ImageTree,
+  params: ExposureCamParams,
+  marginOrOptions: number | HatchExposureFillOptions = 0,
+): ExposureFillResult {
+  const options: HatchExposureFillOptions =
+    typeof marginOrOptions === "number" ? { margin: marginOrOptions } : marginOrOptions;
+
+  const regions = extractFillRegionsFromRender(render);
+  return buildHatchFromFillRegions(regions, plotTree, params, options);
 }

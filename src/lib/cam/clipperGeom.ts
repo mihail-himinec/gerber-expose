@@ -3,6 +3,7 @@ import {
   FillRule,
   JoinType,
   EndType,
+  difference as clipperDifference,
   inflatePaths,
   intersect as clipperIntersect,
   union as clipperUnion,
@@ -54,6 +55,21 @@ export function intersectPolygons(subject: Point[][], clip: Point[][]): Point[][
   }
 
   const result = clipperIntersect(subjectPaths, clipPaths, FillRule.NonZero);
+  return fromPaths64(result);
+}
+
+/** subject − clip (e.g. LPD pour minus LPC cuts). */
+export function differencePolygons(subject: Point[][], clip: Point[][]): Point[][] {
+  const subjectPaths = toPaths64(subject);
+  const clipPaths = toPaths64(clip);
+  if (subjectPaths.length === 0) {
+    return [];
+  }
+  if (clipPaths.length === 0) {
+    return fromPaths64(subjectPaths);
+  }
+
+  const result = clipperDifference(subjectPaths, clipPaths, FillRule.NonZero);
   return fromPaths64(result);
 }
 

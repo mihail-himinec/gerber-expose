@@ -30,7 +30,7 @@ import {
   type MachineStatusSnapshot,
 } from "./lib/grbl/machineStatus";
 import { detectSourceUnits, mmToSourceUnits, sourceUnitsToMm } from "./lib/gerber/sourceUnits";
-import { composeBoardSvg } from "./lib/gerber/composeBoard";
+import { buildBoardScene } from "./lib/viewer/boardScene";
 import {
   exposureLayerMatchesView,
   exposableLayers,
@@ -411,9 +411,9 @@ function App() {
     prevExposureLayerIdRef.current = exposureLayerId;
   }, [exposureLayerId]);
 
-  const boardSvg = useMemo(() => {
+  const boardScene = useMemo(() => {
     if (!project) {
-      return "";
+      return null;
     }
 
     const opacities =
@@ -424,7 +424,7 @@ function App() {
           }
         : layerOpacities;
 
-    return composeBoardSvg(project, viewMode, visibleLayerIds, opacities);
+    return buildBoardScene(project, viewMode, visibleLayerIds, opacities);
   }, [project, viewMode, visibleLayerIds, layerOpacities, showHatch, exposureLayerId]);
 
   const camSpotDiameterSource = useMemo(() => {
@@ -508,6 +508,7 @@ function App() {
         sourceUnits,
         settings,
         project.readResult.layers,
+        project.readResult,
       );
       if (generateRequestRef.current !== requestId) {
         return;
@@ -930,7 +931,7 @@ function App() {
               onFlipHorizontalChange={setFlipHorizontal}
             />
             <BoardViewer
-              boardSvg={boardSvg}
+              boardScene={boardScene}
               camChains={displayChains}
               camOverlayVisible={camOverlayVisible}
               camSimActive={camSimActive}

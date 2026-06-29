@@ -60,16 +60,10 @@ export function extractFillRegionsFromRender(root: Element): RenderFillRegion[] 
       const y = num(props.y);
       const width = num(props.width);
       const height = num(props.height);
+      const radius = Math.max(num(props.rx), num(props.ry));
       if (width > 0 && height > 0) {
         regions.push({
-          contours: plotContours([
-            [
-              [x, y],
-              [x + width, y],
-              [x + width, y + height],
-              [x, y + height],
-            ],
-          ]),
+          contours: plotContours([roundedRectContour(x, y, width, height, radius)]),
           evenOdd: false,
           strokeFootprint: false,
         });
@@ -104,6 +98,42 @@ export function extractCopperPolygonsFromRender(root: Element): Point[][] {
   return extractFillRegionsFromRender(root)
     .flatMap((region) => region.contours)
     .filter((poly) => poly.length >= 3);
+}
+
+/** SVG <rect> contour honoring corner radius (rx/ry) so rounded pads stay rounded. */
+function roundedRectContour(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+): Point[] {
+  const r = Math.min(radius, width / 2, height / 2);
+  if (!(r > 1e-9)) {
+    return [
+      [x, y],
+      [x + width, y],
+      [x + width, y + height],
+      [x, y + height],
+    ];
+  }
+
+  const x2 = x + width;
+  const y2 = y + height;
+  const steps = Math.max(4, Math.min(24, Math.ceil(r * ARC_STEPS * 12)));
+  const points: Point[] = [];
+  const arc = (cx: number, cy: number, from: number, to: number): void => {
+    for (let i = 0; i <= steps; i += 1) {
+      const t = from + (to - from) * (i / steps);
+      points.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]);
+    }
+  };
+  const HALF_PI = Math.PI / 2;
+  arc(x2 - r, y + r, -HALF_PI, 0);
+  arc(x2 - r, y2 - r, 0, HALF_PI);
+  arc(x + r, y2 - r, HALF_PI, Math.PI);
+  arc(x + r, y + r, Math.PI, Math.PI + HALF_PI);
+  return points;
 }
 
 function dString(props: Record<string, unknown>): string {

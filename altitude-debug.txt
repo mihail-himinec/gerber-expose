@@ -1,0 +1,22 @@
+files: 11
+viewBox: 45.974 -79.50200000000001 19.050000000000004 17.78000000000001
+sourceUnits: mm
+boardTopSvg length: 76751
+
+drill        parse=Y plot=Y flat=13 render=863
+drill        parse=Y plot=Y flat=6 render=317
+outline      parse=Y plot=Y flat=7 render=340
+copper       parse=Y plot=Y flat=17 render=10436
+silkscreen   parse=Y plot=Y flat=56 render=8098
+soldermask   parse=Y plot=Y flat=7 render=370
+?            parse=Y plot=Y flat=53 render=3822
+copper       parse=Y plot=Y flat=67 render=35127
+solderpaste  parse=Y plot=Y flat=13 render=4162
+silkscreen   parse=Y plot=Y flat=95 render=8681
+soldermask   parse=Y plot=Y flat=7 render=16034
+scene top: vector=0 displaySvg=66427 composeSvg=66427
+  svg head: <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linecap="round" stroke-linejoin="round" stroke-width="0" fill-rule="evenodd" clip-rule="evenodd"
+scene bottom: vector=0 displaySvg=21513 composeSvg=21513
+  svg head: <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linecap="round" stroke-linejoin="round" stroke-width="0" fill-rule="evenodd" clip-rule="evenodd"
+scene layers: vector=11 displaySvg=0 composeSvg=89534
+  svg head: <svg xmlns="http://www.w3.org/2000/svg" viewBox="45.974 -79.50200000000001 19.050000000000004 17.78000000000001" width="1905.0000000000005" height="1778.000000000001" stroke-linecap="round" stroke-lin

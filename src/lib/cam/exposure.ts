@@ -1,9 +1,9 @@
-import type { PlotResult, RenderLayersResult } from "@tracespace/core";
-import type { Element } from "hast";
+import type { PlotResult, ReadResult, RenderLayersResult } from "@tracespace/core";
 
+import { buildLayerModel } from "../layer";
 import type { Layer } from "../gerber/types";
 
-import { buildExposureFill } from "./exposureFill";
+import { buildCamPlan } from "./camPlan";
 import {
   DEFAULT_EXPOSURE_FILL_ALGORITHM,
   type ExposureFillAlgorithm,
@@ -140,24 +140,25 @@ function traceStrokesForDisplay(elements: ExposureElement[]): TracePreviewStroke
     }));
 }
 
-/** Vector exposure from plot-tree (Gerber geometry) — no bitmap raster. */
+/** Vector exposure: LayerModel → CamPlan → G-code. SVG render not used for geometry. */
 export function planExposureFromLayer(
   plotResult: PlotResult,
-  renderLayersResult: RenderLayersResult,
+  _renderLayersResult: RenderLayersResult,
   layerId: string,
   viewBox: [number, number, number, number],
   sourceUnits: SourceUnits,
   settings: Partial<ExposurePlanSettings>,
   _layers: Layer[] = [],
+  readResult?: ReadResult,
 ): ExposurePlan {
   const tree = plotResult.plotTreesById[layerId];
   if (!tree) {
     throw new Error("Слой не найден в plotResult");
   }
 
-  const render = renderLayersResult.rendersById[layerId] as Element | undefined;
-  if (!render) {
-    throw new Error("Слой не найден в renderLayersResult");
+  const parseTree = readResult?.parseTreesById[layerId];
+  if (!parseTree) {
+    throw new Error("parseTree не найден — нужен readResult для vector CAM");
   }
 
   const units = sourceUnits;
@@ -167,19 +168,21 @@ export function planExposureFromLayer(
   const spot = mmToSourceUnits(spotMm, units);
 
   const camParams = buildExposureCamParams(pitch, spot);
-  const elements = extractExposureElements(tree, pitch);
   const layer = _layers.find((item) => item.id === layerId);
-  const fill = buildExposureFill(tree, camParams, {
+  const model = buildLayerModel(layerId, parseTree, tree, pitch);
+  const camPlan = buildCamPlan(model, camParams, {
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
-    layerRender: render,
     layerType: layer?.type ?? null,
   });
+  const fill = camPlan.fill;
+
   if (fill.chains.length === 0) {
     throw new Error("Нет линий экспонирования — проверьте слой и параметры пятна/шага");
   }
 
+  const elements = extractExposureElements(tree, pitch);
   const boardWidthMm = viewBoxToMm(viewBox, units)[2];
   const plotChains = fill.chains;
   const lineStats = analyzeSegments(chainSegments(plotChains), units, boardWidthMm);

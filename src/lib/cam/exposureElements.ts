@@ -14,6 +14,7 @@ import {
   pathIsClosed,
   pathSubchainsFromSegments,
   polygonAspectRatio,
+  rectangleShapeToPolygon,
   regionContoursFromSegments,
   shapeToPolygon,
 } from "./extractGeometry";
@@ -32,7 +33,7 @@ export interface TraceElement {
 /** Native pad geometry from Gerber flash — not tessellated SVG paths. */
 export type PadShape =
   | { type: "circle"; cx: number; cy: number; r: number }
-  | { type: "rect"; x: number; y: number; xSize: number; ySize: number }
+  | { type: "rect"; x: number; y: number; xSize: number; ySize: number; r?: number }
   | { type: "polygon"; points: Point[] };
 
 export interface PadElement {
@@ -106,6 +107,7 @@ function collectExposureElement(
             y: shape.y,
             xSize: shape.xSize,
             ySize: shape.ySize,
+            r: shape.r,
           },
         });
         return;
@@ -147,16 +149,15 @@ export function padShapeToPolygon(shape: PadShape): Point[] {
       }
       return points;
     }
-    case "rect": {
-      const x2 = shape.x + shape.xSize;
-      const y2 = shape.y + shape.ySize;
-      return [
-        [shape.x, shape.y],
-        [x2, shape.y],
-        [x2, y2],
-        [shape.x, y2],
-      ];
-    }
+    case "rect":
+      return rectangleShapeToPolygon({
+        type: RECTANGLE,
+        x: shape.x,
+        y: shape.y,
+        xSize: shape.xSize,
+        ySize: shape.ySize,
+        r: shape.r,
+      });
     case "polygon":
       return shape.points;
   }

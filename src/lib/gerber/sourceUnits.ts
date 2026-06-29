@@ -51,29 +51,25 @@ export function detectSourceUnitsByPhysicalSize(
     return "mm";
   }
   if (inchOk && mmOk) {
-    return span <= 20 ? "in" : "mm";
+    // Typical PCB viewBox spans are mm (e.g. 19×18); inch boards are usually much larger.
+    return span <= 50 ? "mm" : "in";
   }
-  return span <= 25 ? "in" : "mm";
+  return span <= 25 ? "mm" : "in";
 }
 
-export function detectSourceUnits(
+function countDeclaredUnits(
   plotResult: PlotResult,
   readResult?: ReadResult,
-  viewBox?: [number, number, number, number],
-): SourceUnits {
-  if (viewBox) {
-    return detectSourceUnitsByPhysicalSize(viewBox);
-  }
-
-  let inchCount = 0;
-  let mmCount = 0;
+): { inch: number; mm: number } {
+  let inch = 0;
+  let mm = 0;
 
   for (const layer of plotResult.layers) {
     const tree = plotResult.plotTreesById[layer.id];
     if (tree?.units === "in") {
-      inchCount += 1;
+      inch += 1;
     } else if (tree?.units === "mm") {
-      mmCount += 1;
+      mm += 1;
     }
   }
 
@@ -82,14 +78,34 @@ export function detectSourceUnits(
       const parseTree = readResult.parseTreesById[layer.id];
       const units = unitsFromParseTree(parseTree);
       if (units === "in") {
-        inchCount += 1;
+        inch += 1;
       } else if (units === "mm") {
-        mmCount += 1;
+        mm += 1;
       }
     }
   }
 
-  return inchCount > mmCount ? "in" : "mm";
+  return { inch, mm };
+}
+
+export function detectSourceUnits(
+  plotResult: PlotResult,
+  readResult?: ReadResult,
+  viewBox?: [number, number, number, number],
+): SourceUnits {
+  const declared = countDeclaredUnits(plotResult, readResult);
+  if (declared.mm > 0 && declared.inch === 0) {
+    return "mm";
+  }
+  if (declared.inch > 0 && declared.mm === 0) {
+    return "in";
+  }
+
+  if (viewBox) {
+    return detectSourceUnitsByPhysicalSize(viewBox);
+  }
+
+  return declared.inch > declared.mm ? "in" : "mm";
 }
 
 export function viewBoxToMm(

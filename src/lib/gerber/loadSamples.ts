@@ -30,6 +30,9 @@ export function resolveSampleId(source: { kind: "sample"; id?: string }): string
   return DEFAULT_SAMPLE_ID;
 }
 
+const SAMPLE_GERBER_EXT =
+  /\.(gtl|gbl|gto|gbo|gts|gbs|gtp|gbp|gko|gdl|drl|pho|gbr)$/i;
+
 export async function fetchSampleFiles(sampleId: string = DEFAULT_SAMPLE_ID): Promise<File[]> {
   const files: File[] = [];
 
@@ -40,7 +43,7 @@ export async function fetchSampleFiles(sampleId: string = DEFAULT_SAMPLE_ID): Pr
     }
 
     const name = parts[parts.length - 1];
-    if (!name || name.startsWith(".")) {
+    if (!name || name.startsWith(".") || !SAMPLE_GERBER_EXT.test(name)) {
       continue;
     }
 

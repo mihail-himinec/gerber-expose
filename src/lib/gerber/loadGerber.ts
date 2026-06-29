@@ -11,6 +11,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 
 import { buildLayerExportSvgs, buildLayerRenderContent } from "./composeBoard";
+import { buildFlattenedLayersById } from "./buildFlattenedLayers";
 import { detectSourceUnits } from "./sourceUnits";
 import type { GerberProject } from "./types";
 
@@ -46,6 +47,7 @@ export async function loadGerberFiles(
     number,
   ];
   const sourceUnits = detectSourceUnits(plotResult, readResult, viewBox);
+  const flattenedLayersById = buildFlattenedLayersById(readResult, plotResult, sourceUnits);
 
   return {
     readResult,
@@ -56,6 +58,7 @@ export async function loadGerberFiles(
     layerSvgs: buildLayerExportSvgs(renderLayersResult),
     boardTopSvg: stringifySvg(boardResult.top),
     boardBottomSvg: stringifySvg(boardResult.bottom),
+    flattenedLayersById,
     viewBox,
     sourceUnits,
   };

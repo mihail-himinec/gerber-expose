@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from "react";
 
 import type { EngraveChain } from "../lib/cam/serpentine";
 import { boardPixelSize, pxToMm } from "../lib/viewer/displayScale";
@@ -9,6 +9,8 @@ import type { CamSimUiRefs } from "../lib/viewer/camSimUi";
 import { buildEngravePathIndex, type EngravePathIndex } from "../lib/viewer/camEngravePath";
 import { drawCamSimulation, resetCamSimulation } from "../lib/viewer/camSimulation";
 import type { GcodeSimMap } from "../lib/cam/gcodeSimMap";
+import type { BoardScene } from "../lib/viewer/boardScene";
+import { drawBoard } from "../lib/viewer/boardRenderer";
 import { drawViewerGrid } from "../lib/viewer/gridCanvas";
 import { toMm, type DisplayUnit } from "../lib/viewer/units";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
@@ -19,7 +21,7 @@ export interface ViewerActions {
 }
 
 interface BoardViewerProps {
-  boardSvg: string;
+  boardScene: BoardScene | null;
   camChains?: EngraveChain[];
   camOverlayVisible?: boolean;
   camSimActive?: boolean;
@@ -46,12 +48,8 @@ interface BoardViewerProps {
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
 
-const BoardSvgLayer = memo(function BoardSvgLayer({ svg }: { svg: string }) {
-  return <div className="viewer-board" dangerouslySetInnerHTML={{ __html: svg }} />;
-});
-
 export function BoardViewer({
-  boardSvg,
+  boardScene,
   camChains,
   camOverlayVisible = false,
   camSimActive = false,
@@ -74,9 +72,11 @@ export function BoardViewer({
   onRegisterActions,
 }: BoardViewerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
   const gridCanvasRef = useRef<HTMLCanvasElement>(null);
+  const boardCanvasRef = useRef<HTMLCanvasElement>(null);
   const camCanvasRef = useRef<HTMLCanvasElement>(null);
+  const boardSceneRef = useRef<BoardScene | null>(boardScene);
+  boardSceneRef.current = boardScene;
 
   const fitScaleRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
@@ -138,17 +138,15 @@ export function BoardViewer({
 
   const applyView = useCallback(() => {
     const stage = stageRef.current;
-    const content = contentRef.current;
     const gridCanvas = gridCanvasRef.current;
+    const boardCanvas = boardCanvasRef.current;
     const camCanvas = camCanvasRef.current;
-    if (!stage || !content) {
+    if (!stage) {
       return;
     }
 
     const pan = panRef.current;
     const totalScale = fitScaleRef.current * zoomRef.current;
-
-    content.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${totalScale})`;
 
     if (gridCanvas) {
       drawViewerGrid(
@@ -162,6 +160,28 @@ export function BoardViewer({
         flipHorizontalRef.current,
         widthPxRef.current,
       );
+    }
+
+    if (boardCanvas) {
+      const scene = boardSceneRef.current;
+      if (scene) {
+        drawBoard(boardCanvas, scene, {
+          cssWidth: stage.clientWidth,
+          cssHeight: stage.clientHeight,
+          boardWidthPx: widthPxRef.current,
+          boardHeightPx: heightPxRef.current,
+          pan,
+          totalScale,
+          viewMode: viewModeRef.current,
+          flipHorizontal: flipHorizontalRef.current,
+        });
+      } else {
+        const ctx = boardCanvas.getContext("2d");
+        if (ctx) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+        }
+      }
     }
 
     if (camCanvas) {
@@ -295,7 +315,7 @@ export function BoardViewer({
 
   useEffect(() => {
     applyFit();
-  }, [boardSvg, applyFit]);
+  }, [widthPx, heightPx, applyFit]);
 
   useEffect(() => {
     onRegisterActions?.({
@@ -335,6 +355,7 @@ export function BoardViewer({
   useEffect(() => {
     applyView();
   }, [
+    boardScene,
     viewBoxMm,
     stepMm,
     flipHorizontal,
@@ -540,17 +561,7 @@ export function BoardViewer({
         onPointerLeave={handlePointerLeave}
       >
         <canvas ref={gridCanvasRef} className="viewer-stage-grid" aria-hidden />
-        <div
-          ref={contentRef}
-          className="viewer-content"
-          style={{ width: widthPx, height: heightPx }}
-        >
-          <div className={flipHorizontal ? "viewer-content__mirror" : undefined}>
-            <div className="viewer-layers-stack">
-              <BoardSvgLayer svg={boardSvg} />
-            </div>
-          </div>
-        </div>
+        <canvas ref={boardCanvasRef} className="viewer-stage-board" aria-hidden />
         <canvas ref={camCanvasRef} className="viewer-stage-cam" aria-hidden />
       </div>
     </section>
