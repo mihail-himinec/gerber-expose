@@ -186,6 +186,9 @@ export const ru = {
   gcodeMinimap: {
     title: "G-код",
     currentLine: "{{line}} / {{total}}",
+    collapse: "Свернуть",
+    expand: "Развернуть",
+    opacity: "Прозрачность",
   },
   machine: {
     title: "MKS GRBL",

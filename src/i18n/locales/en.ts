@@ -186,6 +186,9 @@ export const en: Messages = {
   gcodeMinimap: {
     title: "G-code",
     currentLine: "{{line}} / {{total}}",
+    collapse: "Collapse",
+    expand: "Expand",
+    opacity: "Opacity",
   },
   machine: {
     title: "MKS GRBL",

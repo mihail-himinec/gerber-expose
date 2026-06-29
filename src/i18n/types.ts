@@ -189,6 +189,9 @@ export interface Messages {
   gcodeMinimap: {
     title: string;
     currentLine: string;
+    collapse: string;
+    expand: string;
+    opacity: string;
   };
   machine: {
     title: string;

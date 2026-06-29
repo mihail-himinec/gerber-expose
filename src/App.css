@@ -3012,6 +3012,10 @@ select:focus-visible {
   flex-direction: column;
   width: min(22rem, calc(100% - 2.5rem));
   height: min(48vh, 24rem);
+  opacity: var(--mm-opacity, 1);
+  transition:
+    opacity 0.18s ease,
+    height 0.18s ease;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0.75rem;
   background: rgba(24, 28, 36, 0.92);
@@ -3021,6 +3025,14 @@ select:focus-visible {
   backdrop-filter: blur(16px);
   pointer-events: auto;
   overflow: hidden;
+}
+
+.gcode-minimap:hover {
+  opacity: 1;
+}
+
+.gcode-minimap--collapsed {
+  height: auto;
 }
 
 .gcode-minimap__header {
@@ -3046,6 +3058,41 @@ select:focus-visible {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--text-dim);
+}
+
+.gcode-minimap__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gcode-minimap__opacity {
+  width: 4rem;
+  height: 0.25rem;
+  cursor: pointer;
+  accent-color: #ff6680;
+}
+
+.gcode-minimap__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.4rem;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.gcode-minimap__toggle:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .gcode-minimap__body {

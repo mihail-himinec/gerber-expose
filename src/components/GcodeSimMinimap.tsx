@@ -5,6 +5,8 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
+  type CSSProperties,
 } from "react";
 
 import { buildGcodeSimMap, gcodeLineKind } from "../lib/cam/gcodeSimMap";
@@ -38,6 +40,46 @@ const CODE_GAP = 8;
 const FONT = `${FONT_SIZE}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
 const SCROLL_PADDING_LINES = 3;
 
+const OPACITY_KEY = "gcodeMinimap.opacity";
+const COLLAPSED_KEY = "gcodeMinimap.collapsed";
+
+function readStoredOpacity(): number {
+  if (typeof localStorage === "undefined") {
+    return 1;
+  }
+  const raw = Number(localStorage.getItem(OPACITY_KEY));
+  return Number.isFinite(raw) && raw >= 0.3 && raw <= 1 ? raw : 1;
+}
+
+function readStoredCollapsed(): boolean {
+  if (typeof localStorage === "undefined") {
+    return false;
+  }
+  return localStorage.getItem(COLLAPSED_KEY) === "1";
+}
+
+function IconChevron({ collapsed }: { collapsed: boolean }) {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      style={{
+        transform: collapsed ? "rotate(180deg)" : "none",
+        transition: "transform 0.15s ease",
+      }}
+    >
+      <path d="m6 15 6-6 6 6" />
+    </svg>
+  );
+}
+
 export const GcodeSimMinimap = memo(
   forwardRef<GcodeSimMinimapHandle, GcodeSimMinimapProps>(function GcodeSimMinimap(
     { job },
@@ -47,6 +89,9 @@ export const GcodeSimMinimap = memo(
     const bodyRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const metaRef = useRef<HTMLSpanElement>(null);
+
+    const [collapsed, setCollapsed] = useState(readStoredCollapsed);
+    const [opacity, setOpacity] = useState(readStoredOpacity);
 
     const dimsRef = useRef({ cssW: 0, cssH: 0, dpr: 1, gutterW: 0, visible: 1 });
     const activeLineRef = useRef(0);
@@ -209,10 +254,12 @@ export const GcodeSimMinimap = memo(
     );
 
     useEffect(() => {
+      if (collapsed) {
+        return;
+      }
       measure();
-      activeLineRef.current = 0;
-      scrollLineRef.current = 0;
-      updateMeta(0);
+      ensureVisible(activeLineRef.current);
+      updateMeta(activeLineRef.current);
       paint();
 
       const body = bodyRef.current;
@@ -251,20 +298,64 @@ export const GcodeSimMinimap = memo(
         }
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [simMap, lineKinds]);
+    }, [simMap, lineKinds, collapsed]);
+
+    useEffect(() => {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(OPACITY_KEY, String(opacity));
+      }
+    }, [opacity]);
+
+    useEffect(() => {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+      }
+    }, [collapsed]);
 
     return (
-      <aside className="gcode-minimap" aria-label={t("gcodeMinimap.title")}>
+      <aside
+        className={`gcode-minimap${collapsed ? " gcode-minimap--collapsed" : ""}`}
+        aria-label={t("gcodeMinimap.title")}
+        style={{ "--mm-opacity": collapsed ? 1 : opacity } as CSSProperties}
+      >
         <header className="gcode-minimap__header">
           <span className="gcode-minimap__title">{t("gcodeMinimap.title")}</span>
-          <span ref={metaRef} className="gcode-minimap__meta">
-            {t("gcodeMinimap.currentLine", { line: 1, total: lineCount })}
-          </span>
+          <div className="gcode-minimap__controls">
+            {!collapsed ? (
+              <>
+                <span ref={metaRef} className="gcode-minimap__meta">
+                  {t("gcodeMinimap.currentLine", { line: 1, total: lineCount })}
+                </span>
+                <input
+                  type="range"
+                  className="gcode-minimap__opacity"
+                  min={0.3}
+                  max={1}
+                  step={0.05}
+                  value={opacity}
+                  title={t("gcodeMinimap.opacity")}
+                  aria-label={t("gcodeMinimap.opacity")}
+                  onChange={(event) => setOpacity(Number(event.target.value))}
+                />
+              </>
+            ) : null}
+            <button
+              type="button"
+              className="gcode-minimap__toggle"
+              title={collapsed ? t("gcodeMinimap.expand") : t("gcodeMinimap.collapse")}
+              aria-label={collapsed ? t("gcodeMinimap.expand") : t("gcodeMinimap.collapse")}
+              onClick={() => setCollapsed((prev) => !prev)}
+            >
+              <IconChevron collapsed={collapsed} />
+            </button>
+          </div>
         </header>
 
-        <div ref={bodyRef} className="gcode-minimap__body">
-          <canvas ref={canvasRef} className="gcode-minimap__canvas" aria-hidden="true" />
-        </div>
+        {!collapsed ? (
+          <div ref={bodyRef} className="gcode-minimap__body">
+            <canvas ref={canvasRef} className="gcode-minimap__canvas" aria-hidden="true" />
+          </div>
+        ) : null}
       </aside>
     );
   }),
