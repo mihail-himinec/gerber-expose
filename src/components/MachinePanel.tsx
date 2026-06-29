@@ -146,18 +146,18 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
   }
 
   return (
-    <section className="panel">
-      <header className="panel-header">
-        <h2>{t("machine.title")}</h2>
+    <div className="panel-pane">
+      <div className="machine-pane__status">
         <button
           type="button"
           className={`machine-status-btn${connected ? " machine-status-btn--online" : ""}`}
           onClick={() => setConnectionModalOpen(true)}
           title={t("machine.connectionSettings")}
         >
+          <span className="machine-status-btn__dot" aria-hidden />
           {connected ? t("machine.online") : t("machine.offline")}
         </button>
-      </header>
+      </div>
 
       <div className="machine-actions">
         {!connected ? (
@@ -247,6 +247,6 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
           onClose={() => setConnectionModalOpen(false)}
         />
       ) : null}
-    </section>
+    </div>
   );
 }

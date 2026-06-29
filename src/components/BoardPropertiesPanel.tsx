@@ -4,7 +4,6 @@ import type { BoardViewMode } from "../lib/viewer/viewMode";
 import { viewModeLabel } from "../lib/viewer/viewMode";
 import { formatCoord, type DisplayUnit, unitDisplayName, unitLabel } from "../lib/viewer/units";
 import { useI18n } from "../i18n";
-import { SidebarCollapseButton } from "./PanelDockContext";
 
 interface BoardPropertiesPanelProps {
   project: GerberProject;
@@ -20,45 +19,43 @@ export function BoardPropertiesPanel({ project, viewMode, unit }: BoardPropertie
   const suffix = unitLabel(unit);
 
   return (
-    <section className="panel properties-panel">
-      <header className="panel-header panel-header--right-dock">
-        <SidebarCollapseButton />
-        <h2>{t("panels.properties")}</h2>
-      </header>
-      <dl className="properties-list">
-        <div>
-          <dt>{t("properties.side")}</dt>
-          <dd>{viewModeLabel(viewMode, t)}</dd>
-        </div>
-        <div>
-          <dt>{t("properties.size")}</dt>
-          <dd>
+    <div className="panel-pane">
+      <div className="prop-grid">
+        <div className="prop-cell prop-cell--wide prop-cell--accent">
+          <span className="prop-cell__label">{t("properties.size")}</span>
+          <span className="prop-cell__value">
             {formatCoord(width, unit)} × {formatCoord(height, unit)} {suffix}
-          </dd>
+          </span>
         </div>
-        <div>
-          <dt>{t("properties.gerber")}</dt>
-          <dd>
-            {project.sourceUnits === "in" ? t("properties.gerberInches") : t("properties.gerberMm")}
-          </dd>
+        <div className="prop-cell prop-cell--wide">
+          <span className="prop-cell__label">{t("properties.side")}</span>
+          <span className="prop-cell__value">{viewModeLabel(viewMode, t)}</span>
         </div>
-        <div>
-          <dt>{t("properties.display")}</dt>
-          <dd>{unitDisplayName(unit)}</dd>
+        <div className="prop-cell">
+          <span className="prop-cell__label">{t("properties.layerCount")}</span>
+          <span className="prop-cell__value">{project.readResult.layers.length}</span>
         </div>
-        <div>
-          <dt>{t("properties.layerCount")}</dt>
-          <dd>{project.readResult.layers.length}</dd>
+        <div className="prop-cell">
+          <span className="prop-cell__label">{t("properties.copper")}</span>
+          <span className="prop-cell__value">{copperLayers.length}</span>
         </div>
-        <div>
-          <dt>{t("properties.copper")}</dt>
-          <dd>{copperLayers.length}</dd>
+        <div className="prop-cell">
+          <span className="prop-cell__label">{t("properties.drill")}</span>
+          <span className="prop-cell__value">{drillLayers.length}</span>
         </div>
-        <div>
-          <dt>{t("properties.drill")}</dt>
-          <dd>{drillLayers.length}</dd>
+        <div className="prop-cell">
+          <span className="prop-cell__label">{t("properties.gerber")}</span>
+          <span className="prop-cell__value">
+            {project.sourceUnits === "in"
+              ? t("properties.gerberInches")
+              : t("properties.gerberMm")}
+          </span>
         </div>
-      </dl>
-    </section>
+        <div className="prop-cell">
+          <span className="prop-cell__label">{t("properties.display")}</span>
+          <span className="prop-cell__value">{unitDisplayName(unit)}</span>
+        </div>
+      </div>
+    </div>
   );
 }

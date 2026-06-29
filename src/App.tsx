@@ -13,6 +13,7 @@ import { LayerPanel } from "./components/LayerPanel";
 import { LoadingSplash, type LoadingPhase } from "./components/LoadingSplash";
 import { MachinePanel } from "./components/MachinePanel";
 import { ResizablePanel } from "./components/ResizablePanel";
+import { RightDock } from "./components/RightDock";
 import { StartScreen } from "./components/StartScreen";
 import { ViewSideIsland } from "./components/ViewSideIsland";
 import { ViewerToolsIsland, type ViewerTool } from "./components/ViewerToolsIsland";
@@ -1081,37 +1082,61 @@ function App() {
           </section>
 
           <ResizablePanel side="right" title={t("panels.properties")} defaultWidth={340}>
-            <BoardPropertiesPanel project={project} viewMode={viewMode} unit={displayUnit} />
-
-            <ExposurePanel
-              settings={settings}
-              job={job}
-              engraveLineCount={engraveLineCount}
-              chainCount={chainCount}
-              ringCount={ringCount}
-              effectivePitchMm={
-                settings.autoPitch
-                  ? settings.spotDiameterMm * (1 - settings.overlapRatio)
-                  : settings.linePitch
-              }
-              exposureLayers={exposableLayers(project.readResult.layers)}
-              exposureLayerId={exposureLayerId}
-              onExposureLayerChange={handleExposureLayerChange}
-              onChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
-              onGenerate={handleGenerate}
-              onDownload={handleDownload}
-              onShowHatch={() => setShowHatch((prev) => !prev)}
-              onStartSim={handleStartSim}
-              showHatch={showHatch}
-              simOpen={simOpen}
-              exposureLayerMismatch={exposureLayerMismatch}
-              previewStale={exposurePreviewStale}
-              generating={generatingExposure}
-              flashMessage={exposureFlash}
-              disabled={!project}
+            <RightDock
+              tabs={[
+                {
+                  id: "exposure",
+                  label: t("exposure.title"),
+                  content: (
+                    <ExposurePanel
+                      settings={settings}
+                      job={job}
+                      engraveLineCount={engraveLineCount}
+                      chainCount={chainCount}
+                      ringCount={ringCount}
+                      effectivePitchMm={
+                        settings.autoPitch
+                          ? settings.spotDiameterMm * (1 - settings.overlapRatio)
+                          : settings.linePitch
+                      }
+                      exposureLayers={exposableLayers(project.readResult.layers)}
+                      exposureLayerId={exposureLayerId}
+                      onExposureLayerChange={handleExposureLayerChange}
+                      onChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
+                      onGenerate={handleGenerate}
+                      onDownload={handleDownload}
+                      onShowHatch={() => setShowHatch((prev) => !prev)}
+                      onStartSim={handleStartSim}
+                      showHatch={showHatch}
+                      simOpen={simOpen}
+                      exposureLayerMismatch={exposureLayerMismatch}
+                      previewStale={exposurePreviewStale}
+                      generating={generatingExposure}
+                      flashMessage={exposureFlash}
+                      disabled={!project}
+                    />
+                  ),
+                },
+                {
+                  id: "machine",
+                  label: t("machine.title"),
+                  content: (
+                    <MachinePanel job={job} onStatusChange={handleMachineStatusChange} />
+                  ),
+                },
+                {
+                  id: "properties",
+                  label: t("panels.properties"),
+                  content: (
+                    <BoardPropertiesPanel
+                      project={project}
+                      viewMode={viewMode}
+                      unit={displayUnit}
+                    />
+                  ),
+                },
+              ]}
             />
-
-            <MachinePanel job={job} onStatusChange={handleMachineStatusChange} />
           </ResizablePanel>
         </div>
       ) : null}

@@ -72,11 +72,7 @@ export function ExposurePanel({
   const generateBusy = generating || (previewStale && hasResult);
 
   return (
-    <section className="panel">
-      <header className="panel-header">
-        <h2>{t("exposure.title")}</h2>
-      </header>
-
+    <div className="panel-pane">
       <div className="form-grid">
         <Select
           className="form-grid__span"
@@ -270,25 +266,40 @@ export function ExposurePanel({
           <div className="exposure-actions__secondary">
             <button
               type="button"
+              className={`exposure-action-btn${showHatch ? " exposure-action-btn--active" : ""}`}
               onClick={onShowHatch}
               disabled={disabled || generateBusy || engraveLineCount === 0 || simOpen}
+              aria-pressed={showHatch}
             >
-              {showHatch ? t("exposure.hidePath") : t("exposure.showPath")}
+              <IconPath />
+              <span>{showHatch ? t("exposure.hidePath") : t("exposure.showPath")}</span>
             </button>
             <button
               type="button"
+              className="exposure-action-btn"
               onClick={onStartSim}
               disabled={disabled || generateBusy || engraveLineCount === 0 || previewStale}
             >
-              {t("exposure.simulate")}
+              <IconPlay />
+              <span>{t("exposure.simulate")}</span>
             </button>
             {job ? (
               <>
-                <button type="button" onClick={() => setGcodeViewerOpen(true)}>
-                  {t("exposure.viewGcode")}
+                <button
+                  type="button"
+                  className="exposure-action-btn"
+                  onClick={() => setGcodeViewerOpen(true)}
+                >
+                  <IconCode />
+                  <span>{t("exposure.viewGcode")}</span>
                 </button>
-                <button type="button" onClick={onDownload}>
-                  {t("exposure.download")}
+                <button
+                  type="button"
+                  className="exposure-action-btn exposure-action-btn--download"
+                  onClick={onDownload}
+                >
+                  <IconDownload />
+                  <span>{t("exposure.download")}</span>
                 </button>
               </>
             ) : null}
@@ -299,6 +310,40 @@ export function ExposurePanel({
       {gcodeViewerOpen && job ? (
         <GcodeViewerModal job={job} onClose={() => setGcodeViewerOpen(false)} />
       ) : null}
-    </section>
+    </div>
+  );
+}
+
+function IconPath() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 18c4 0 4-12 8-12s4 12 8 12" />
+      <circle cx="4" cy="18" r="1.6" fill="currentColor" stroke="none" />
+      <circle cx="20" cy="18" r="1.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function IconPlay() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M8 5.5v13a1 1 0 0 0 1.54.84l10-6.5a1 1 0 0 0 0-1.68l-10-6.5A1 1 0 0 0 8 5.5z" />
+    </svg>
+  );
+}
+
+function IconCode() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m8 6-6 6 6 6M16 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+function IconDownload() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
   );
 }
