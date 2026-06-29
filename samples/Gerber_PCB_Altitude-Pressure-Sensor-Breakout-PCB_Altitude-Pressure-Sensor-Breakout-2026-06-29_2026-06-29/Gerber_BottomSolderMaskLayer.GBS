@@ -1,0 +1,30 @@
+G04 Layer: BottomSolderMaskLayer*
+G04 EasyEDA v6.5.57, 2026-06-29 12:02:43*
+G04 a7f82fdd8c814d2687c6cf908eef65e0,b7cfd9e693e647e99647a5a10d784755,10*
+G04 Gerber Generator version 0.2*
+G04 Scale: 100 percent, Rotated: No, Reflected: No *
+G04 Dimensions in millimeters *
+G04 leading zeros omitted , absolute positions ,4 integer and 5 decimal *
+%FSLAX45Y45*%
+%MOMM*%
+
+%ADD10C,1.7780*%
+%ADD11C,0.0114*%
+
+%LPD*%
+D10*
+G01*
+X4787900Y6426200D03*
+G01*
+X5041900Y6426200D03*
+G01*
+X5295900Y6426200D03*
+G01*
+X5549900Y6426200D03*
+G01*
+X5803900Y6426200D03*
+G01*
+X6057900Y6426200D03*
+G01*
+X6311900Y6426200D03*
+M02*
