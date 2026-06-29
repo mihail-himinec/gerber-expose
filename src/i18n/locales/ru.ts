@@ -93,6 +93,10 @@ export const ru = {
     hideLayer: "Скрыть слой",
     layerOpacityFor: "Прозрачность слоя {{filename}}",
     gcodeBadge: "G-code",
+    groupTop: "Верхняя сторона",
+    groupBottom: "Нижняя сторона",
+    groupOther: "Прочее",
+    visibleSummary: "Видно {{visible}} из {{total}}",
   },
   layerType: {
     outline: "outline",

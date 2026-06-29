@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { layerColor, layerTypeLabel } from "../lib/gerber/layerColors";
 import type { Layer } from "../lib/gerber/types";
@@ -43,7 +43,7 @@ export function LayerPanel({
       if (!(target instanceof Element)) {
         return;
       }
-      if (target.closest(".layer-opacity-popover") || target.closest(".layer-item__settings")) {
+      if (target.closest(".layer-opacity-inline") || target.closest(".layer-item__settings")) {
         return;
       }
       setSettingsLayerId(null);
@@ -53,12 +53,63 @@ export function LayerPanel({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [settingsLayerId]);
 
+  const groups = useMemo(() => {
+    const top: Layer[] = [];
+    const bottom: Layer[] = [];
+    const other: Layer[] = [];
+    for (const layer of layers) {
+      if (layer.side === "top") {
+        top.push(layer);
+      } else if (layer.side === "bottom") {
+        bottom.push(layer);
+      } else {
+        other.push(layer);
+      }
+    }
+    return [
+      { id: "top", label: t("layers.groupTop"), items: top },
+      { id: "bottom", label: t("layers.groupBottom"), items: bottom },
+      { id: "other", label: t("layers.groupOther"), items: other },
+    ].filter((group) => group.items.length > 0);
+  }, [layers, t]);
+
+  const showGroupHeaders = groups.length > 1;
+  const visibleCount = useMemo(
+    () => layers.reduce((count, layer) => count + (visibleLayerIds.has(layer.id) ? 1 : 0), 0),
+    [layers, visibleLayerIds],
+  );
+
+  const renderRow = (layer: Layer) => (
+    <LayerRow
+      key={layer.id}
+      layer={layer}
+      visible={visibleLayerIds.has(layer.id)}
+      selected={selectedLayerId === layer.id}
+      exposure={exposureLayerId === layer.id}
+      color={layerColor(layer)}
+      opacity={layerOpacities[layer.id] ?? 100}
+      settingsOpen={settingsLayerId === layer.id}
+      onToggleVisibility={() => onToggleVisibility(layer.id)}
+      onSelect={() => onSelectLayer(layer.id)}
+      onToggleSettings={() =>
+        setSettingsLayerId((current) => (current === layer.id ? null : layer.id))
+      }
+      onOpacityChange={(opacity) => onOpacityChange(layer.id, opacity)}
+    />
+  );
+
   return (
     <section className="layers-panel">
       <header className="layers-panel__header">
-        <span className="layers-panel__title">
-          {t("panels.layersCount", { count: layers.length })}
-        </span>
+        <div className="layers-panel__heading">
+          <span className="layers-panel__title">{t("panels.layers")}</span>
+          <span
+            className="layers-panel__count"
+            title={t("layers.visibleSummary", { visible: visibleCount, total: layers.length })}
+          >
+            {visibleCount}/{layers.length}
+          </span>
+        </div>
         <div className="layers-panel__actions">
           <button
             type="button"
@@ -84,23 +135,16 @@ export function LayerPanel({
 
       <div className="layers-panel__list">
         <div className="layers-panel__items">
-          {layers.map((layer) => (
-            <LayerRow
-              key={layer.id}
-              layer={layer}
-              visible={visibleLayerIds.has(layer.id)}
-              selected={selectedLayerId === layer.id}
-              exposure={exposureLayerId === layer.id}
-              color={layerColor(layer)}
-              opacity={layerOpacities[layer.id] ?? 100}
-              settingsOpen={settingsLayerId === layer.id}
-              onToggleVisibility={() => onToggleVisibility(layer.id)}
-              onSelect={() => onSelectLayer(layer.id)}
-              onToggleSettings={() =>
-                setSettingsLayerId((current) => (current === layer.id ? null : layer.id))
-              }
-              onOpacityChange={(opacity) => onOpacityChange(layer.id, opacity)}
-            />
+          {groups.map((group) => (
+            <div className="layer-group" key={group.id}>
+              {showGroupHeaders ? (
+                <div className="layer-group__header">
+                  <span className="layer-group__label">{group.label}</span>
+                  <span className="layer-group__count">{group.items.length}</span>
+                </div>
+              ) : null}
+              {group.items.map(renderRow)}
+            </div>
           ))}
         </div>
       </div>
@@ -151,19 +195,6 @@ function LayerRow({
       >
         <button
           type="button"
-          className={`layer-item__settings ${settingsOpen ? "active" : ""}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggleSettings();
-          }}
-          title={t("layers.layerOpacity")}
-          aria-label={t("layers.layerOpacity")}
-          aria-expanded={settingsOpen}
-        >
-          <IconSettings />
-        </button>
-        <button
-          type="button"
           className="layer-item__eye"
           onClick={(event) => {
             event.stopPropagation();
@@ -186,27 +217,38 @@ function LayerRow({
           </div>
           <div className="layer-item__file">{layer.filename}</div>
         </div>
+        <button
+          type="button"
+          className={`layer-item__settings ${settingsOpen ? "active" : ""}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleSettings();
+          }}
+          title={t("layers.layerOpacity")}
+          aria-label={t("layers.layerOpacity")}
+          aria-expanded={settingsOpen}
+        >
+          <IconSettings />
+        </button>
       </div>
 
       {settingsOpen ? (
         <div
-          className="layer-opacity-popover"
+          className="layer-opacity-inline"
           onClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          <span className="layer-opacity-popover__value">{opacity}%</span>
-          <div className="layer-opacity-popover__track">
-            <input
-              type="range"
-              className="layer-opacity-popover__slider"
-              min={0}
-              max={100}
-              step={1}
-              value={opacity}
-              aria-label={t("layers.layerOpacityFor", { filename: layer.filename })}
-              onChange={(event) => onOpacityChange(Number(event.target.value))}
-            />
-          </div>
+          <input
+            type="range"
+            className="layer-opacity-inline__slider"
+            min={0}
+            max={100}
+            step={1}
+            value={opacity}
+            aria-label={t("layers.layerOpacityFor", { filename: layer.filename })}
+            onChange={(event) => onOpacityChange(Number(event.target.value))}
+          />
+          <span className="layer-opacity-inline__value">{opacity}%</span>
         </div>
       ) : null}
     </div>

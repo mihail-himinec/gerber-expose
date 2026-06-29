@@ -93,6 +93,10 @@ export const en: Messages = {
     hideLayer: "Hide layer",
     layerOpacityFor: "Layer opacity {{filename}}",
     gcodeBadge: "G-code",
+    groupTop: "Top side",
+    groupBottom: "Bottom side",
+    groupOther: "Other",
+    visibleSummary: "{{visible}} of {{total}} visible",
   },
   layerType: {
     outline: "outline",

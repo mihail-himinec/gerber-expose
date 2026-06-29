@@ -97,6 +97,10 @@ export interface Messages {
     hideLayer: string;
     layerOpacityFor: string;
     gcodeBadge: string;
+    groupTop: string;
+    groupBottom: string;
+    groupOther: string;
+    visibleSummary: string;
   };
   layerType: {
     outline: string;
