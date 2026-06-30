@@ -4,6 +4,7 @@ import {
   unitDisplayName,
   unitLabel,
 } from "../lib/viewer/units";
+import { GRID_STYLES, type GridStyle } from "../lib/viewer/gridStyle";
 import type { Locale } from "../i18n";
 import type { SampleProject } from "../lib/gerber/loadSamples";
 import type { RecentProjectMeta } from "../lib/project/recentProjects";
@@ -19,6 +20,7 @@ interface AppToolbarProps {
   samples: SampleProject[];
   recentProjects: RecentProjectMeta[];
   gridStep: number;
+  gridStyle: GridStyle;
   displayUnit: DisplayUnit;
   onOpen: () => void;
   onGoHome: () => void;
@@ -28,6 +30,7 @@ interface AppToolbarProps {
   onOpenProject: () => void;
   onNewProject: () => void;
   onGridStepChange: (step: number) => void;
+  onGridStyleChange: (style: GridStyle) => void;
   onUnitChange: (unit: DisplayUnit) => void;
 }
 
@@ -37,6 +40,7 @@ export function AppToolbar({
   samples,
   recentProjects,
   gridStep,
+  gridStyle,
   displayUnit,
   onOpen,
   onGoHome,
@@ -46,6 +50,7 @@ export function AppToolbar({
   onOpenProject,
   onNewProject,
   onGridStepChange,
+  onGridStyleChange,
   onUnitChange,
 }: AppToolbarProps) {
   const { t, locale, setLocale } = useI18n();
@@ -118,6 +123,24 @@ export function AppToolbar({
       </div>
 
       <div className="toolbar-right">
+        <div className="toolbar-grid-group" role="group" aria-label={t("toolbar.gridStyle")}>
+          {GRID_STYLES.map((style) => (
+            <button
+              key={style}
+              type="button"
+              className={`toolbar-grid-style-btn${
+                gridStyle === style ? " toolbar-grid-style-btn--active" : ""
+              }`}
+              title={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
+              aria-label={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
+              aria-pressed={gridStyle === style}
+              onClick={() => onGridStyleChange(style)}
+            >
+              {style === "lines" ? <IconGridLines /> : <IconGridPlus />}
+            </button>
+          ))}
+        </div>
+
         <Picker
           className="ui-dropdown--toolbar"
           face={
@@ -191,6 +214,25 @@ function IconChevronDown() {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
       <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+function IconGridLines() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <path d="M3 8h18M3 16h18M8 3v18M16 3v18" />
+    </svg>
+  );
+}
+
+function IconGridPlus() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <path d="M5 6h2M6 5v2" />
+      <path d="M5 6h2M6 5v2" transform="translate(12,0)" />
+      <path d="M5 6h2M6 5v2" transform="translate(0,12)" />
+      <path d="M5 6h2M6 5v2" transform="translate(12,12)" />
     </svg>
   );
 }

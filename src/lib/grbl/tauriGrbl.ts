@@ -34,6 +34,19 @@ export async function grblSend(line: string, waitForOk = true): Promise<string> 
   return invoke<string>("grbl_send", { line, waitForOk });
 }
 
+export async function grblSendCollect(line: string): Promise<string[]> {
+  return invoke<string[]>("grbl_send_collect", { line });
+}
+
+/** GRBL real-time command byte (e.g. 0x85 jog cancel). */
+export async function grblRealtime(byte: number): Promise<void> {
+  await invoke("grbl_realtime", { byte });
+}
+
+export async function grblJogCancel(): Promise<void> {
+  await grblRealtime(0x85);
+}
+
 export async function grblSoftReset(): Promise<void> {
   await invoke("grbl_soft_reset");
 }

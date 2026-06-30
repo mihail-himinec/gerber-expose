@@ -2,6 +2,7 @@ import type { GerberProject, Layer } from "../gerber/types";
 import { detectSourceUnits } from "../gerber/sourceUnits";
 import { planExposureFromLayer } from "../cam/exposure";
 import type { LaserProjectV1, RestoredSessionUi } from "./types";
+import { DEFAULT_GRID_STYLE } from "../viewer/gridStyle";
 
 function pickExistingLayerId(layerIds: Set<string>, preferred: string | null): string | null {
   if (preferred && layerIds.has(preferred)) {
@@ -40,6 +41,7 @@ export function restoredSessionFromProject(
     exposureLayerId: pickExistingLayerId(layerIds, project.ui.exposureLayerId),
     displayUnit: project.ui.displayUnit,
     gridStep: project.ui.gridStep,
+    gridStyle: project.ui.gridStyle ?? DEFAULT_GRID_STYLE,
     flipHorizontal: project.ui.flipHorizontal,
     showHatch: project.ui.showHatch,
     viewerTool: project.ui.viewerTool ?? "pan",

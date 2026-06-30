@@ -2,6 +2,7 @@ import type { ImageTree } from "@tracespace/plotter";
 import type { Element } from "hast";
 
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
+import { offsetPolygons, polygonArea } from "./clipperGeom";
 import { countElementsByKind, extractExposureElements } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
 import { extractFillRegionsFromRender, type RenderFillRegion } from "./extractRenderGeometry";
@@ -54,6 +55,75 @@ function shouldHatchStrokeFootprint(
   const aspect = maxDim / Math.max(minDim, 1e-9);
 
   return minDim < 0.012 || aspect > 10;
+}
+
+function signedArea(polygon: Point[]): number {
+  let sum = 0;
+  for (let i = 0; i < polygon.length; i += 1) {
+    const [x1, y1] = polygon[i];
+    const [x2, y2] = polygon[(i + 1) % polygon.length];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return sum / 2;
+}
+
+function pointInPolygon(point: Point, polygon: Point[]): boolean {
+  const [px, py] = point;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const [xi, yi] = polygon[i];
+    const [xj, yj] = polygon[j];
+    if (yi > py !== yj > py) {
+      const xCross = xi + ((py - yi) / (yj - yi)) * (xj - xi);
+      if (xCross > px) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+/** Outer rings CCW (positive area), holes CW — required for a correct Clipper inset. */
+function orientForOffset(contours: Point[][], evenOdd: boolean): Point[][] {
+  if (!evenOdd) {
+    return contours.map((c) => (signedArea(c) < 0 ? [...c].reverse() : c));
+  }
+  return contours.map((c, i) => {
+    let depth = 0;
+    const probe = c[0];
+    for (let j = 0; j < contours.length; j += 1) {
+      if (j !== i && contours[j].length >= 3 && pointInPolygon(probe, contours[j])) {
+        depth += 1;
+      }
+    }
+    const wantOuter = depth % 2 === 0;
+    const isCCW = signedArea(c) > 0;
+    return isCCW === wantOuter ? c : [...c].reverse();
+  });
+}
+
+/**
+ * Kerf compensation: inset the region by the spot radius so the laser spot EDGE
+ * tracks the Gerber boundary instead of the spot CENTER. Without this the burn
+ * overshoots by one spot radius on every side (and, in negative mode, eats into
+ * the copper we mean to keep). Features narrower than the spot vanish on inset —
+ * we return null so the caller keeps the original outline (a single pass already
+ * covers a sub-spot feature, overshoot there is unavoidable).
+ */
+function kerfCompensateContours(
+  contours: Point[][],
+  evenOdd: boolean,
+  spotRadius: number,
+  pitch: number,
+): Point[][] | null {
+  if (spotRadius <= 1e-6) {
+    return contours;
+  }
+  const oriented = orientForOffset(contours, evenOdd);
+  const inset = offsetPolygons(oriented, -spotRadius);
+  const minArea = pitch * pitch * 0.02;
+  const significant = inset.filter((c) => c.length >= 3 && polygonArea(c) >= minArea);
+  return significant.length > 0 ? significant : null;
 }
 
 function hatchRegion(
@@ -125,8 +195,22 @@ export function buildHatchFromFillRegions(
   let ringCount = 0;
 
   for (const region of regions) {
-    const { chains, travelSegments } = hatchRegion(region, params, margin, layerType);
-    const outlineChains = outlineChainsFromContours(region.contours, params.rowStep);
+    const valid = region.contours.filter((contour) => contour.length >= 3);
+    if (valid.length === 0) {
+      continue;
+    }
+
+    // Silk marks are decorative — keep their exact outline; copper/mask get kerf
+    // compensation so the spot edge (not its center) follows the boundary.
+    const compensated =
+      layerType === "silkscreen"
+        ? valid
+        : kerfCompensateContours(valid, region.evenOdd, params.spotRadius, params.rowStep) ??
+          valid;
+
+    const fillRegion: RenderFillRegion = { ...region, contours: compensated };
+    const { chains, travelSegments } = hatchRegion(fillRegion, params, margin, layerType);
+    const outlineChains = outlineChainsFromContours(compensated, params.rowStep);
     const regionChains = [...chains, ...outlineChains];
     if (regionChains.length === 0) {
       continue;

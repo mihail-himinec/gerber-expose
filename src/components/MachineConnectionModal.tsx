@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { hasLikelyGrblPort } from "../lib/grbl/serialPorts";
+import type { MachineProfile } from "../lib/machine";
 import { formatCount } from "../lib/formatCount";
 import { useI18n } from "../i18n";
-import { Field, Select } from "./ui/FormControls";
+import { Field, Input, Select } from "./ui/FormControls";
 
 const BAUD_OPTIONS = [115200, 230400, 250000, 921600];
 
 interface MachineConnectionModalProps {
+  profile: MachineProfile;
   ports: string[];
   selectedPort: string;
   baud: number;
   connected: boolean;
   onPortChange: (port: string) => void;
   onBaudChange: (baud: number) => void;
+  onHostUrlChange: (hostUrl: string) => void;
   onRefresh: () => void | Promise<void>;
   onConnect: () => void | Promise<void>;
   onDisconnect: () => void | Promise<void>;
@@ -21,12 +25,14 @@ interface MachineConnectionModalProps {
 }
 
 export function MachineConnectionModal({
+  profile,
   ports,
   selectedPort,
   baud,
   connected,
   onPortChange,
   onBaudChange,
+  onHostUrlChange,
   onRefresh,
   onConnect,
   onDisconnect,
@@ -35,10 +41,13 @@ export function MachineConnectionModal({
   const { t, locale } = useI18n();
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isNetwork = profile.connection === "network";
 
   useEffect(() => {
-    void onRefresh();
-  }, []);
+    if (!isNetwork) {
+      void onRefresh();
+    }
+  }, [isNetwork, onRefresh]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -63,6 +72,8 @@ export function MachineConnectionModal({
     }
   }
 
+  const canConnect = isNetwork ? Boolean(profile.hostUrl.trim()) : Boolean(selectedPort);
+
   return createPortal(
     <div
       className="gcode-modal"
@@ -78,14 +89,17 @@ export function MachineConnectionModal({
         <header className="gcode-modal__header">
           <div className="gcode-modal__title-wrap">
             <h2 id="machine-connection-title">{t("machine.connectionModalTitle")}</h2>
-            {connected ? (
-              <span className="gcode-modal__meta">
-                {t("machine.connectionInfo", {
-                  port: selectedPort,
-                  baud: formatCount(baud, locale),
-                })}
-              </span>
-            ) : null}
+            <span className="gcode-modal__meta">
+              {t(`machine.firmware.${profile.firmware}`)}
+              {connected
+                ? isNetwork
+                  ? ` · ${profile.hostUrl}`
+                  : t("machine.connectionInfo", {
+                      port: selectedPort,
+                      baud: formatCount(baud, locale),
+                    })
+                : null}
+            </span>
           </div>
           <div className="gcode-modal__actions">
             <button type="button" className="gcode-modal__close" onClick={onClose}>
@@ -95,48 +109,76 @@ export function MachineConnectionModal({
         </header>
 
         <div className="machine-connection-modal">
-          <Select
-            className="form-grid__span"
-            label={t("machine.comPort")}
-            value={selectedPort}
-            disabled={connected || connecting}
-            options={
-              ports.length === 0
-                ? [{ value: "", label: t("machine.noPorts"), disabled: true }]
-                : ports.map((port) => ({ value: port, label: port }))
-            }
-            onChange={onPortChange}
-          />
-          <Field label={t("machine.baud")}>
-            <Select
-              value={baud}
-              disabled={connected || connecting}
-              options={BAUD_OPTIONS.map((rate) => ({
-                value: rate,
-                label: formatCount(rate, locale),
-              }))}
-              onChange={(value) => onBaudChange(Number(value))}
-            />
-          </Field>
+          {isNetwork ? (
+            <>
+              <p className="machine-connection-modal__hint">{t("machine.connectionNetworkHint")}</p>
+              <Field label={t("machine.hostUrl")}>
+                <Input
+                  value={profile.hostUrl}
+                  disabled={connected || connecting}
+                  placeholder="http://192.168.1.50"
+                  onChange={(event) => onHostUrlChange(event.target.value)}
+                />
+              </Field>
+            </>
+          ) : (
+            <>
+              {ports.length === 0 ? (
+                <p className="machine-connection-modal__hint">{t("machine.connectNoDevice")}</p>
+              ) : !hasLikelyGrblPort(ports) ? (
+                <p className="machine-connection-modal__hint">{t("machine.connectionNoUsbHint")}</p>
+              ) : (
+                <p className="machine-connection-modal__hint">{t("machine.connectionHint")}</p>
+              )}
+
+              <Select
+                className="form-grid__span"
+                label={t("machine.comPort")}
+                value={selectedPort}
+                disabled={connected || connecting}
+                options={
+                  ports.length === 0
+                    ? [{ value: "", label: t("machine.noPorts"), disabled: true }]
+                    : ports.map((port) => ({ value: port, label: port }))
+                }
+                onChange={onPortChange}
+              />
+              <Field label={t("machine.baud")}>
+                <Select
+                  value={baud}
+                  disabled={connected || connecting}
+                  options={BAUD_OPTIONS.map((rate) => ({
+                    value: rate,
+                    label: formatCount(rate, locale),
+                  }))}
+                  onChange={(value) => onBaudChange(Number(value))}
+                />
+              </Field>
+            </>
+          )}
 
           {error ? <p className="machine-connection-modal__error">{error}</p> : null}
 
           <div className="machine-connection-modal__actions">
-            <button
-              type="button"
-              className="machine-connection-modal__ghost"
-              onClick={() => void onRefresh()}
-              disabled={connected || connecting}
-            >
-              {t("machine.refreshPorts")}
-            </button>
+            {!isNetwork ? (
+              <button
+                type="button"
+                className="machine-connection-modal__ghost"
+                onClick={() => void onRefresh()}
+                disabled={connected || connecting}
+              >
+                {t("machine.refreshPorts")}
+              </button>
+            ) : (
+              <span />
+            )}
 
             {!connected ? (
               <button
                 type="button"
                 className="machine-connection-modal__primary"
                 onClick={() => void handleConnect()}
-                disabled={!selectedPort || connecting}
+                disabled={!canConnect || connecting}
               >
                 {connecting ? t("machine.connecting") : t("machine.connect")}
               </button>

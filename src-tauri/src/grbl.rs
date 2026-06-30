@@ -1,12 +1,15 @@
-use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serialport::{available_ports, SerialPort};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{async_runtime::spawn_blocking, AppHandle, Emitter, State};
+
+const LINE_READ_TIMEOUT: Duration = Duration::from_millis(400);
+const MAX_EMPTY_READS: u32 = 8;
+const STATUS_READ_ATTEMPTS: u32 = 12;
 
 struct GrblConnection {
     port: Option<Box<dyn SerialPort>>,
@@ -94,30 +97,16 @@ pub fn grbl_is_connected(state: State<'_, GrblState>) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn grbl_send(
+pub async fn grbl_send(
     line: String,
     wait_for_ok: bool,
     app: AppHandle,
     state: State<'_, GrblState>,
 ) -> Result<String, String> {
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    let port = connection
-        .port
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?
-        .as_mut();
-
-    write_line(port, &line)?;
-    let _ = app.emit("grbl-line", format!("> {}", line));
-
-    if !wait_for_ok {
-        return Ok(String::new());
-    }
-
-    read_until_ok_or_error(port, &app)
+    let connection = state.connection();
+    spawn_blocking(move || grbl_send_blocking(line, wait_for_ok, app, connection))
+        .await
+        .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -131,27 +120,24 @@ pub fn grbl_soft_reset(state: State<'_, GrblState>) -> Result<(), String> {
         .as_mut()
         .ok_or_else(|| "Not connected".to_string())?;
 
-    port.write_all(&[0x18]).map_err(|err| err.to_string())?;
-    port.flush().map_err(|err| err.to_string())?;
+    write_realtime(port.as_mut(), 0x18)?;
     thread::sleep(Duration::from_millis(500));
     Ok(())
 }
 
 #[tauri::command]
-pub fn grbl_query_status(state: State<'_, GrblState>) -> Result<GrblStatus, String> {
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    let port = connection
-        .port
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?
-        .as_mut();
-
-    write_line(port, "?")?;
-    let response = read_line(port, Duration::from_millis(500))?;
-    Ok(parse_status(&response))
+pub async fn grbl_query_status(state: State<'_, GrblState>) -> Result<GrblStatus, String> {
+    let connection = state.connection();
+    spawn_blocking(move || {
+        let mut guard = connection.lock().map_err(|_| "lock poisoned".to_string())?;
+        let port = guard
+            .port
+            .as_mut()
+            .ok_or_else(|| "Not connected".to_string())?;
+        query_status_blocking(port.as_mut())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -173,17 +159,83 @@ pub async fn grbl_stream_gcode(
     let connection = state.connection();
     let abort = Arc::clone(&state.abort_stream);
 
-    tauri::async_runtime::spawn_blocking(move || {
-        stream_lines(lines, total, app, connection, abort)
-    })
-    .await
-    .map_err(|err| err.to_string())?
+    spawn_blocking(move || stream_lines(lines, total, app, connection, abort))
+        .await
+        .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
 pub fn grbl_abort_stream(state: State<'_, GrblState>) -> Result<(), String> {
     state.abort_stream.store(true, Ordering::SeqCst);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn grbl_send_collect(
+    line: String,
+    app: AppHandle,
+    state: State<'_, GrblState>,
+) -> Result<Vec<String>, String> {
+    let connection = state.connection();
+    spawn_blocking(move || grbl_send_collect_blocking(line, app, connection))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+#[tauri::command]
+pub fn grbl_realtime(byte: u8, state: State<'_, GrblState>) -> Result<(), String> {
+    let mut connection = state
+        .connection
+        .lock()
+        .map_err(|_| "lock poisoned".to_string())?;
+    let port = connection
+        .port
+        .as_mut()
+        .ok_or_else(|| "Not connected".to_string())?;
+
+    write_realtime(port.as_mut(), byte)
+}
+
+fn grbl_send_blocking(
+    line: String,
+    wait_for_ok: bool,
+    app: AppHandle,
+    connection: Arc<Mutex<GrblConnection>>,
+) -> Result<String, String> {
+    let mut guard = connection.lock().map_err(|_| "lock poisoned".to_string())?;
+    let port = guard
+        .port
+        .as_mut()
+        .ok_or_else(|| "Not connected".to_string())?
+        .as_mut();
+
+    drain_input(port, 30);
+    write_line(port, &line)?;
+    let _ = app.emit("grbl-line", format!("> {}", line));
+
+    if !wait_for_ok {
+        return Ok(String::new());
+    }
+
+    read_until_ok_or_error(port, &app)
+}
+
+fn grbl_send_collect_blocking(
+    line: String,
+    app: AppHandle,
+    connection: Arc<Mutex<GrblConnection>>,
+) -> Result<Vec<String>, String> {
+    let mut guard = connection.lock().map_err(|_| "lock poisoned".to_string())?;
+    let port = guard
+        .port
+        .as_mut()
+        .ok_or_else(|| "Not connected".to_string())?
+        .as_mut();
+
+    drain_input(port, 30);
+    write_line(port, &line)?;
+    let _ = app.emit("grbl-line", format!("> {}", line));
+    read_until_ok_or_error_collect(port, &app)
 }
 
 fn stream_lines(
@@ -206,6 +258,7 @@ fn stream_lines(
                 .ok_or_else(|| "Not connected".to_string())?
                 .as_mut();
 
+            drain_input(port, 20);
             write_line(port, &line)?;
             let _ = app.emit("grbl-line", format!("> {}", line));
             read_until_ok_or_error(port, &app)?
@@ -230,18 +283,82 @@ fn write_line(port: &mut dyn SerialPort, line: &str) -> Result<(), String> {
     port.flush().map_err(|err| err.to_string())
 }
 
+fn write_realtime(port: &mut dyn SerialPort, byte: u8) -> Result<(), String> {
+    port.write_all(&[byte]).map_err(|err| err.to_string())?;
+    port.flush().map_err(|err| err.to_string())
+}
+
+fn drain_input(port: &mut dyn SerialPort, max_ms: u64) {
+    let deadline = Instant::now() + Duration::from_millis(max_ms);
+    let mut buffer = [0u8; 64];
+
+    while Instant::now() < deadline {
+        match port.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(_) => continue,
+            Err(err) if err.kind() == std::io::ErrorKind::TimedOut => break,
+            Err(_) => break,
+        }
+    }
+}
+
+fn query_status_blocking(port: &mut dyn SerialPort) -> Result<GrblStatus, String> {
+    drain_input(port, 50);
+    write_realtime(port, b'?')?;
+
+    for _ in 0..STATUS_READ_ATTEMPTS {
+        let line = read_line(port, Duration::from_millis(250))?;
+        if line.contains('<') {
+            let status = parse_status(&line);
+            if !status.state.is_empty() && status.state != "Unknown" {
+                return Ok(status);
+            }
+        }
+    }
+
+    Err("GRBL status query timeout".into())
+}
+
 fn read_until_ok_or_error(port: &mut dyn SerialPort, app: &AppHandle) -> Result<String, String> {
+    let lines = read_until_ok_or_error_collect(port, app)?;
+    Ok(lines
+        .last()
+        .cloned()
+        .unwrap_or_else(|| "ok".to_string()))
+}
+
+fn read_until_ok_or_error_collect(
+    port: &mut dyn SerialPort,
+    app: &AppHandle,
+) -> Result<Vec<String>, String> {
+    let mut collected = Vec::new();
+    let mut empty_reads = 0u32;
+
     loop {
-        let line = read_line(port, Duration::from_millis(5000))?;
+        let line = read_line(port, LINE_READ_TIMEOUT)?;
         if line.is_empty() {
+            empty_reads += 1;
+            if empty_reads >= MAX_EMPTY_READS {
+                return Err("GRBL response timeout".into());
+            }
             continue;
         }
 
+        empty_reads = 0;
         let _ = app.emit("grbl-line", line.clone());
 
-        if line.starts_with("ok") || line.starts_with("error:") {
-            return Ok(line);
+        if line.starts_with("ok") {
+            if line.len() > 2 {
+                collected.push(line);
+            }
+            return Ok(collected);
         }
+
+        if line.starts_with("error:") {
+            return Err(line);
+        }
+
+        collected.push(line);
     }
 }
 
@@ -277,7 +394,10 @@ fn read_line(port: &mut dyn SerialPort, timeout: Duration) -> Result<String, Str
 }
 
 fn parse_status(raw: &str) -> GrblStatus {
-    let trimmed = raw.trim_matches(|c| c == '<' || c == '>');
+    let start = raw.find('<').unwrap_or(0);
+    let end = raw.rfind('>').map(|index| index + 1).unwrap_or(raw.len());
+    let slice = &raw[start..end];
+    let trimmed = slice.trim_matches(|c| c == '<' || c == '>');
     let mut parts = trimmed.split('|');
     let state = parts.next().unwrap_or("Unknown").to_string();
 

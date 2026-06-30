@@ -3,6 +3,7 @@ import type { EngraveChain } from "../cam/serpentine";
 import type { GcodeJob } from "../cam/gcode";
 import type { BoardViewMode } from "../viewer/viewMode";
 import type { DisplayUnit } from "../viewer/units";
+import type { GridStyle } from "../viewer/gridStyle";
 
 export type SavedViewerTool = "select" | "pan" | "measure-distance" | "measure-angle";
 
@@ -24,6 +25,7 @@ export interface LaserProjectV1 {
     exposureLayerId: string | null;
     displayUnit: DisplayUnit;
     gridStep: number;
+    gridStyle?: GridStyle;
     flipHorizontal: boolean;
     showHatch: boolean;
     viewerTool: SavedViewerTool;
@@ -49,6 +51,7 @@ export interface ProjectSnapshotInput {
   exposureLayerId: string | null;
   displayUnit: DisplayUnit;
   gridStep: number;
+  gridStyle: GridStyle;
   flipHorizontal: boolean;
   showHatch: boolean;
   viewerTool: SavedViewerTool;
@@ -69,6 +72,7 @@ export interface RestoredSessionUi {
   exposureLayerId: string | null;
   displayUnit: DisplayUnit;
   gridStep: number;
+  gridStyle: GridStyle;
   flipHorizontal: boolean;
   showHatch: boolean;
   viewerTool: SavedViewerTool;

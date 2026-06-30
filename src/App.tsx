@@ -72,6 +72,7 @@ import {
   toMm,
   type DisplayUnit,
 } from "./lib/viewer/units";
+import { DEFAULT_GRID_STYLE, type GridStyle } from "./lib/viewer/gridStyle";
 import { translateError, useI18n } from "./i18n";
 import { engravePathLength } from "./lib/viewer/camSimulation";
 import { buildGcodeSimMap, type GcodeSimMap } from "./lib/cam/gcodeSimMap";
@@ -136,6 +137,7 @@ function App() {
   const [viewMode, setViewMode] = useState<BoardViewMode>("top");
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>("mm");
   const [gridStep, setGridStep] = useState(defaultGridStep("mm"));
+  const [gridStyle, setGridStyle] = useState<GridStyle>(DEFAULT_GRID_STYLE);
   const [viewerCursor, setViewerCursor] = useState<{ x: number; y: number } | null>(null);
   const [viewerZoom, setViewerZoom] = useState(100);
   const [viewerTool, setViewerTool] = useState<ViewerTool>("pan");
@@ -196,6 +198,7 @@ function App() {
       setExposureLayerId(session.exposureLayerId);
       setDisplayUnit(session.displayUnit);
       setGridStep(session.gridStep);
+      setGridStyle(session.gridStyle);
       setFlipHorizontal(session.flipHorizontal);
       setShowHatch(session.showHatch);
       setViewerTool(session.viewerTool);
@@ -302,6 +305,7 @@ function App() {
       exposureLayerId,
       displayUnit,
       gridStep,
+      gridStyle,
       flipHorizontal,
       showHatch,
       viewerTool,
@@ -322,6 +326,7 @@ function App() {
     exposureLayerId,
     displayUnit,
     gridStep,
+    gridStyle,
     flipHorizontal,
     showHatch,
     viewerTool,
@@ -958,6 +963,7 @@ function App() {
         samples={sampleProjects}
         recentProjects={recentProjects}
         gridStep={gridStep}
+        gridStyle={gridStyle}
         displayUnit={displayUnit}
         onOpen={() => fileInputRef.current?.click()}
         onGoHome={handleNewProject}
@@ -967,6 +973,7 @@ function App() {
         onOpenProject={() => void handleOpenProject()}
         onNewProject={handleNewProject}
         onGridStepChange={setGridStep}
+        onGridStyleChange={setGridStyle}
         onUnitChange={handleUnitChange}
       />
       <input
@@ -1054,6 +1061,7 @@ function App() {
               sourceUnits={project.sourceUnits}
               unit={displayUnit}
               gridStep={gridStep}
+              gridStyle={gridStyle}
               flipHorizontal={flipHorizontal}
               onStatusChange={handleViewerStatus}
               onRegisterActions={handleViewerActions}

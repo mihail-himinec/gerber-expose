@@ -34,6 +34,7 @@ export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV
       exposureLayerId: input.exposureLayerId,
       displayUnit: input.displayUnit,
       gridStep: input.gridStep,
+      gridStyle: input.gridStyle,
       flipHorizontal: input.flipHorizontal,
       showHatch: input.showHatch,
       viewerTool: input.viewerTool,

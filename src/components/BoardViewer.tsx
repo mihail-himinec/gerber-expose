@@ -12,6 +12,7 @@ import type { GcodeSimMap } from "../lib/cam/gcodeSimMap";
 import type { BoardScene } from "../lib/viewer/boardScene";
 import { drawBoard } from "../lib/viewer/boardRenderer";
 import { drawViewerGrid } from "../lib/viewer/gridCanvas";
+import type { GridStyle } from "../lib/viewer/gridStyle";
 import { toMm, type DisplayUnit } from "../lib/viewer/units";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
 
@@ -40,6 +41,7 @@ interface BoardViewerProps {
   sourceUnits: SourceUnits;
   unit: DisplayUnit;
   gridStep: number;
+  gridStyle?: GridStyle;
   flipHorizontal?: boolean;
   onStatusChange?: (status: { cursor: { x: number; y: number } | null; zoom: number }) => void;
   onRegisterActions?: (actions: ViewerActions) => void;
@@ -67,6 +69,7 @@ export function BoardViewer({
   sourceUnits,
   unit,
   gridStep,
+  gridStyle = "lines",
   flipHorizontal = false,
   onStatusChange,
   onRegisterActions,
@@ -95,6 +98,7 @@ export function BoardViewer({
   const viewBoxRef = useRef(viewBox);
   const viewBoxMmRef = useRef(viewBoxMm);
   const stepMmRef = useRef(stepMm);
+  const gridStyleRef = useRef(gridStyle);
   const widthPxRef = useRef(widthPx);
   const heightPxRef = useRef(heightPx);
   const camSpotDiameterSourceRef = useRef(camSpotDiameterSource);
@@ -111,6 +115,7 @@ export function BoardViewer({
   viewBoxRef.current = viewBox;
   viewBoxMmRef.current = viewBoxMm;
   stepMmRef.current = stepMm;
+  gridStyleRef.current = gridStyle;
   widthPxRef.current = widthPx;
   heightPxRef.current = heightPx;
   camSpotDiameterSourceRef.current = camSpotDiameterSource;
@@ -159,6 +164,8 @@ export function BoardViewer({
         stepMmRef.current,
         flipHorizontalRef.current,
         widthPxRef.current,
+        heightPxRef.current,
+        gridStyleRef.current,
       );
     }
 
@@ -358,6 +365,7 @@ export function BoardViewer({
     boardScene,
     viewBoxMm,
     stepMm,
+    gridStyle,
     flipHorizontal,
     camChains,
     camOverlayVisible,

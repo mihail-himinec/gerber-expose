@@ -19,6 +19,8 @@ pub fn run() {
             grbl::grbl_query_status,
             grbl::grbl_stream_gcode,
             grbl::grbl_abort_stream,
+            grbl::grbl_send_collect,
+            grbl::grbl_realtime,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
