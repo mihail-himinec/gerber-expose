@@ -1,6 +1,11 @@
 /** Supported machine firmware backends. Add new variants here and in `createMachineDriver`. */
 export type MachineFirmware = "grbl" | "moonraker";
 
+/**
+ * Physical link to the machine — independent of firmware.
+ * - `serial`: USB cable or Bluetooth serial (GRBL today)
+ * - `network`: Wi‑Fi — Moonraker HTTP/WS, or GRBL-over-TCP (ESP8266 telnet)
+ */
 export type MachineConnectionKind = "serial" | "network";
 
 export interface MachinePosition {
@@ -21,9 +26,13 @@ export interface MachineStreamProgress {
 }
 
 export interface MachineConnectOptions {
+  /** USB / Bluetooth serial port name. */
   port?: string;
   baud?: number;
+  /** Moonraker base URL (`http://…`) or GRBL Wi‑Fi host (IP / hostname). */
   hostUrl?: string;
+  /** TCP port for GRBL Wi‑Fi bridges (default 23). Ignored by Moonraker. */
+  networkPort?: number;
 }
 
 export interface MachineJogDelta {

@@ -1,9 +1,11 @@
 export type { MachineDriver, MachineDriverCapabilities } from "./driver";
+export { checkJobBounds, type JobBoundsRect, type JobBoundsWarning } from "./bounds";
 export { createMachineDriver, getMachineDriver } from "./driverFactory";
 export type { MachineProfile, MachineProfilesData } from "./profile";
 export {
   createMachineProfile,
   DEFAULT_BAUD,
+  DEFAULT_GRBL_NETWORK_PORT,
   formatWorkArea,
   profileConnectOptions,
 } from "./profile";

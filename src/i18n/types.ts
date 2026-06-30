@@ -152,6 +152,16 @@ export interface Messages {
     power: string;
     sMax: string;
     travelFeed: string;
+    dialect: string;
+    dialect_grbl: string;
+    dialect_klipper: string;
+    jobOrigin: string;
+    originCurrent: string;
+    originAbsolute: string;
+    originCurrentHint: string;
+    originAbsoluteHint: string;
+    originPlaceX: string;
+    originPlaceY: string;
     autoPitch: string;
     m4Dynamic: string;
     generating: string;
@@ -215,10 +225,17 @@ export interface Messages {
     reset: string;
     unlock: string;
     status: string;
+    home: string;
+    setZero: string;
+    goToZero: string;
+    emergencyStop: string;
+    sectionPositioning: string;
     frame: string;
     streaming: string;
     runJob: string;
     stop: string;
+    pause: string;
+    resume: string;
     send: string;
     state: string;
     mpos: string;
@@ -254,7 +271,6 @@ export interface Messages {
     manageConnection: string;
     connectionModalTitle: string;
     connectionSettings: string;
-    offlineHint: string;
     noJobHint: string;
     connecting: string;
     connectError: string;
@@ -270,6 +286,8 @@ export interface Messages {
     workArea: string;
     workWidth: string;
     workHeight: string;
+    boundsWarningOversize: string;
+    boundsWarningOutside: string;
     profileAdd: string;
     profileDuplicate: string;
     profileEdit: string;
@@ -284,9 +302,17 @@ export interface Messages {
       moonraker: string;
     };
     profileFirmware: string;
+    profileConnection: string;
+    connection: {
+      serial: string;
+      network: string;
+    };
     hostUrl: string;
+    hostUrlGrbl: string;
     hostUrlRequired: string;
-    connectionNetworkHint: string;
+    networkPort: string;
+    connectionNetworkHintGrbl: string;
+    connectionNetworkHintMoonraker: string;
   };
   viewer: {
     toolbar: string;

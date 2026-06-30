@@ -14,6 +14,7 @@ import {
   TRACE_OFFSET_STRATEGY_I18N_KEY,
 } from "../lib/cam/traceOffsetStrategy";
 import { PROCESS_MODES, PROCESS_MODE_I18N_KEY } from "../lib/cam/processMode";
+import { LASER_DIALECTS, isLaserDialect } from "../lib/cam/laserDialect";
 import { formatCount } from "../lib/formatCount";
 import type { Layer } from "../lib/gerber/types";
 import { useI18n } from "../i18n";
@@ -235,6 +236,72 @@ export function ExposurePanel({
             onChange={(e) => onChange({ travelFeed: Number(e.target.value) })}
           />
         </Field>
+
+        <Select
+          className="form-grid__span"
+          label={t("exposure.dialect")}
+          value={settings.dialect}
+          options={LASER_DIALECTS.map((value) => ({
+            value,
+            label: t(`exposure.dialect_${value}`),
+          }))}
+          onChange={(value) => {
+            if (isLaserDialect(value)) {
+              onChange({ dialect: value });
+            }
+          }}
+        />
+
+        <div className="ui-field form-grid__span">
+          <span className="ui-field__label">{t("exposure.jobOrigin")}</span>
+          <div className="toggle-group" role="group" aria-label={t("exposure.jobOrigin")}>
+            {(["current", "absolute"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className={`toggle-group__btn${
+                  settings.origin.mode === mode ? " toggle-group__btn--active" : ""
+                }`}
+                aria-pressed={settings.origin.mode === mode}
+                onClick={() => onChange({ origin: { ...settings.origin, mode } })}
+              >
+                {t(mode === "current" ? "exposure.originCurrent" : "exposure.originAbsolute")}
+              </button>
+            ))}
+          </div>
+          <p className="ui-field__hint">
+            {t(
+              settings.origin.mode === "current"
+                ? "exposure.originCurrentHint"
+                : "exposure.originAbsoluteHint",
+            )}
+          </p>
+        </div>
+
+        {settings.origin.mode === "absolute" ? (
+          <>
+            <Field label={t("exposure.originPlaceX")}>
+              <Input
+                type="number"
+                step={1}
+                value={settings.origin.placeX}
+                onChange={(e) =>
+                  onChange({ origin: { ...settings.origin, placeX: Number(e.target.value) } })
+                }
+              />
+            </Field>
+            <Field label={t("exposure.originPlaceY")}>
+              <Input
+                type="number"
+                step={1}
+                value={settings.origin.placeY}
+                onChange={(e) =>
+                  onChange({ origin: { ...settings.origin, placeY: Number(e.target.value) } })
+                }
+              />
+            </Field>
+          </>
+        ) : null}
 
         <div className="form-grid__checkboxes form-grid__span">
           <Checkbox

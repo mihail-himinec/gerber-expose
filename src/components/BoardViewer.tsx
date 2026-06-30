@@ -4,7 +4,7 @@ import type { EngraveChain } from "../lib/cam/serpentine";
 import { boardPixelSize, pxToMm } from "../lib/viewer/displayScale";
 import { viewBoxToMm } from "../lib/gerber/sourceUnits";
 import type { SourceUnits } from "../lib/gerber/sourceUnits";
-import { drawCamOverlay } from "../lib/viewer/camCanvas";
+import { drawCamOverlay, drawMachineOverlay } from "../lib/viewer/camCanvas";
 import type { CamSimUiRefs } from "../lib/viewer/camSimUi";
 import { buildEngravePathIndex, type EngravePathIndex } from "../lib/viewer/camEngravePath";
 import { drawCamSimulation, resetCamSimulation } from "../lib/viewer/camSimulation";
@@ -36,6 +36,14 @@ interface BoardViewerProps {
   onCamSimComplete?: () => void;
   /** Laser spot diameter in Gerber/source units. */
   camSpotDiameterSource?: number;
+  /** Toolhead work position in display (source) coordinates, or null when unknown. */
+  headMarkerSource?: [number, number] | null;
+  /** Machine bed bounds in display coords: [minX, minY, maxX, maxY]. */
+  workAreaSource?: [number, number, number, number] | null;
+  /** Work origin (zero) in display coords. */
+  workZeroSource?: [number, number] | null;
+  /** Draw the toolhead dot during simulation playback. */
+  camSimShowHead?: boolean;
   viewMode?: BoardViewMode;
   viewBox: [number, number, number, number];
   sourceUnits: SourceUnits;
@@ -64,6 +72,10 @@ export function BoardViewer({
   gcodeSimMapRef,
   onCamSimComplete,
   camSpotDiameterSource,
+  headMarkerSource = null,
+  workAreaSource = null,
+  workZeroSource = null,
+  camSimShowHead = true,
   viewMode = "top",
   viewBox,
   sourceUnits,
@@ -78,6 +90,7 @@ export function BoardViewer({
   const gridCanvasRef = useRef<HTMLCanvasElement>(null);
   const boardCanvasRef = useRef<HTMLCanvasElement>(null);
   const camCanvasRef = useRef<HTMLCanvasElement>(null);
+  const headCanvasRef = useRef<HTMLCanvasElement>(null);
   const boardSceneRef = useRef<BoardScene | null>(boardScene);
   boardSceneRef.current = boardScene;
 
@@ -112,6 +125,10 @@ export function BoardViewer({
   const camSimLengthMmRef = useRef(camSimLengthMm);
   const viewModeRef = useRef(viewMode);
   const flipHorizontalRef = useRef(flipHorizontal);
+  const headMarkerRef = useRef(headMarkerSource);
+  const workAreaRef = useRef(workAreaSource);
+  const workZeroRef = useRef(workZeroSource);
+  const camSimShowHeadRef = useRef(camSimShowHead);
   viewBoxRef.current = viewBox;
   viewBoxMmRef.current = viewBoxMm;
   stepMmRef.current = stepMm;
@@ -128,6 +145,10 @@ export function BoardViewer({
   camSimLengthMmRef.current = camSimLengthMm;
   viewModeRef.current = viewMode;
   flipHorizontalRef.current = flipHorizontal;
+  headMarkerRef.current = headMarkerSource;
+  workAreaRef.current = workAreaSource;
+  workZeroRef.current = workZeroSource;
+  camSimShowHeadRef.current = camSimShowHead;
 
   const onStatusChangeRef = useRef(onStatusChange);
   onStatusChangeRef.current = onStatusChange;
@@ -200,7 +221,9 @@ export function BoardViewer({
         boardWidthPx: widthPxRef.current,
         boardHeightPx: heightPxRef.current,
         spotDiameterSource: spotSource ?? 0,
-        viewMode: viewModeRef.current,
+        // Engrave chains already carry the bottom-side X-mirror (baked at plan
+        // time), so render them in the un-mirrored machine frame.
+        viewMode: "top" as const,
         flipHorizontal: flipHorizontalRef.current,
         pan,
         totalScale,
@@ -217,6 +240,7 @@ export function BoardViewer({
             camOptions,
             pathIndex,
             camSimProgressRef.current * pathIndex.totalLength,
+            camSimShowHeadRef.current,
           );
           camCanvas.style.visibility = "visible";
         }
@@ -229,6 +253,40 @@ export function BoardViewer({
           ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
         }
         camCanvas.style.visibility = "hidden";
+      }
+    }
+
+    const headCanvas = headCanvasRef.current;
+    if (headCanvas) {
+      const marker = headMarkerRef.current;
+      const area = workAreaRef.current;
+      const zero = workZeroRef.current;
+      if (marker || area || zero) {
+        drawMachineOverlay(
+          headCanvas,
+          stage.clientWidth,
+          stage.clientHeight,
+          {
+            viewBox: viewBoxRef.current,
+            boardWidthPx: widthPxRef.current,
+            boardHeightPx: heightPxRef.current,
+            // The machine overlay lives in true machine space. The bottom-view
+            // X-mirror is a display aid for reading bottom copper and must not
+            // flip the bed/zero/head, so force the un-mirrored ("top") frame.
+            viewMode: "top",
+            flipHorizontal: flipHorizontalRef.current,
+            pan,
+            totalScale,
+          },
+          { workArea: area, workZero: zero, head: marker },
+        );
+        headCanvas.style.visibility = "visible";
+      } else {
+        const ctx = headCanvas.getContext("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, headCanvas.width, headCanvas.height);
+        }
+        headCanvas.style.visibility = "hidden";
       }
     }
   }, []);
@@ -259,13 +317,15 @@ export function BoardViewer({
         boardWidthPx: widthPxRef.current,
         boardHeightPx: heightPxRef.current,
         spotDiameterSource: spotSource,
-        viewMode: viewModeRef.current,
+        // Chains carry the bottom-side mirror already — render un-mirrored.
+        viewMode: "top" as const,
         flipHorizontal: flipHorizontalRef.current,
         pan,
         totalScale,
       },
       pathIndex,
       camSimProgressRef.current * pathIndex.totalLength,
+      camSimShowHeadRef.current,
     );
     camCanvas.style.visibility = "visible";
   }, []);
@@ -371,6 +431,9 @@ export function BoardViewer({
     camOverlayVisible,
     camSimActive,
     camSpotDiameterSource,
+    headMarkerSource,
+    workAreaSource,
+    workZeroSource,
     viewMode,
     applyView,
   ]);
@@ -571,6 +634,7 @@ export function BoardViewer({
         <canvas ref={gridCanvasRef} className="viewer-stage-grid" aria-hidden />
         <canvas ref={boardCanvasRef} className="viewer-stage-board" aria-hidden />
         <canvas ref={camCanvasRef} className="viewer-stage-cam" aria-hidden />
+        <canvas ref={headCanvasRef} className="viewer-stage-head" aria-hidden />
       </div>
     </section>
   );

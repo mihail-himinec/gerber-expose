@@ -14,6 +14,7 @@ interface MachineProfileEditModalProps {
 }
 
 const FIRMWARE_OPTIONS: MachineFirmware[] = ["grbl", "moonraker"];
+const CONNECTION_OPTIONS: MachineConnectionKind[] = ["serial", "network"];
 
 export function MachineProfileEditModal({
   profile,
@@ -40,8 +41,11 @@ export function MachineProfileEditModal({
   }, [onClose]);
 
   function handleFirmwareChange(firmware: MachineFirmware) {
-    const connection: MachineConnectionKind = firmware === "moonraker" ? "network" : "serial";
-    setDraft((prev) => ({ ...prev, firmware, connection }));
+    setDraft((prev) => ({
+      ...prev,
+      firmware,
+      connection: firmware === "moonraker" && prev.connection === "serial" ? "network" : prev.connection,
+    }));
   }
 
   function handleSave() {
@@ -54,9 +58,12 @@ export function MachineProfileEditModal({
       name,
       workWidthMm: Math.max(1, draft.workWidthMm),
       workHeightMm: Math.max(1, draft.workHeightMm),
+      networkPort: Math.max(1, draft.networkPort),
     });
     onClose();
   }
+
+  const isGrblNetwork = draft.firmware === "grbl" && draft.connection === "network";
 
   return createPortal(
     <div
@@ -100,16 +107,51 @@ export function MachineProfileEditModal({
             />
           </Field>
 
+          <Field label={t("machine.profileConnection")}>
+            <Select
+              value={draft.connection}
+              options={CONNECTION_OPTIONS.map((connection) => ({
+                value: connection,
+                label: t(`machine.connection.${connection}`),
+              }))}
+              onChange={(value) =>
+                setDraft((prev) => ({ ...prev, connection: value as MachineConnectionKind }))
+              }
+            />
+          </Field>
+
           {draft.connection === "network" ? (
-            <Field label={t("machine.hostUrl")}>
-              <Input
-                value={draft.hostUrl}
-                placeholder="http://192.168.1.50"
-                onChange={(event) =>
-                  setDraft((prev) => ({ ...prev, hostUrl: event.target.value }))
-                }
-              />
-            </Field>
+            <>
+              <Field
+                label={draft.firmware === "moonraker" ? t("machine.hostUrl") : t("machine.hostUrlGrbl")}
+              >
+                <Input
+                  value={draft.hostUrl}
+                  placeholder={
+                    draft.firmware === "moonraker" ? "http://192.168.1.50" : "192.168.1.100"
+                  }
+                  onChange={(event) =>
+                    setDraft((prev) => ({ ...prev, hostUrl: event.target.value }))
+                  }
+                />
+              </Field>
+              {isGrblNetwork ? (
+                <Field label={t("machine.networkPort")}>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={draft.networkPort}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        networkPort: Number(event.target.value) || prev.networkPort,
+                      }))
+                    }
+                  />
+                </Field>
+              ) : null}
+            </>
           ) : null}
 
           <div className="machine-profile-edit__grid">

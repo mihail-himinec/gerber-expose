@@ -9,7 +9,8 @@ import type { BoardViewMode } from "./viewMode";
 
 const MIN_STROKE_PX = 1.25;
 export const CAM_BURN_RGBA = "rgba(255, 68, 102, 0.38)";
-const LASER_HEAD_RGBA = "rgba(255, 120, 140, 0.95)";
+const WORK_AREA_RGBA = "rgba(120, 170, 255, 0.55)";
+const WORK_ZERO_RGBA = "rgba(86, 192, 255, 0.95)";
 
 export interface CamCanvasDrawOptions {
   chains: EngraveChain[];
@@ -300,11 +301,34 @@ function strokeChainScreen(
   }
 }
 
+/** Shared toolhead glyph (crosshair + ring) so preview and live run look alike. */
+function paintHeadGlyph(ctx: CanvasRenderingContext2D, sx: number, sy: number): void {
+  const ring = 9;
+  const arm = ring + 6;
+  ctx.strokeStyle = HEAD_MARKER_RGBA;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(sx, sy, ring, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(sx - arm, sy);
+  ctx.lineTo(sx + arm, sy);
+  ctx.moveTo(sx, sy - arm);
+  ctx.lineTo(sx, sy + arm);
+  ctx.stroke();
+
+  ctx.fillStyle = HEAD_MARKER_RGBA;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function drawLaserHead(
   ctx: CanvasRenderingContext2D,
   point: [number, number],
   options: CamCanvasDrawOptions,
-  radius: number,
+  _radius: number,
 ): void {
   const [sx, sy] = sourceToScreen(
     point[0],
@@ -318,10 +342,7 @@ function drawLaserHead(
     options.totalScale,
   );
 
-  ctx.beginPath();
-  ctx.arc(sx, sy, Math.max(radius * 0.55, 2), 0, Math.PI * 2);
-  ctx.fillStyle = LASER_HEAD_RGBA;
-  ctx.fill();
+  paintHeadGlyph(ctx, sx, sy);
 }
 
 export function resetCamSimulationBurn(displayCanvas: HTMLCanvasElement): void {
@@ -392,6 +413,91 @@ export function drawCamSimulationFrame(
     if (head) {
       drawLaserHead(ctx, head, options, spotLineWidthScreen(options));
     }
+  }
+}
+
+const HEAD_MARKER_RGBA = "rgba(86, 192, 255, 0.95)";
+
+export interface HeadMarkerOptions {
+  viewBox: [number, number, number, number];
+  boardWidthPx: number;
+  boardHeightPx: number;
+  viewMode: BoardViewMode;
+  flipHorizontal: boolean;
+  pan: { x: number; y: number };
+  totalScale: number;
+}
+
+export interface MachineOverlayParams {
+  /** Bed bounds rect in display (source) coords: [minX, minY, maxX, maxY]. */
+  workArea?: [number, number, number, number] | null;
+  /** Work origin (zero) in display coords. */
+  workZero?: [number, number] | null;
+  /** Toolhead position in display coords. */
+  head?: [number, number] | null;
+}
+
+/**
+ * Machine overlay (own top canvas layer): bed bounds, work origin and the
+ * toolhead marker. Cleared and repainted in a single pass so all parts coexist.
+ */
+export function drawMachineOverlay(
+  canvas: HTMLCanvasElement,
+  cssWidth: number,
+  cssHeight: number,
+  options: HeadMarkerOptions,
+  params: MachineOverlayParams,
+): void {
+  const ctx = prepareDisplayCanvas(canvas, cssWidth, cssHeight);
+  if (!ctx) {
+    return;
+  }
+
+  const toScreen = (x: number, y: number): [number, number] =>
+    sourceToScreen(
+      x,
+      y,
+      options.viewBox,
+      options.boardWidthPx,
+      options.boardHeightPx,
+      options.viewMode,
+      options.flipHorizontal,
+      options.pan,
+      options.totalScale,
+    );
+
+  if (params.workArea) {
+    const [minX, minY, maxX, maxY] = params.workArea;
+    const [x0, y0] = toScreen(minX, minY);
+    const [x1, y1] = toScreen(maxX, maxY);
+    ctx.save();
+    ctx.strokeStyle = WORK_AREA_RGBA;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(
+      Math.min(x0, x1),
+      Math.min(y0, y1),
+      Math.abs(x1 - x0),
+      Math.abs(y1 - y0),
+    );
+    ctx.restore();
+  }
+
+  if (params.workZero) {
+    const [zx, zy] = toScreen(params.workZero[0], params.workZero[1]);
+    ctx.strokeStyle = WORK_ZERO_RGBA;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(zx - 7, zy);
+    ctx.lineTo(zx + 7, zy);
+    ctx.moveTo(zx, zy - 7);
+    ctx.lineTo(zx, zy + 7);
+    ctx.stroke();
+  }
+
+  if (params.head) {
+    const [hx, hy] = toScreen(params.head[0], params.head[1]);
+    paintHeadGlyph(ctx, hx, hy);
   }
 }
 

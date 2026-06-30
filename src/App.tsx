@@ -24,12 +24,13 @@ import {
   type ExposurePlanSettings,
 } from "./lib/cam/exposure";
 import type { EngraveChain } from "./lib/cam/serpentine";
-import type { GcodeJob } from "./lib/cam/gcode";
+import { DEFAULT_JOB_ORIGIN, type GcodeJob } from "./lib/cam/gcode";
 import { formatCount } from "./lib/formatCount";
 import {
   DEFAULT_MACHINE_STATUS,
   type MachineStatusSnapshot,
 } from "./lib/grbl/machineStatus";
+import { getActiveProfile, loadMachineProfiles } from "./lib/machine/profileStore";
 import { detectSourceUnits, mmToSourceUnits, sourceUnitsToMm } from "./lib/gerber/sourceUnits";
 import { buildBoardScene } from "./lib/viewer/boardScene";
 import {
@@ -95,6 +96,8 @@ const DEFAULT_SETTINGS: ExposurePlanSettings = {
   useDynamicPower: false,
   sMax: 1000,
   header: ["G21", "G90", "G94"],
+  origin: DEFAULT_JOB_ORIGIN,
+  dialect: "grbl",
 };
 
 function App() {
@@ -133,7 +136,18 @@ function App() {
   const [generatingExposure, setGeneratingExposure] = useState(false);
   const [exposureStatus, setExposureStatus] = useState<string | null>(null);
   const [exposureFlash, setExposureFlash] = useState<string | null>(null);
-  const [machineStatus, setMachineStatus] = useState<MachineStatusSnapshot>(DEFAULT_MACHINE_STATUS);
+  const [machineStatus, setMachineStatus] = useState<MachineStatusSnapshot>(() => {
+    // Seed the bed bounds from the persisted active profile so the table shows
+    // in the preview even before the Machine tab (which streams live status) mounts.
+    const profile = getActiveProfile(loadMachineProfiles());
+    return {
+      ...DEFAULT_MACHINE_STATUS,
+      workAreaMm:
+        profile.workWidthMm > 0 && profile.workHeightMm > 0
+          ? { width: profile.workWidthMm, height: profile.workHeightMm }
+          : null,
+    };
+  });
   const [viewMode, setViewMode] = useState<BoardViewMode>("top");
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>("mm");
   const [gridStep, setGridStep] = useState(defaultGridStep("mm"));
@@ -153,8 +167,9 @@ function App() {
     if (!exposureLayerId) {
       return "";
     }
-    return exposureGeometryFingerprint(exposureLayerId, settings);
-  }, [exposureLayerId, settings]);
+    // viewMode is part of the geometry: bottom-side mirrors the toolpath.
+    return `${exposureGeometryFingerprint(exposureLayerId, settings)}|${viewMode}`;
+  }, [exposureLayerId, settings, viewMode]);
 
   const exposurePreviewStale =
     lastGeneratedFingerprintRef.current !== null &&
@@ -202,7 +217,11 @@ function App() {
       setFlipHorizontal(session.flipHorizontal);
       setShowHatch(session.showHatch);
       setViewerTool(session.viewerTool);
-      setSettings(session.settings);
+      setSettings({
+        ...session.settings,
+        origin: session.settings.origin ?? DEFAULT_JOB_ORIGIN,
+        dialect: session.settings.dialect ?? "grbl",
+      });
       setJob(session.job);
       setEngraveLineCount(session.engraveLineCount);
       setChainCount(session.chainCount);
@@ -530,6 +549,89 @@ function App() {
   const camSimActive = simOpen && displayChains.length > 0;
   const camOverlayVisible = showHatch && !camSimActive && displayChains.length > 0;
 
+  // Live exposure run drives the same burn overlay as the manual simulation,
+  // but sourced from real machine progress instead of the playback timer.
+  const liveRunActive =
+    machineStatus.streaming && machineStatus.progressTotal > 0 && displayChains.length > 0;
+  const liveRunProgress = liveRunActive
+    ? Math.min(1, machineStatus.progressSent / machineStatus.progressTotal)
+    : 0;
+  const viewerSimActive = liveRunActive || camSimActive;
+  const viewerSimPlaying = liveRunActive ? false : simPlaying;
+  const viewerSimProgress = liveRunActive ? liveRunProgress : simProgress;
+
+  // Machine overlay: map work coordinates (mm) onto the board. Work zero sits at
+  // the job's bottom-left (job.bounds.min*) and display chains are Y-flipped
+  // (flipYChains), so Y maps inverted. Reused for bed bounds, origin and head.
+  const machineOverlay = useMemo<{
+    head: [number, number] | null;
+    area: [number, number, number, number] | null;
+    zero: [number, number] | null;
+  }>(() => {
+    const empty = { head: null, area: null, zero: null };
+    if (!job || displayChains.length === 0) {
+      return empty;
+    }
+    const { minX, minY, maxX, maxY } = job.bounds;
+    const w = maxX - minX;
+    const h = maxY - minY;
+    if (!(w > 0) || !(h > 0)) {
+      return empty;
+    }
+    let dMinX = Infinity;
+    let dMinY = Infinity;
+    let dMaxX = -Infinity;
+    let dMaxY = -Infinity;
+    for (const chain of displayChains) {
+      for (const [x, y] of chain.points) {
+        if (x < dMinX) dMinX = x;
+        if (y < dMinY) dMinY = y;
+        if (x > dMaxX) dMaxX = x;
+        if (y > dMaxY) dMaxY = y;
+      }
+    }
+    if (!Number.isFinite(dMinX)) {
+      return empty;
+    }
+    const map = (wx: number, wy: number): [number, number] => [
+      dMinX + ((wx - minX) / w) * (dMaxX - dMinX),
+      dMaxY - ((wy - minY) / h) * (dMaxY - dMinY),
+    ];
+
+    const zero = map(0, 0);
+
+    let area: [number, number, number, number] | null = null;
+    const wa = machineStatus.workAreaMm;
+    if (wa) {
+      const [ax0, ay0] = map(0, 0);
+      const [ax1, ay1] = map(wa.width, wa.height);
+      area = [
+        Math.min(ax0, ax1),
+        Math.min(ay0, ay1),
+        Math.max(ax0, ax1),
+        Math.max(ay0, ay1),
+      ];
+    }
+
+    let head: [number, number] | null = null;
+    if (liveRunActive && machineStatus.wpos) {
+      head = map(machineStatus.wpos[0], machineStatus.wpos[1]);
+    } else if (!viewerSimActive) {
+      // At rest the head sits at work zero — same as a real machine after zeroing.
+      head = zero;
+    }
+    // During simulation playback the viewer paints the moving head itself.
+
+    return { head, area, zero };
+  }, [
+    job,
+    displayChains,
+    machineStatus.workAreaMm,
+    machineStatus.wpos,
+    liveRunActive,
+    viewerSimActive,
+  ]);
+
   useEffect(() => {
     if (!camSimActive || !showGcodeMinimap || !simMap) {
       return;
@@ -583,6 +685,7 @@ function App() {
         settings,
         project.readResult.layers,
         project.readResult,
+        viewMode === "bottom",
       );
       if (generateRequestRef.current !== requestId) {
         return;
@@ -597,7 +700,7 @@ function App() {
       setSimOpen(false);
       setSimPlaying(false);
       setSimProgress(0);
-      lastGeneratedFingerprintRef.current = exposureGeometryFingerprint(exposureLayerId, settings);
+      lastGeneratedFingerprintRef.current = `${exposureGeometryFingerprint(exposureLayerId, settings)}|${viewMode}`;
       setExposureStatus(null);
     } catch (err) {
       if (generateRequestRef.current !== requestId) {
@@ -623,7 +726,7 @@ function App() {
         setGeneratingExposure(false);
       }
     }
-  }, [project, exposureLayerId, settings, t]);
+  }, [project, exposureLayerId, settings, viewMode, t]);
 
   const syncSimUi = useCallback(
     (progress: number) => {
@@ -1046,9 +1149,9 @@ function App() {
               boardScene={boardScene}
               camChains={displayChains}
               camOverlayVisible={camOverlayVisible}
-              camSimActive={camSimActive}
-              camSimPlaying={simPlaying}
-              camSimProgress={simProgress}
+              camSimActive={viewerSimActive}
+              camSimPlaying={viewerSimPlaying}
+              camSimProgress={viewerSimProgress}
               camSimSpeed={simSpeed}
               camSimFeedRate={settings.feedRate}
               camSimLengthMm={engraveLengthMm}
@@ -1056,6 +1159,10 @@ function App() {
               gcodeSimMapRef={gcodeSimMapRef}
               onCamSimComplete={handleCamSimComplete}
               camSpotDiameterSource={camSpotDiameterSource}
+              headMarkerSource={machineOverlay.head}
+              workAreaSource={machineOverlay.area}
+              workZeroSource={machineOverlay.zero}
+              camSimShowHead={!liveRunActive}
               viewMode={viewMode}
               viewBox={project.viewBox}
               sourceUnits={project.sourceUnits}

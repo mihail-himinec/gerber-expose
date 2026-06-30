@@ -15,7 +15,7 @@ export function drawViewerGrid(
   stepMm: number,
   flipHorizontal: boolean,
   boardWidthPx: number,
-  boardHeightPx: number,
+  _boardHeightPx: number,
   style: GridStyle = "lines",
 ): void {
   if (cssWidth <= 0 || cssHeight <= 0) {

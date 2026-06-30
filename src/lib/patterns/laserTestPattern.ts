@@ -1,4 +1,4 @@
-import { GerberWriter, type Point } from "./gerberWriter";
+import { GerberWriter } from "./gerberWriter";
 
 const SIZE = 100;
 const MARGIN = 2;

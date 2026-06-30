@@ -13,8 +13,16 @@ export interface MachineDriverCapabilities {
   jogCancel: boolean;
   streamGcode: boolean;
   abortStream: boolean;
+  /** Feed-hold / resume a running stream. */
+  pauseResume: boolean;
   softReset: boolean;
   unlock: boolean;
+  /** Homing cycle ($H / G28). */
+  homing: boolean;
+  /** Set work origin at the current position + return to it. */
+  workZero: boolean;
+  /** Immediate stop (realtime soft-reset / M112). */
+  emergencyStop: boolean;
   /** GRBL-style $$ / $I EEPROM settings. */
   firmwareSettings: boolean;
   /** Live RX line feed for console panel. */
@@ -43,9 +51,21 @@ export interface MachineDriver {
     onProgress: (progress: MachineStreamProgress) => void,
   ): Promise<void>;
   abortStream?(): Promise<void>;
+  /** Feed-hold the running stream (laser off while held). */
+  pauseStream?(): Promise<void>;
+  /** Resume a feed-held stream. */
+  resumeStream?(): Promise<void>;
   jog?(delta: MachineJogDelta, feedMmMin: number): Promise<void>;
   jogCancel?(): Promise<void>;
   softReset?(): Promise<void>;
   unlock?(): Promise<void>;
+  /** Run the homing cycle. May return before motion completes; poll status. */
+  home?(): Promise<void>;
+  /** Zero the work coordinate system at the current machine position. */
+  setWorkZero?(): Promise<void>;
+  /** Rapid back to work origin X0 Y0. */
+  goToZero?(): Promise<void>;
+  /** Immediate halt (laser/spindle off). Safe to call at any time. */
+  emergencyStop?(): Promise<void>;
   subscribeLines?(callback: (line: string) => void): Promise<() => void>;
 }

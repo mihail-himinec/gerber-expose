@@ -4,9 +4,6 @@ import { formatWorkArea, type MachineProfile } from "../lib/machine";
 import { formatCount } from "../lib/formatCount";
 import { useI18n } from "../i18n";
 import { MachineProfileIcon } from "./MachineProfileIcon";
-import { Select } from "./ui/FormControls";
-
-const BAUD_OPTIONS = [115200, 230400, 250000, 921600];
 
 interface MachineProfileBarProps {
   profiles: MachineProfile[];
@@ -18,7 +15,6 @@ interface MachineProfileBarProps {
   onDuplicateProfile: () => void;
   onDeleteProfile: () => void;
   onEditProfile: () => void;
-  onBaudChange: (baud: number) => void;
   onConnectClick: () => void;
 }
 
@@ -32,7 +28,6 @@ export function MachineProfileBar({
   onDuplicateProfile,
   onDeleteProfile,
   onEditProfile,
-  onBaudChange,
   onConnectClick,
 }: MachineProfileBarProps) {
   const { t, locale } = useI18n();
@@ -147,8 +142,11 @@ export function MachineProfileBar({
                   <span className="machine-profile-card__option-text">
                     <strong>{profile.name}</strong>
                     <small>
-                      {t(`machine.firmware.${profile.firmware}`)} · {formatWorkArea(profile)} mm ·{" "}
-                      {formatCount(profile.baud, locale)}
+                      {t(`machine.firmware.${profile.firmware}`)} ·{" "}
+                      {profile.connection === "network"
+                        ? t("machine.connection.network")
+                        : formatCount(profile.baud, locale)}{" "}
+                      · {formatWorkArea(profile)} mm
                     </small>
                   </span>
                 </button>
@@ -189,34 +187,6 @@ export function MachineProfileBar({
             </div>
           ) : null}
         </div>
-
-        <div className="machine-profile-card machine-profile-card--chip">
-          <span className="machine-profile-card__chip-label">{t("machine.baud")}</span>
-          <Select
-            className="machine-profile-card__chip-select"
-            value={activeProfile.baud}
-            disabled={disabled || connected || activeProfile.connection === "network"}
-            options={BAUD_OPTIONS.map((rate) => ({
-              value: rate,
-              label: formatCount(rate, locale),
-            }))}
-            onChange={(value) => onBaudChange(Number(value))}
-            ariaLabel={t("machine.baud")}
-          />
-        </div>
-
-        <button
-          type="button"
-          className="machine-profile-card machine-profile-card--chip machine-profile-card--area"
-          onClick={onEditProfile}
-          disabled={disabled}
-          title={t("machine.profileEdit")}
-        >
-          <span className="machine-profile-card__chip-label">{t("machine.workArea")}</span>
-          <span className="machine-profile-card__chip-value">
-            {formatWorkArea(activeProfile)} mm
-          </span>
-        </button>
       </div>
     </div>
   );

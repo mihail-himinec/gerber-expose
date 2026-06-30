@@ -1,4 +1,4 @@
-import type { Locale } from "../i18n/types";
+import type { Locale } from "../../i18n/types";
 
 export interface GrblSettingEntry {
   id: number;

@@ -1996,6 +1996,113 @@ select:focus-visible {
   line-height: 1.4;
 }
 
+.machine-estop {
+  width: 100%;
+  padding: 0.7rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: #dc2626;
+  border: 1px solid #ef4444;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.12s ease, transform 0.05s ease;
+}
+
+.machine-estop:hover {
+  background: #ef4444;
+}
+
+.machine-estop:active {
+  transform: translateY(1px);
+}
+
+.machine-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.machine-toolbar__divider {
+  width: 1px;
+  align-self: stretch;
+  min-height: 1.6rem;
+  background: var(--border);
+  margin: 0 0.15rem;
+}
+
+.machine-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.machine-tool:hover:not(:disabled) {
+  background: #222938;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--text);
+}
+
+.machine-tool:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.machine-run-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.machine-run-row .machine-tool {
+  height: auto;
+  min-height: 2.5rem;
+  width: 2.7rem;
+}
+
+.machine-run-primary {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.machine-run-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.machine-run-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.machine-notice--warning {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: #fcd34d;
+}
+
 .machine-connection-modal__error {
   margin: 0;
   padding: 0.5rem 0.65rem;
@@ -2663,6 +2770,15 @@ select:focus-visible {
   z-index: 2;
 }
 
+.viewer-stage-head {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
 .viewer-stage-board {
   position: absolute;
   inset: 0;
@@ -3192,6 +3308,13 @@ select:focus-visible {
 .ui-field__label {
   font-size: 0.76rem;
   font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ui-field__hint {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
   color: var(--text-muted);
 }
 

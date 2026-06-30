@@ -18,6 +18,7 @@ interface MachineConnectionModalProps {
   onPortChange: (port: string) => void;
   onBaudChange: (baud: number) => void;
   onHostUrlChange: (hostUrl: string) => void;
+  onNetworkPortChange: (networkPort: number) => void;
   onRefresh: () => void | Promise<void>;
   onConnect: () => void | Promise<void>;
   onDisconnect: () => void | Promise<void>;
@@ -33,6 +34,7 @@ export function MachineConnectionModal({
   onPortChange,
   onBaudChange,
   onHostUrlChange,
+  onNetworkPortChange,
   onRefresh,
   onConnect,
   onDisconnect,
@@ -42,6 +44,7 @@ export function MachineConnectionModal({
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isNetwork = profile.connection === "network";
+  const isGrblNetwork = isNetwork && profile.firmware === "grbl";
 
   useEffect(() => {
     if (!isNetwork) {
@@ -74,6 +77,15 @@ export function MachineConnectionModal({
 
   const canConnect = isNetwork ? Boolean(profile.hostUrl.trim()) : Boolean(selectedPort);
 
+  const networkHint =
+    profile.firmware === "moonraker"
+      ? t("machine.connectionNetworkHintMoonraker")
+      : t("machine.connectionNetworkHintGrbl");
+
+  const connectedNetworkLabel = isGrblNetwork
+    ? `${profile.hostUrl}:${profile.networkPort}`
+    : profile.hostUrl;
+
   return createPortal(
     <div
       className="gcode-modal"
@@ -91,9 +103,11 @@ export function MachineConnectionModal({
             <h2 id="machine-connection-title">{t("machine.connectionModalTitle")}</h2>
             <span className="gcode-modal__meta">
               {t(`machine.firmware.${profile.firmware}`)}
+              {" · "}
+              {t(`machine.connection.${profile.connection}`)}
               {connected
                 ? isNetwork
-                  ? ` · ${profile.hostUrl}`
+                  ? ` · ${connectedNetworkLabel}`
                   : t("machine.connectionInfo", {
                       port: selectedPort,
                       baud: formatCount(baud, locale),
@@ -111,15 +125,33 @@ export function MachineConnectionModal({
         <div className="machine-connection-modal">
           {isNetwork ? (
             <>
-              <p className="machine-connection-modal__hint">{t("machine.connectionNetworkHint")}</p>
-              <Field label={t("machine.hostUrl")}>
+              <p className="machine-connection-modal__hint">{networkHint}</p>
+              <Field
+                label={profile.firmware === "moonraker" ? t("machine.hostUrl") : t("machine.hostUrlGrbl")}
+              >
                 <Input
                   value={profile.hostUrl}
                   disabled={connected || connecting}
-                  placeholder="http://192.168.1.50"
+                  placeholder={
+                    profile.firmware === "moonraker" ? "http://192.168.1.50" : "192.168.1.100"
+                  }
                   onChange={(event) => onHostUrlChange(event.target.value)}
                 />
               </Field>
+              {isGrblNetwork ? (
+                <Field label={t("machine.networkPort")}>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={profile.networkPort}
+                    disabled={connected || connecting}
+                    onChange={(event) =>
+                      onNetworkPortChange(Number(event.target.value) || profile.networkPort)
+                    }
+                  />
+                </Field>
+              ) : null}
             </>
           ) : (
             <>

@@ -12,8 +12,9 @@ export function drawCamSimulation(
   options: CamCanvasDrawOptions,
   pathIndex: EngravePathIndex,
   traveled: number,
+  showHead = true,
 ): void {
-  drawCamSimulationFrame(canvas, cssWidth, cssHeight, options, pathIndex, traveled, true);
+  drawCamSimulationFrame(canvas, cssWidth, cssHeight, options, pathIndex, traveled, showHead);
 }
 
 export function resetCamSimulation(canvas: HTMLCanvasElement | null): void {

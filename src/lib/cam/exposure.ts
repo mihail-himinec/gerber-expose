@@ -135,6 +135,34 @@ function boardOutlinePolygons(plotResult: PlotResult, layers: Layer[]): Point[][
   return loops.length > 0 ? loops : null;
 }
 
+/** Bounding box (mm) of outline loops (source-unit plot coords), or null. */
+function polygonsBoundsMm(
+  loops: Point[][],
+  units: SourceUnits,
+): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const loop of loops) {
+    for (const [x, y] of loop) {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (!Number.isFinite(minX)) {
+    return null;
+  }
+  return {
+    minX: sourceUnitsToMm(minX, units),
+    minY: sourceUnitsToMm(minY, units),
+    maxX: sourceUnitsToMm(maxX, units),
+    maxY: sourceUnitsToMm(maxY, units),
+  };
+}
+
 function resolvePitchMm(settings: Partial<ExposurePlanSettings>): number {
   if (settings.autoPitch !== false) {
     const spot = settings.spotDiameterMm ?? 0.1;
@@ -167,6 +195,39 @@ function analyzeSegments(segments: HatchSegment[], units: SourceUnits, boardWidt
   const maxLineMm = lengths[lengths.length - 1] ?? 0;
   const medianLineMm = lengths[Math.floor(lengths.length / 2)] ?? 0;
   return { maxLineMm, medianLineMm, boardWidthMm };
+}
+
+/** Reflect an X coordinate about the viewBox center (matches viewer mirrorBottomX). */
+function mirrorXValue(x: number, viewBox: [number, number, number, number]): number {
+  return viewBox[0] * 2 + viewBox[2] - x;
+}
+
+function mirrorChainsX(
+  chains: EngraveChain[],
+  viewBox: [number, number, number, number],
+): EngraveChain[] {
+  return chains.map((chain) => ({
+    points: chain.points.map(([x, y]) => [mirrorXValue(x, viewBox), y] as Point),
+  }));
+}
+
+function mirrorSegmentsX(
+  segments: HatchSegment[],
+  viewBox: [number, number, number, number],
+): HatchSegment[] {
+  return segments.map((segment) => ({
+    x1: mirrorXValue(segment.x1, viewBox),
+    y1: segment.y1,
+    x2: mirrorXValue(segment.x2, viewBox),
+    y2: segment.y2,
+  }));
+}
+
+function mirrorLoopsX(
+  loops: Point[][],
+  viewBox: [number, number, number, number],
+): Point[][] {
+  return loops.map((loop) => loop.map(([x, y]) => [mirrorXValue(x, viewBox), y] as Point));
 }
 
 function flipYChains(chains: EngraveChain[]): EngraveChain[] {
@@ -208,6 +269,12 @@ export function planExposureFromLayer(
   settings: Partial<ExposurePlanSettings>,
   _layers: Layer[] = [],
   readResult?: ReadResult,
+  /**
+   * Bottom-side jobs flip the board physically, so the toolpath and origin are
+   * mirrored in X about the board center — same reflection the viewer applies
+   * for display. Keeps the preview and the engraved result identical.
+   */
+  mirrorX = false,
 ): ExposurePlan {
   const tree = plotResult.plotTreesById[layerId];
   if (!tree) {
@@ -229,8 +296,13 @@ export function planExposureFromLayer(
   const layer = _layers.find((item) => item.id === layerId);
   const model = buildLayerModel(layerId, parseTree, tree, pitch);
   const processMode = settings.processMode ?? DEFAULT_PROCESS_MODE;
-  const boardOutline =
-    processMode === "clear" ? boardOutlinePolygons(plotResult, _layers) : null;
+  const nativeOutline = boardOutlinePolygons(plotResult, _layers);
+  // Fill is generated in native space; the resulting chains are mirrored as a
+  // whole below, so the clear region stays consistent.
+  const boardOutline = processMode === "clear" ? nativeOutline : null;
+  // Origin reference follows the mirrored geometry for bottom-side jobs.
+  const outlineLoops =
+    nativeOutline && mirrorX ? mirrorLoopsX(nativeOutline, viewBox) : nativeOutline;
   const camPlan = buildCamPlan(model, camParams, {
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
@@ -249,18 +321,25 @@ export function planExposureFromLayer(
 
   const elements = extractExposureElements(tree, pitch);
   const boardWidthMm = viewBoxToMm(viewBox, units)[2];
-  const plotChains = fill.chains;
+  const plotChains = mirrorX ? mirrorChainsX(fill.chains, viewBox) : fill.chains;
+  const travelSegments = mirrorX
+    ? mirrorSegmentsX(fill.travelSegments, viewBox)
+    : fill.travelSegments;
   const lineStats = analyzeSegments(chainSegments(plotChains), units, boardWidthMm);
 
   const displayChains = flipYChains(plotChains);
   const displayTraceStrokes = traceStrokesForDisplay(elements);
-  const job = buildExposureGcodeFromChains(chainsToMm(plotChains, units), settings);
+  const originBounds = outlineLoops ? polygonsBoundsMm(outlineLoops, units) : null;
+  const job = buildExposureGcodeFromChains(chainsToMm(plotChains, units), {
+    ...settings,
+    originBounds,
+  });
 
   return {
     toolpathChains: plotChains,
     displayChains,
     displayTraceStrokes,
-    travelDisplaySegments: flipYSegments(fill.travelSegments),
+    travelDisplaySegments: flipYSegments(travelSegments),
     engraveLineCount: countEngraveLines(displayChains),
     job,
     debug: {

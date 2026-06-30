@@ -12,6 +12,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             grbl::list_serial_ports,
             grbl::grbl_connect,
+            grbl::grbl_connect_tcp,
             grbl::grbl_disconnect,
             grbl::grbl_is_connected,
             grbl::grbl_send,
@@ -19,6 +20,8 @@ pub fn run() {
             grbl::grbl_query_status,
             grbl::grbl_stream_gcode,
             grbl::grbl_abort_stream,
+            grbl::grbl_pause_stream,
+            grbl::grbl_resume_stream,
             grbl::grbl_send_collect,
             grbl::grbl_realtime,
         ])

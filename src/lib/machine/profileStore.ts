@@ -1,5 +1,6 @@
 import {
   createMachineProfile,
+  DEFAULT_GRBL_NETWORK_PORT,
   type MachineProfile,
   type MachineProfilesData,
 } from "./profile";
@@ -31,6 +32,8 @@ function normalizeProfile(raw: Record<string, unknown>): MachineProfile | null {
     connection,
     port: typeof raw.port === "string" ? raw.port : "",
     hostUrl: typeof raw.hostUrl === "string" ? raw.hostUrl : "",
+    networkPort:
+      typeof raw.networkPort === "number" ? raw.networkPort : DEFAULT_GRBL_NETWORK_PORT,
     baud: typeof raw.baud === "number" ? raw.baud : 115200,
     workWidthMm: typeof raw.workWidthMm === "number" ? raw.workWidthMm : 300,
     workHeightMm: typeof raw.workHeightMm === "number" ? raw.workHeightMm : 200,
@@ -46,7 +49,9 @@ function normalizeData(raw: unknown): MachineProfilesData {
   const profiles = Array.isArray(data.profiles)
     ? data.profiles
         .map((item) =>
-          item && typeof item === "object" ? normalizeProfile(item as Record<string, unknown>) : null,
+          item && typeof item === "object"
+            ? normalizeProfile(item as unknown as Record<string, unknown>)
+            : null,
         )
         .filter((item): item is MachineProfile => item !== null)
     : [];
@@ -141,6 +146,7 @@ export function duplicateProfile(
     connection: source.connection,
     port: source.port,
     hostUrl: source.hostUrl,
+    networkPort: source.networkPort,
     baud: source.baud,
     workWidthMm: source.workWidthMm,
     workHeightMm: source.workHeightMm,

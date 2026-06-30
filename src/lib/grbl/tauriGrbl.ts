@@ -22,6 +22,11 @@ export async function grblConnect(port: string, baud = 115200): Promise<void> {
   await invoke("grbl_connect", { port, baud });
 }
 
+/** GRBL over Wi-Fi via a TCP/telnet bridge (ESP8266/ESP32, default port 23). */
+export async function grblConnectTcp(host: string, port = 23): Promise<void> {
+  await invoke("grbl_connect_tcp", { host, port });
+}
+
 export async function grblDisconnect(): Promise<void> {
   await invoke("grbl_disconnect");
 }
@@ -76,6 +81,16 @@ export async function grblStreamGcode(
 
 export async function grblAbortStream(): Promise<void> {
   await invoke("grbl_abort_stream");
+}
+
+/** Feed-hold the running stream (`!`). Laser is disabled while held. */
+export async function grblPauseStream(): Promise<void> {
+  await invoke("grbl_pause_stream");
+}
+
+/** Resume a feed-held stream (`~`). */
+export async function grblResumeStream(): Promise<void> {
+  await invoke("grbl_resume_stream");
 }
 
 export function onGrblLine(callback: (line: string) => void): Promise<UnlistenFn> {
