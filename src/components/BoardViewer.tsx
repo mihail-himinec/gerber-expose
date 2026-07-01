@@ -19,6 +19,8 @@ import type { BoardViewMode } from "../lib/viewer/viewMode";
 export interface ViewerActions {
   fitView: () => void;
   resetView: () => void;
+  /** Rewind CAM burn preview to the start (playback progress lives in refs while playing). */
+  resetCamSim: () => void;
 }
 
 interface BoardViewerProps {
@@ -384,12 +386,23 @@ export function BoardViewer({
     applyFit();
   }, [widthPx, heightPx, applyFit]);
 
+  const resetCamSim = useCallback(() => {
+    camSimProgressRef.current = 0;
+    gcodeSegHintRef.current = 0;
+    lastGcodeLineRef.current = -1;
+    if (camSimActiveRef.current) {
+      resetCamSimulation(camCanvasRef.current);
+      applyCamFrame();
+    }
+  }, [applyCamFrame]);
+
   useEffect(() => {
     onRegisterActions?.({
       fitView: applyFit,
       resetView: applyFit,
+      resetCamSim,
     });
-  }, [applyFit, onRegisterActions]);
+  }, [applyFit, resetCamSim, onRegisterActions]);
 
   useEffect(() => {
     if (camSimPlayingRef.current) {

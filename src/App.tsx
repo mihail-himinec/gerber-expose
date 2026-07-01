@@ -763,19 +763,21 @@ function App() {
 
   const handleSimPlayPause = useCallback(() => {
     if (simProgress >= 1) {
-      setSimProgress(0);
+      syncSimUi(0);
       gcodeMinimapRef.current?.reset();
+      viewerActionsRef.current?.resetCamSim();
       setSimPlaying(true);
       return;
     }
     setSimPlaying((prev) => !prev);
-  }, [simProgress]);
+  }, [simProgress, syncSimUi]);
 
   const handleSimReset = useCallback(() => {
     setSimPlaying(false);
-    setSimProgress(0);
+    syncSimUi(0);
     gcodeMinimapRef.current?.reset();
-  }, []);
+    viewerActionsRef.current?.resetCamSim();
+  }, [syncSimUi]);
 
   const handleSimProgressChange = useCallback(
     (progress: number) => {
