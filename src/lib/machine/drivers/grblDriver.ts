@@ -60,158 +60,174 @@ function parseGrblHost(
   return { host: value, tcpPort: fallbackPort || DEFAULT_GRBL_TCP_PORT };
 }
 
-export const grblDriver: MachineDriver = {
-  firmware: "grbl",
-  capabilities: {
-    listSerialPorts: true,
-    jog: true,
-    jogCancel: true,
-    streamGcode: true,
-    abortStream: true,
-    pauseResume: true,
-    softReset: true,
-    unlock: true,
-    homing: true,
-    workZero: true,
-    emergencyStop: true,
-    firmwareSettings: true,
-    lineEvents: true,
-  },
+/**
+ * Resolve the connection handle string from a host URL and optional network port.
+ * Exported so driverRegistry can compute the handle independently.
+ */
+export function resolveGrblHandle(hostUrl: string, networkPort?: number): string {
+  const { host, tcpPort } = parseGrblHost(hostUrl, networkPort);
+  return `${host}:${tcpPort}`;
+}
 
-  async listSerialPorts() {
-    assertTauri();
-    return listSerialPorts();
-  },
+/**
+ * Creates a GRBL MachineDriver bound to a specific connection handle.
+ * The handle identifies the physical port/address in the Rust backend registry.
+ */
+export function createGrblDriver(handle: string): MachineDriver {
+  return {
+    firmware: "grbl",
+    capabilities: {
+      listSerialPorts: true,
+      jog: true,
+      jogCancel: true,
+      streamGcode: true,
+      abortStream: true,
+      pauseResume: true,
+      softReset: true,
+      unlock: true,
+      homing: true,
+      workZero: true,
+      emergencyStop: true,
+      firmwareSettings: true,
+      lineEvents: true,
+    },
 
-  async connect({ port, baud, hostUrl, networkPort }) {
-    assertTauri();
-    if (hostUrl?.trim()) {
-      const { host, tcpPort } = parseGrblHost(hostUrl, networkPort);
-      if (!host) {
-        throw new MachineDriverError("Wi-Fi host address is required", "not_connected");
+    async listSerialPorts() {
+      assertTauri();
+      return listSerialPorts();
+    },
+
+    async connect({ port, baud, hostUrl, networkPort }) {
+      assertTauri();
+      if (hostUrl?.trim()) {
+        const { host, tcpPort } = parseGrblHost(hostUrl, networkPort);
+        if (!host) {
+          throw new MachineDriverError("Wi-Fi host address is required", "not_connected");
+        }
+        await grblConnectTcp(handle, host, tcpPort);
+        return;
       }
-      await grblConnectTcp(host, tcpPort);
-      return;
-    }
-    if (!port) {
-      throw new MachineDriverError("Serial port is required", "not_connected");
-    }
-    await grblConnect(port, baud ?? 115200);
-  },
-
-  async disconnect() {
-    assertTauri();
-    await grblDisconnect();
-  },
-
-  async isConnected() {
-    if (!isTauri()) {
-      return false;
-    }
-    return grblIsConnected();
-  },
-
-  async verifyConnection() {
-    if (!(await grblDriver.isConnected())) {
-      return null;
-    }
-    try {
-      const status = await grblQueryStatus();
-      if (!status.state || status.state === "Unknown") {
-        throw new Error("Invalid GRBL status");
+      if (!port) {
+        throw new MachineDriverError("Serial port is required", "not_connected");
       }
-      return mapStatus(status);
-    } catch {
+      await grblConnect(handle, port, baud ?? 115200);
+    },
+
+    async disconnect() {
+      assertTauri();
+      await grblDisconnect(handle);
+    },
+
+    async isConnected() {
+      if (!isTauri()) {
+        return false;
+      }
+      return grblIsConnected(handle);
+    },
+
+    async verifyConnection() {
+      if (!(await this.isConnected())) {
+        return null;
+      }
       try {
-        await grblDisconnect();
-      } catch {
-        // ignore
+        const status = await grblQueryStatus(handle);
+        if (!status.state || status.state === "Unknown") {
+          throw new Error("Invalid GRBL status");
+        }
+        return mapStatus(status);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/skipped during stream/i.test(msg)) {
+          return { state: "Run", position: {} };
+        }
+        try {
+          await grblDisconnect(handle);
+        } catch {
+          // ignore
+        }
+        return null;
       }
-      return null;
-    }
-  },
+    },
 
-  async queryStatus() {
-    assertTauri();
-    return mapStatus(await grblQueryStatus());
-  },
+    async queryStatus() {
+      assertTauri();
+      return mapStatus(await grblQueryStatus(handle));
+    },
 
-  async sendLine(line, waitForAck = true) {
-    assertTauri();
-    return grblSend(line, waitForAck);
-  },
+    async sendLine(line, waitForAck = true) {
+      assertTauri();
+      return grblSend(handle, line, waitForAck);
+    },
 
-  async sendCommandCollect(command) {
-    assertTauri();
-    return grblSendCollect(command);
-  },
+    async sendCommandCollect(command) {
+      assertTauri();
+      return grblSendCollect(handle, command);
+    },
 
-  async streamGcode(gcode, onProgress) {
-    assertTauri();
-    await grblStreamGcode(gcode, onProgress);
-  },
+    async streamGcode(gcode, onProgress) {
+      assertTauri();
+      await grblStreamGcode(handle, gcode, onProgress);
+    },
 
-  async abortStream() {
-    assertTauri();
-    await grblAbortStream();
-  },
+    async abortStream() {
+      assertTauri();
+      await grblAbortStream(handle);
+    },
 
-  async pauseStream() {
-    assertTauri();
-    await grblPauseStream();
-  },
+    async pauseStream() {
+      assertTauri();
+      await grblPauseStream(handle);
+    },
 
-  async resumeStream() {
-    assertTauri();
-    await grblResumeStream();
-  },
+    async resumeStream() {
+      assertTauri();
+      await grblResumeStream(handle);
+    },
 
-  async jog(delta, feedMmMin) {
-    assertTauri();
-    const command = buildJogCommand(delta.x, delta.y, delta.z, feedMmMin);
-    await grblSend(command);
-  },
+    async jog(delta, feedMmMin) {
+      assertTauri();
+      const command = buildJogCommand(delta.x, delta.y, delta.z, feedMmMin);
+      await grblSend(handle, command);
+    },
 
-  async jogCancel() {
-    assertTauri();
-    await grblJogCancel();
-  },
+    async jogCancel() {
+      assertTauri();
+      await grblJogCancel(handle);
+    },
 
-  async softReset() {
-    assertTauri();
-    await grblSoftReset();
-  },
+    async softReset() {
+      assertTauri();
+      await grblSoftReset(handle);
+    },
 
-  async unlock() {
-    assertTauri();
-    await grblUnlock();
-  },
+    async unlock() {
+      assertTauri();
+      await grblUnlock(handle);
+    },
 
-  async home() {
-    assertTauri();
-    // Homing can take many seconds; don't block on `ok` or the read loop times out.
-    await grblSend("$H", false);
-  },
+    async home() {
+      assertTauri();
+      await grblSend(handle, "$H", false);
+    },
 
-  async setWorkZero() {
-    assertTauri();
-    // Zero the active work coordinate system (G54) at the current machine position.
-    await grblSend("G10 L20 P1 X0 Y0 Z0");
-  },
+    async setWorkZero() {
+      assertTauri();
+      await grblSend(handle, "G10 L20 P1 X0 Y0 Z0");
+    },
 
-  async goToZero() {
-    assertTauri();
-    await grblSend("G90 G0 X0 Y0");
-  },
+    async goToZero() {
+      assertTauri();
+      await grblSend(handle, "G90 G0 X0 Y0");
+    },
 
-  async emergencyStop() {
-    assertTauri();
-    // Soft-reset halts motion immediately and turns the laser/spindle off.
-    await grblSoftReset();
-  },
+    async emergencyStop() {
+      assertTauri();
+      await grblSoftReset(handle);
+    },
 
-  async subscribeLines(callback) {
-    assertTauri();
-    return onGrblLine(callback);
-  },
-};
+    async subscribeLines(callback) {
+      assertTauri();
+      return onGrblLine(handle, callback);
+    },
+  };
+}

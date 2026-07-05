@@ -9,6 +9,12 @@ import type { BoardViewMode } from "./viewMode";
 
 const MIN_STROKE_PX = 1.25;
 export const CAM_BURN_RGBA = "rgba(255, 68, 102, 0.38)";
+/** Drilled hole preview: a dark bore fill ringed with the machine accent. */
+const CAM_DRILL_FILL_RGBA = "rgba(18, 22, 30, 0.5)";
+const CAM_DRILL_RING_RGBA = "rgba(86, 192, 255, 0.9)";
+/** Swept-tool band for helical circle-milling toolpaths. */
+const CAM_MILL_PATH_RGBA = "rgba(86, 192, 255, 0.28)";
+const CAM_MILL_CENTER_RGBA = "rgba(86, 192, 255, 0.85)";
 const WORK_AREA_RGBA = "rgba(120, 170, 255, 0.55)";
 const WORK_ZERO_RGBA = "rgba(86, 192, 255, 0.95)";
 
@@ -18,10 +24,16 @@ export interface CamCanvasDrawOptions {
   boardWidthPx: number;
   boardHeightPx: number;
   spotDiameterSource: number;
+  /** Mill tool diameter (source units) — width of a `path` (circle-milling) sweep. */
+  toolDiameterSource?: number;
   viewMode: BoardViewMode;
   flipHorizontal: boolean;
   pan: { x: number; y: number };
   totalScale: number;
+  /** Render closed chains as drilled bores (filled discs) instead of burn lines. */
+  drillMode?: boolean;
+  /** Override head position in source/display coords (G-code timed sim). */
+  headOverride?: [number, number] | null;
 }
 
 interface SimBurnState {
@@ -301,6 +313,103 @@ function strokeChainScreen(
   }
 }
 
+/** Fill a closed chain as a drilled bore (disc + ring) in screen pixels. */
+function fillHoleScreen(
+  ctx: CanvasRenderingContext2D,
+  chain: EngraveChain,
+  options: CamCanvasDrawOptions,
+): void {
+  const { points } = chain;
+  if (points.length < 3) {
+    return;
+  }
+
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i += 1) {
+    const [sx, sy] = sourceToScreen(
+      points[i][0],
+      points[i][1],
+      options.viewBox,
+      options.boardWidthPx,
+      options.boardHeightPx,
+      options.viewMode,
+      options.flipHorizontal,
+      options.pan,
+      options.totalScale,
+    );
+    if (i === 0) {
+      ctx.moveTo(sx, sy);
+    } else {
+      ctx.lineTo(sx, sy);
+    }
+  }
+  ctx.closePath();
+
+  ctx.fillStyle = CAM_DRILL_FILL_RGBA;
+  ctx.fill();
+  ctx.strokeStyle = CAM_DRILL_RING_RGBA;
+  ctx.lineWidth = MIN_STROKE_PX;
+  ctx.stroke();
+}
+
+/**
+ * Stroke a milling tool-center path (kind=path). The wide translucent band is
+ * the material swept by the tool (its diameter); a thin line marks the center
+ * trajectory the postprocessor actually drives.
+ */
+function strokeMillPathScreen(
+  ctx: CanvasRenderingContext2D,
+  chain: EngraveChain,
+  options: CamCanvasDrawOptions,
+): void {
+  const { points } = chain;
+  if (points.length < 2) {
+    return;
+  }
+
+  const trace = () => {
+    ctx.beginPath();
+    for (let i = 0; i < points.length; i += 1) {
+      const [sx, sy] = sourceToScreen(
+        points[i][0],
+        points[i][1],
+        options.viewBox,
+        options.boardWidthPx,
+        options.boardHeightPx,
+        options.viewMode,
+        options.flipHorizontal,
+        options.pan,
+        options.totalScale,
+      );
+      if (i === 0) {
+        ctx.moveTo(sx, sy);
+      } else {
+        ctx.lineTo(sx, sy);
+      }
+    }
+  };
+
+  const viewBoxWidth = options.viewBox[2];
+  const toolSource = options.toolDiameterSource ?? 0;
+  const toolBandPx =
+    viewBoxWidth > 0
+      ? Math.max((toolSource / viewBoxWidth) * options.boardWidthPx * options.totalScale, MIN_STROKE_PX)
+      : MIN_STROKE_PX;
+
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  trace();
+  ctx.strokeStyle = CAM_MILL_PATH_RGBA;
+  ctx.lineWidth = toolBandPx;
+  ctx.stroke();
+
+  trace();
+  ctx.strokeStyle = CAM_MILL_CENTER_RGBA;
+  ctx.lineWidth = MIN_STROKE_PX;
+  ctx.stroke();
+}
+
 /** Shared toolhead glyph (crosshair + ring) so preview and live run look alike. */
 function paintHeadGlyph(ctx: CanvasRenderingContext2D, sx: number, sy: number): void {
   const ring = 9;
@@ -409,7 +518,9 @@ export function drawCamSimulationFrame(
   ctx.restore();
 
   if (showLaserHead) {
-    const head = pointAtDistance(pathIndex, clampedTravel);
+    const head =
+      options.headOverride ??
+      pointAtDistance(pathIndex, clampedTravel);
     if (head) {
       drawLaserHead(ctx, head, options, spotLineWidthScreen(options));
     }
@@ -514,6 +625,17 @@ export function drawCamOverlay(
 
   const ctx = prepareDisplayCanvas(canvas, cssWidth, cssHeight);
   if (!ctx) {
+    return;
+  }
+
+  if (options.drillMode) {
+    for (const chain of options.chains) {
+      if (chain.kind === "path") {
+        strokeMillPathScreen(ctx, chain, options);
+      } else {
+        fillHoleScreen(ctx, chain, options);
+      }
+    }
     return;
   }
 

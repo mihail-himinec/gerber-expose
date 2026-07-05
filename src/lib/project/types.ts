@@ -10,9 +10,28 @@ export type SavedViewerTool = "select" | "pan" | "measure-distance" | "measure-a
 export const PROJECT_FILE_VERSION = 1 as const;
 export const PROJECT_FILE_EXTENSION = ".gerber-expose.json";
 
+export type SavedOperationKind = "exposure" | "drill" | "outline";
+
 export type ProjectSource =
   | { kind: "sample"; id: string }
   | { kind: "inline"; files: Array<{ name: string; content: string }> };
+
+export interface SavedGcodeResult {
+  job: GcodeJob;
+  engraveLineCount: number;
+  chainCount: number;
+  ringCount: number;
+  /** Legacy field — ignored on save, rebuilt on restore when missing. */
+  displayChains?: EngraveChain[];
+  geometryFingerprint: string | null;
+}
+
+export interface SavedOperationState {
+  settings: ExposurePlanSettings;
+  layerId: string | null;
+  showHatch: boolean;
+  gcode?: SavedGcodeResult;
+}
 
 export interface LaserProjectV1 {
   version: typeof PROJECT_FILE_VERSION;
@@ -29,17 +48,25 @@ export interface LaserProjectV1 {
     flipHorizontal: boolean;
     showHatch: boolean;
     viewerTool: SavedViewerTool;
+    activeOperation?: SavedOperationKind;
   };
   exposure: ExposurePlanSettings;
-  gcode?: {
-    job: GcodeJob;
-    engraveLineCount: number;
-    chainCount: number;
-    ringCount: number;
-    /** Legacy field — ignored on save, rebuilt on restore when missing. */
-    displayChains?: EngraveChain[];
-    geometryFingerprint: string | null;
-  };
+  gcode?: SavedGcodeResult;
+  /** Per-operation state (exposure + drill). Absent in legacy single-op files. */
+  operations?: Record<SavedOperationKind, SavedOperationState>;
+}
+
+/** Fully-resolved per-operation state used at the App level (with display chains). */
+export interface OperationSessionState {
+  settings: ExposurePlanSettings;
+  layerId: string | null;
+  showHatch: boolean;
+  job: GcodeJob | null;
+  engraveLineCount: number;
+  chainCount: number;
+  ringCount: number;
+  displayChains: EngraveChain[];
+  geometryFingerprint: string | null;
 }
 
 export interface ProjectSnapshotInput {
@@ -48,20 +75,13 @@ export interface ProjectSnapshotInput {
   visibleLayerIds: Set<string>;
   selectedLayerId: string | null;
   layerOpacities: Record<string, number>;
-  exposureLayerId: string | null;
   displayUnit: DisplayUnit;
   gridStep: number;
   gridStyle: GridStyle;
   flipHorizontal: boolean;
-  showHatch: boolean;
   viewerTool: SavedViewerTool;
-  settings: ExposurePlanSettings;
-  job: GcodeJob | null;
-  engraveLineCount: number;
-  chainCount: number;
-  ringCount: number;
-  displayChains: EngraveChain[];
-  geometryFingerprint: string | null;
+  activeOperation: SavedOperationKind;
+  operations: Record<SavedOperationKind, OperationSessionState>;
 }
 
 export interface RestoredSessionUi {
@@ -69,18 +89,11 @@ export interface RestoredSessionUi {
   visibleLayerIds: Set<string>;
   selectedLayerId: string | null;
   layerOpacities: Record<string, number>;
-  exposureLayerId: string | null;
   displayUnit: DisplayUnit;
   gridStep: number;
   gridStyle: GridStyle;
   flipHorizontal: boolean;
-  showHatch: boolean;
   viewerTool: SavedViewerTool;
-  settings: ExposurePlanSettings;
-  job: GcodeJob | null;
-  engraveLineCount: number;
-  chainCount: number;
-  ringCount: number;
-  displayChains: EngraveChain[];
-  geometryFingerprint: string | null;
+  activeOperation: SavedOperationKind;
+  operations: Record<SavedOperationKind, OperationSessionState>;
 }

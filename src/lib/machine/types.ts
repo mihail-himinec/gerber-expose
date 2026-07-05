@@ -1,6 +1,9 @@
 /** Supported machine firmware backends. Add new variants here and in `createMachineDriver`. */
 export type MachineFirmware = "grbl" | "moonraker";
 
+/** Physical head mounted on the machine — drives the drill-pass postprocessor. */
+export type MachineTool = "laser" | "mill";
+
 /**
  * Physical link to the machine — independent of firmware.
  * - `serial`: USB cable or Bluetooth serial (GRBL today)

@@ -18,81 +18,136 @@ export async function listSerialPorts(): Promise<string[]> {
   return invoke<string[]>("list_serial_ports");
 }
 
-export async function grblConnect(port: string, baud = 115200): Promise<void> {
-  await invoke("grbl_connect", { port, baud });
+/**
+ * Tauri event names only allow alphanumeric, `-`, `/`, `:`, `_`.
+ * Port names on macOS contain dots so we replace disallowed chars with `_`.
+ */
+function sanitizeEventHandle(handle: string): string {
+  return handle.replace(/[^a-zA-Z0-9\-/:_]/g, "_");
+}
+
+export async function grblConnect(handle: string, port: string, baud = 115200): Promise<void> {
+  await invoke("grbl_connect", { handle, port, baud });
 }
 
 /** GRBL over Wi-Fi via a TCP/telnet bridge (ESP8266/ESP32, default port 23). */
-export async function grblConnectTcp(host: string, port = 23): Promise<void> {
-  await invoke("grbl_connect_tcp", { host, port });
+export async function grblConnectTcp(handle: string, host: string, port = 23): Promise<void> {
+  await invoke("grbl_connect_tcp", { handle, host, port });
 }
 
-export async function grblDisconnect(): Promise<void> {
-  await invoke("grbl_disconnect");
+export async function grblDisconnect(handle: string): Promise<void> {
+  await invoke("grbl_disconnect", { handle });
 }
 
-export async function grblIsConnected(): Promise<boolean> {
-  return invoke<boolean>("grbl_is_connected");
+export async function grblIsConnected(handle: string): Promise<boolean> {
+  return invoke<boolean>("grbl_is_connected", { handle });
 }
 
-export async function grblSend(line: string, waitForOk = true): Promise<string> {
-  return invoke<string>("grbl_send", { line, waitForOk });
+export async function grblSend(handle: string, line: string, waitForOk = true): Promise<string> {
+  return invoke<string>("grbl_send", { handle, line, waitForOk });
 }
 
-export async function grblSendCollect(line: string): Promise<string[]> {
-  return invoke<string[]>("grbl_send_collect", { line });
+export async function grblSendCollect(handle: string, line: string): Promise<string[]> {
+  return invoke<string[]>("grbl_send_collect", { handle, line });
 }
 
 /** GRBL real-time command byte (e.g. 0x85 jog cancel). */
-export async function grblRealtime(byte: number): Promise<void> {
-  await invoke("grbl_realtime", { byte });
+export async function grblRealtime(handle: string, byte: number): Promise<void> {
+  await invoke("grbl_realtime", { handle, byte });
 }
 
-export async function grblJogCancel(): Promise<void> {
-  await grblRealtime(0x85);
+export async function grblJogCancel(handle: string): Promise<void> {
+  await grblRealtime(handle, 0x85);
 }
 
-export async function grblSoftReset(): Promise<void> {
-  await invoke("grbl_soft_reset");
+export async function grblSoftReset(handle: string): Promise<void> {
+  await invoke("grbl_soft_reset", { handle });
 }
 
-export async function grblUnlock(): Promise<string> {
-  return grblSend("$X");
+export async function grblUnlock(handle: string): Promise<string> {
+  return grblSend(handle, "$X");
 }
 
-export async function grblQueryStatus(): Promise<GrblStatus> {
-  return invoke<GrblStatus>("grbl_query_status");
+export async function grblQueryStatus(handle: string): Promise<GrblStatus> {
+  return invoke<GrblStatus>("grbl_query_status", { handle });
 }
 
 export async function grblStreamGcode(
+  handle: string,
   gcode: string,
   onProgress: (progress: StreamProgress) => void,
 ): Promise<void> {
-  const unlisten = await listen<StreamProgress>("grbl-stream-progress", (event) => {
-    onProgress(event.payload);
-  });
+  const unlisten = await listen<StreamProgress>(
+    `grbl-stream-progress:${sanitizeEventHandle(handle)}`,
+    (event) => {
+      onProgress(event.payload);
+    },
+  );
 
   try {
-    await invoke("grbl_stream_gcode", { gcode });
+    await invoke("grbl_stream_gcode", { handle, gcode });
   } finally {
     await unlisten();
   }
 }
 
-export async function grblAbortStream(): Promise<void> {
-  await invoke("grbl_abort_stream");
+export async function grblAbortStream(handle: string): Promise<void> {
+  await invoke("grbl_abort_stream", { handle });
 }
 
 /** Feed-hold the running stream (`!`). Laser is disabled while held. */
-export async function grblPauseStream(): Promise<void> {
-  await invoke("grbl_pause_stream");
+export async function grblPauseStream(handle: string): Promise<void> {
+  await invoke("grbl_pause_stream", { handle });
 }
 
 /** Resume a feed-held stream (`~`). */
-export async function grblResumeStream(): Promise<void> {
-  await invoke("grbl_resume_stream");
+export async function grblResumeStream(handle: string): Promise<void> {
+  await invoke("grbl_resume_stream", { handle });
 }
 
-export function onGrblLine(callback: (line: string) => void): Promise<UnlistenFn> {
-  return listen<string>("grbl-line", (event) => callback(event.payload));
+type LineCallback = (line: string) => void;
+
+interface LineChannel {
+  callbacks: Set<LineCallback>;
+  unlisten: UnlistenFn | null;
+  ready: Promise<void>;
+}
+
+const lineChannels = new Map<string, LineChannel>();
+
+function lineEventName(handle: string): string {
+  return `grbl-line:${sanitizeEventHandle(handle)}`;
+}
+
+/** One native Tauri listener per handle; fan-out to subscribers. */
+export function onGrblLine(handle: string, callback: LineCallback): Promise<UnlistenFn> {
+  const key = sanitizeEventHandle(handle);
+  let channel = lineChannels.get(key);
+
+  if (!channel) {
+    const callbacks = new Set<LineCallback>();
+    let unlisten: UnlistenFn | null = null;
+    const ready = listen<string>(lineEventName(handle), (event) => {
+      for (const cb of callbacks) {
+        cb(event.payload);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    channel = { callbacks, unlisten, ready };
+    lineChannels.set(key, channel);
+  }
+
+  channel.callbacks.add(callback);
+
+  return channel.ready.then(() => {
+    return () => {
+      channel!.callbacks.delete(callback);
+      if (channel!.callbacks.size === 0 && channel!.unlisten) {
+        void channel!.unlisten();
+        lineChannels.delete(key);
+      }
+    };
+  });
 }

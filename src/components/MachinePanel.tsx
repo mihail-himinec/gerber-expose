@@ -1,37 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { isTauri } from "@tauri-apps/api/core";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { buildFrameGcode, type GcodeJob } from "../lib/cam/gcode";
-import { dialectForFirmware } from "../lib/cam/laserDialect";
-import { mapGrblConnectError } from "../lib/grbl/connectErrors";
-import { pickDefaultSerialPort } from "../lib/grbl/serialPorts";
+import { type GcodeJob } from "../lib/cam/gcode";
 import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
 import {
   checkJobBounds,
-  createMachineDriver,
-  syncMachineConnection,
-  type MachineDriver,
+  useMachineConnection,
   type MachineProfile,
   type MachineProfilesData,
-  type MachineStatus,
-  type MachineStreamProgress,
 } from "../lib/machine";
 import {
   addProfile,
-  getActiveProfile,
-  loadMachineProfiles,
   removeProfile,
-  saveMachineProfiles,
-  setActiveProfile,
   upsertProfile,
 } from "../lib/machine/profileStore";
 import { useI18n } from "../i18n";
 import { MachineConnectionModal } from "./MachineConnectionModal";
+import type { MachineConsoleHandle } from "./MachineConsole";
 import { MachineJogPad } from "./MachineJogPad";
 import { MachineProfileBar } from "./MachineProfileBar";
 import { MachineProfileEditModal } from "./MachineProfileEditModal";
 import { MachineSettingsPanel } from "./MachineSettingsPanel";
-import { Input } from "./ui/FormControls";
+import type { MachineTerminalBinding } from "./MachineTerminalDock";
 
 function formatAxisPos(pos?: [number, number, number]): string {
   if (!pos) {
@@ -195,125 +184,89 @@ function ToolButton({ label, icon, onClick, disabled }: ToolButtonProps) {
 }
 
 interface MachinePanelProps {
+  profilesData: MachineProfilesData;
+  onProfilesChange: (data: MachineProfilesData) => void;
+  /** Profile id this panel controls (the operation's assignment). */
+  profileId: string;
+  /** Reassign this operation to a different profile. */
+  onSelectProfile: (id: string) => void;
   job: GcodeJob | null;
   onStatusChange?: (snapshot: MachineStatusSnapshot) => void;
+  /** Optional warning shown when both operations target the same profile. */
+  sharedWarning?: string | null;
+  /** False when this operation tab is hidden — reduces polling and event load. */
+  panelActive?: boolean;
+  /** Shared bottom terminal canvas — owned by App center stage. */
+  consoleRef: RefObject<MachineConsoleHandle | null>;
+  /** Registers send/progress controls for the bottom terminal when this panel is active. */
+  onTerminalBinding?: (binding: MachineTerminalBinding | null) => void;
 }
 
-export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
+export function MachinePanel({
+  profilesData,
+  onProfilesChange,
+  profileId,
+  onSelectProfile,
+  job,
+  onStatusChange,
+  sharedWarning,
+  panelActive = true,
+  consoleRef,
+  onTerminalBinding,
+}: MachinePanelProps) {
   const { t } = useI18n();
-  const [profilesData, setProfilesData] = useState<MachineProfilesData>(() => loadMachineProfiles());
-  const activeProfile = getActiveProfile(profilesData);
-  const driver = useMemo(() => createMachineDriver(activeProfile), [activeProfile.firmware]);
-  const [ports, setPorts] = useState<string[]>([]);
-  const [selectedPort, setSelectedPort] = useState(activeProfile.port);
-  const [connected, setConnected] = useState(false);
-  const [status, setStatus] = useState<MachineStatus | null>(null);
-  const [consoleLines, setConsoleLines] = useState<string[]>([]);
-  const [streaming, setStreaming] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [progress, setProgress] = useState<MachineStreamProgress | null>(null);
-  const [manualLine, setManualLine] = useState("?");
+  const activeProfile =
+    profilesData.profiles.find((p) => p.id === profileId) ?? profilesData.profiles[0];
+
+  const persistProfiles = onProfilesChange;
+
+  const updateActiveProfile = (patch: Partial<MachineProfile>) => {
+    persistProfiles(upsertProfile(profilesData, { ...activeProfile, ...patch }));
+  };
+
+  const consoleHandleRef = consoleRef;
+  const wasStreamingRef = useRef(false);
+
+  const conn = useMachineConnection(activeProfile, {
+    onProfilePatch: updateActiveProfile,
+    panelActive,
+    appendConsoleLine: (line) => consoleHandleRef.current?.append(line),
+  });
+  const {
+    driver,
+    ports,
+    selectedPort,
+    setSelectedPort,
+    connected,
+    status,
+    streaming,
+    paused,
+    progress,
+    commandBusy,
+    refreshPorts,
+    refreshStatus,
+    runCommand,
+    handleCommandError,
+    disconnect,
+    home,
+    setZero,
+    goToZero,
+    emergencyStop,
+    pauseResume,
+    stopJob,
+  } = conn;
+
   const [connectionModalOpen, setConnectionModalOpen] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
-  const [commandBusy, setCommandBusy] = useState(false);
-  const consoleRef = useRef<HTMLPreElement>(null);
-  const driverRef = useRef<MachineDriver>(driver);
+  const pendingStatusRef = useRef<MachineStatusSnapshot | null>(null);
+  const statusFlushRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    driverRef.current = driver;
-  }, [driver]);
-
-  const persistProfiles = useCallback((next: MachineProfilesData) => {
-    setProfilesData(next);
-    saveMachineProfiles(next);
-  }, []);
-
-  const updateActiveProfile = useCallback(
-    (patch: Partial<MachineProfile>) => {
-      const next = upsertProfile(profilesData, { ...activeProfile, ...patch });
-      persistProfiles(next);
-    },
-    [activeProfile, persistProfiles, profilesData],
-  );
-
-  const refreshStatus = useCallback(async () => {
-    const snapshot = await syncMachineConnection(driverRef.current);
-    setConnected(snapshot.connected);
-    setStatus(snapshot.status);
-    return snapshot.connected;
-  }, []);
-
-  const refreshPorts = useCallback(async () => {
-    if (!driver.capabilities.listSerialPorts || !driver.listSerialPorts) {
-      setPorts([]);
-      return;
-    }
-    if (!isTauri()) {
-      setPorts([]);
-      setSelectedPort("");
-      return;
-    }
-    try {
-      const nextPorts = await driver.listSerialPorts();
-      setPorts(nextPorts);
-      setSelectedPort((current) => {
-        if (activeProfile.port && nextPorts.includes(activeProfile.port)) {
-          return activeProfile.port;
-        }
-        if (current && nextPorts.includes(current)) {
-          return current;
-        }
-        return pickDefaultSerialPort(nextPorts);
-      });
-    } catch {
-      setPorts([]);
-      setSelectedPort("");
-    }
-  }, [activeProfile.port, driver]);
-
-  useEffect(() => {
-    void refreshPorts();
-    void refreshStatus();
-
-    let unlisten: (() => void) | undefined;
-    if (driver.capabilities.lineEvents && driver.subscribeLines) {
-      void driver.subscribeLines((line) => {
-        setConsoleLines((prev) => [...prev.slice(-200), line]);
-      }).then((fn) => {
-        unlisten = fn;
-      });
-    }
-
-    return () => {
-      unlisten?.();
-    };
-  }, [driver, refreshPorts, refreshStatus]);
-
-  useEffect(() => {
-    if (activeProfile.port) {
-      setSelectedPort((current) => current || activeProfile.port);
-    }
-  }, [activeProfile.id, activeProfile.port]);
-
-  useEffect(() => {
-    if (!connected || commandBusy) {
-      return;
-    }
-
-    const intervalId = window.setInterval(() => {
-      void refreshStatus();
-    }, 4000);
-
-    return () => {
-      window.clearInterval(intervalId);
-    };
-  }, [connected, commandBusy, refreshStatus]);
-
-  useEffect(() => {
-    onStatusChange?.({
+  const buildStatusSnapshot = useCallback((): MachineStatusSnapshot => {
+    return {
       connected,
       port: connected ? selectedPort : "",
       baud: activeProfile.baud,
+      tool: activeProfile.tool,
       grblState: connected ? (status?.state ?? null) : null,
       streaming,
       progressSent: progress?.sent ?? 0,
@@ -323,99 +276,86 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
         activeProfile.workWidthMm > 0 && activeProfile.workHeightMm > 0
           ? { width: activeProfile.workWidthMm, height: activeProfile.workHeightMm }
           : null,
-    });
+    };
   }, [
     connected,
     selectedPort,
     activeProfile.baud,
+    activeProfile.tool,
     activeProfile.workWidthMm,
     activeProfile.workHeightMm,
     status,
     streaming,
     progress,
-    onStatusChange,
   ]);
 
-  useEffect(() => {
-    const node = consoleRef.current;
-    if (node) {
-      node.scrollTop = node.scrollHeight;
+  const flushStatus = useCallback(() => {
+    statusFlushRef.current = null;
+    const snapshot = pendingStatusRef.current;
+    if (snapshot) {
+      onStatusChange?.(snapshot);
     }
-  }, [consoleLines]);
+  }, [onStatusChange]);
 
-  function log(line: string) {
-    setConsoleLines((prev) => [...prev.slice(-200), line.startsWith(">") ? line : `> ${line}`]);
-  }
+  // Stream progress must reach the board viewer immediately — rAF batching left
+  // the static hatch overlay visible for the whole job.
+  useEffect(() => {
+    const snapshot = buildStatusSnapshot();
+    const streamActive =
+      streaming ||
+      (progress?.total ?? 0) > 0 ||
+      (progress?.sent ?? 0) > 0;
 
-  const handleCommandError = useCallback(
-    async (err: unknown) => {
-      const message = err instanceof Error ? err.message : t("machine.commandError");
-      log(message);
-      if (/timeout/i.test(message)) {
-        await refreshStatus();
+    if (streamActive) {
+      onStatusChange?.(snapshot);
+      pendingStatusRef.current = null;
+      if (statusFlushRef.current !== null) {
+        if (typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(statusFlushRef.current);
+        } else {
+          window.clearTimeout(statusFlushRef.current);
+        }
+        statusFlushRef.current = null;
       }
-    },
-    [refreshStatus, t],
-  );
+      return;
+    }
 
-  const runCommand = useCallback(
-    async (task: () => Promise<void>) => {
-      if (commandBusy) {
-        return;
+    pendingStatusRef.current = snapshot;
+    if (statusFlushRef.current !== null) {
+      return;
+    }
+    if (typeof requestAnimationFrame === "function") {
+      statusFlushRef.current = requestAnimationFrame(flushStatus);
+    } else {
+      statusFlushRef.current = window.setTimeout(flushStatus, 33);
+    }
+  }, [buildStatusSnapshot, flushStatus, onStatusChange, streaming, progress]);
+
+  useEffect(() => {
+    return () => {
+      if (statusFlushRef.current !== null) {
+        if (typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(statusFlushRef.current);
+        } else {
+          window.clearTimeout(statusFlushRef.current);
+        }
       }
-      setCommandBusy(true);
-      try {
-        await task();
-      } catch (err) {
-        await handleCommandError(err);
-      } finally {
-        setCommandBusy(false);
-      }
-    },
-    [commandBusy, handleCommandError],
-  );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (streaming && !wasStreamingRef.current) {
+      consoleHandleRef.current?.clear();
+    }
+    wasStreamingRef.current = streaming;
+  }, [streaming, consoleHandleRef]);
 
   async function handleConnect() {
-    if (activeProfile.connection === "network") {
-      if (!activeProfile.hostUrl.trim()) {
-        throw new Error(t("machine.hostUrlRequired"));
-      }
-      await driver.connect({
-        hostUrl: activeProfile.hostUrl.trim(),
-        networkPort: activeProfile.networkPort,
-      });
-    } else {
-      if (!isTauri()) {
-        throw new Error(t("machine.connectNoDevice"));
-      }
-      if (!selectedPort) {
-        throw new Error(t("machine.connectNoDevice"));
-      }
-      try {
-        await driver.connect({ port: selectedPort, baud: activeProfile.baud });
-      } catch (err) {
-        throw new Error(mapGrblConnectError(err, t));
-      }
-    }
-
-    const snapshot = await syncMachineConnection(driver);
-    if (!snapshot.connected) {
-      throw new Error(t("machine.connectNoResponse"));
-    }
-    setConnected(true);
-    setStatus(snapshot.status);
-    updateActiveProfile(
-      activeProfile.connection === "serial" ? { port: selectedPort, baud: activeProfile.baud } : {},
-    );
-    log(`connect ${activeProfile.name}`);
+    await conn.connect();
   }
 
   async function handleDisconnect() {
-    await driver.disconnect();
-    setConnected(false);
-    setStatus(null);
-    setProgress(null);
-    log("disconnect");
+    await disconnect();
   }
 
   async function handleSelectProfile(id: string) {
@@ -425,10 +365,9 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
     if (connected) {
       await handleDisconnect();
     }
-    const next = setActiveProfile(profilesData, id);
-    persistProfiles(next);
-    const profile = getActiveProfile(next);
-    setSelectedPort(profile.port);
+    onSelectProfile(id);
+    const profile = profilesData.profiles.find((p) => p.id === id);
+    setSelectedPort(profile?.port ?? "");
   }
 
   async function handleDeleteProfile() {
@@ -441,13 +380,6 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
     persistProfiles(removeProfile(profilesData, activeProfile.id));
   }
 
-  async function handleSendManual() {
-    await runCommand(async () => {
-      const response = await driver.sendLine(manualLine);
-      log(`${manualLine} -> ${response}`);
-    });
-  }
-
   async function handleStatus() {
     await runCommand(async () => {
       await refreshStatus();
@@ -455,104 +387,62 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
   }
 
   async function handleHome() {
-    await runCommand(async () => {
-      await driver.home?.();
-      await refreshStatus();
-    });
+    await home();
   }
 
   async function handleSetZero() {
-    await runCommand(async () => {
-      await driver.setWorkZero?.();
-      await refreshStatus();
-    });
+    await setZero();
   }
 
   async function handleGoToZero() {
-    await runCommand(async () => {
-      await driver.goToZero?.();
-    });
+    await goToZero();
   }
 
   async function handleEmergencyStop() {
-    // Bypass the commandBusy guard — this must work mid-stream.
-    try {
-      await driver.abortStream?.();
-    } catch {
-      // ignore
-    }
-    try {
-      await driver.emergencyStop?.();
-      log("emergency stop");
-    } catch (err) {
-      await handleCommandError(err);
-    } finally {
-      setStreaming(false);
-      setPaused(false);
-      setProgress(null);
-      await refreshStatus();
-    }
+    await emergencyStop();
   }
 
   async function handleFrame() {
     if (!job) {
       return;
     }
-    await runCommand(async () => {
-      const frame = buildFrameGcode(job.bounds, {
-        dialect: dialectForFirmware(activeProfile.firmware),
-      });
-      await driver.streamGcode(frame, setProgress);
-    });
+    await conn.frame(job);
   }
 
   async function handleRunJob() {
     if (!job) {
       return;
     }
-    setStreaming(true);
-    setPaused(false);
-    setCommandBusy(true);
-    try {
-      await driver.streamGcode(job.gcode, setProgress);
-    } catch (err) {
-      await handleCommandError(err);
-    } finally {
-      setStreaming(false);
-      setPaused(false);
-      setCommandBusy(false);
-    }
+    await conn.runJob(job);
   }
 
   async function handlePauseResume() {
-    if (!streaming) {
-      return;
-    }
-    try {
-      if (paused) {
-        await driver.resumeStream?.();
-        setPaused(false);
-        log("resume");
-      } else {
-        await driver.pauseStream?.();
-        setPaused(true);
-        log("pause");
-      }
-    } catch (err) {
-      await handleCommandError(err);
-    }
+    await pauseResume();
   }
 
   async function handleStopJob() {
-    setPaused(false);
-    try {
-      await driver.abortStream?.();
-    } catch (err) {
-      await handleCommandError(err);
-    }
+    await stopJob();
   }
 
   const machineDisabled = !connected || streaming || commandBusy;
+  const sendLineRef = useRef(conn.sendLine);
+  sendLineRef.current = conn.sendLine;
+
+  useEffect(() => {
+    if (!panelActive) {
+      onTerminalBinding?.(null);
+      return;
+    }
+
+    onTerminalBinding?.({
+      sendDisabled: machineDisabled,
+      sendLine: (line) => sendLineRef.current(line),
+    });
+
+    return () => {
+      onTerminalBinding?.(null);
+    };
+  }, [panelActive, onTerminalBinding, machineDisabled]);
 
   const boundsWarning = useMemo(
     () =>
@@ -595,6 +485,7 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
                 name: `${activeProfile.name} (${t("machine.profileCopySuffix")})`,
                 firmware: activeProfile.firmware,
                 connection: activeProfile.connection,
+                tool: activeProfile.tool,
                 port: activeProfile.port,
                 hostUrl: activeProfile.hostUrl,
                 networkPort: activeProfile.networkPort,
@@ -611,6 +502,12 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
       </div>
 
       <div className="machine-actions">
+
+        {sharedWarning ? (
+          <p className="machine-notice machine-notice--warning" role="alert">
+            {sharedWarning}
+          </p>
+        ) : null}
 
         {connected && driver.capabilities.emergencyStop ? (
           <button
@@ -756,27 +653,6 @@ export function MachinePanel({ job, onStatusChange }: MachinePanelProps) {
             <MachineSettingsPanel driver={driver} disabled={machineDisabled} />
           </>
         ) : null}
-
-        <p className="machine-actions__label">{t("machine.sectionConsole")}</p>
-        <div className="machine-console-send">
-          <Input
-            value={manualLine}
-            disabled={machineDisabled}
-            onChange={(e) => setManualLine(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !machineDisabled) {
-                void handleSendManual();
-              }
-            }}
-          />
-          <button type="button" onClick={() => void handleSendManual()} disabled={machineDisabled}>
-            {t("machine.send")}
-          </button>
-        </div>
-
-        <pre ref={consoleRef} className="machine-console">
-          {consoleLines.length > 0 ? consoleLines.join("\n") : t("machine.consoleEmpty")}
-        </pre>
       </div>
 
       {connectionModalOpen ? (

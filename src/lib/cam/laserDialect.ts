@@ -29,12 +29,20 @@ export interface LaserDialect {
   id: LaserDialectId;
   /** Commands emitted once, before any motion (laser guaranteed off). */
   programStart(): string[];
-  /** Rapid (laser-off) positioning move. */
-  travel(x: number, y: number, feed: number): string;
+  /**
+   * Rapid (laser-off) positioning move. `feed` is modal — pass `null` to omit
+   * the `F` word when the feed is unchanged from the previous move (shorter
+   * lines → higher sustainable line rate over a fixed-baud serial link).
+   */
+  travel(x: number, y: number, feed: number | null): string;
   /** Turn the beam on at the given normalized power. */
   laserOn(power01: number): string[];
-  /** Cutting/engraving move. May embed power (GRBL) or not (Klipper). */
-  engrave(x: number, y: number, feed: number, power01: number): string;
+  /**
+   * Cutting/engraving move. `feed` and `power01` are modal — pass `null` to omit
+   * the corresponding `F` / `S` word when it is unchanged (GRBL power is already
+   * set by `laserOn`, so callers normally pass `power01: null` here).
+   */
+  engrave(x: number, y: number, feed: number | null, power01: number | null): string;
   /** Turn the beam off between chains. */
   laserOff(): string[];
   /** Commands emitted once, at the end of the program (laser off + park). */
@@ -60,10 +68,13 @@ function grblDialect(cfg: LaserDialectConfig): LaserDialect {
   return {
     id: "grbl",
     programStart: () => [`${mode} S0`],
-    travel: (x, y, feed) => `G0 X${fmt(x)} Y${fmt(y)} F${feed}`,
+    travel: (x, y, feed) =>
+      `G0 X${fmt(x)} Y${fmt(y)}${feed !== null ? ` F${feed}` : ""}`,
     laserOn: (power01) => [`${mode} S${scale(power01)}`],
     engrave: (x, y, feed, power01) =>
-      `G1 X${fmt(x)} Y${fmt(y)} S${scale(power01)} F${feed}`,
+      `G1 X${fmt(x)} Y${fmt(y)}${power01 !== null ? ` S${scale(power01)}` : ""}${
+        feed !== null ? ` F${feed}` : ""
+      }`,
     laserOff: () => [`${mode} S0`],
     programEnd: (parkX, parkY) => ["M5", `G0 X${fmt(parkX)} Y${fmt(parkY)}`],
   };
@@ -78,9 +89,11 @@ function klipperDialect(): LaserDialect {
     // Klipper has no native laser mode and ignores inline `S` on G1, so power is
     // set once per chain via SET_PIN and moves carry no power word.
     programStart: () => [setPower(0)],
-    travel: (x, y, feed) => `G0 X${fmt(x)} Y${fmt(y)} F${feed}`,
+    travel: (x, y, feed) =>
+      `G0 X${fmt(x)} Y${fmt(y)}${feed !== null ? ` F${feed}` : ""}`,
     laserOn: (power01) => [setPower(power01)],
-    engrave: (x, y, feed) => `G1 X${fmt(x)} Y${fmt(y)} F${feed}`,
+    engrave: (x, y, feed, _power01) =>
+      `G1 X${fmt(x)} Y${fmt(y)}${feed !== null ? ` F${feed}` : ""}`,
     laserOff: () => [setPower(0)],
     programEnd: (parkX, parkY) => [setPower(0), `G0 X${fmt(parkX)} Y${fmt(parkY)}`],
   };

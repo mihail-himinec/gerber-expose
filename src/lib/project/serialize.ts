@@ -1,5 +1,11 @@
 import { DEFAULT_SAMPLE_ID, fetchSampleFiles, resolveSampleId } from "../gerber/loadSamples";
-import type { LaserProjectV1, ProjectSnapshotInput, ProjectSource } from "./types";
+import type {
+  LaserProjectV1,
+  OperationSessionState,
+  ProjectSnapshotInput,
+  ProjectSource,
+  SavedGcodeResult,
+} from "./types";
 import { PROJECT_FILE_VERSION } from "./types";
 
 export async function readFilesAsSource(files: File[]): Promise<ProjectSource> {
@@ -22,7 +28,24 @@ export async function filesFromProjectSource(source: ProjectSource): Promise<Fil
   );
 }
 
+function gcodeResultFor(op: OperationSessionState): SavedGcodeResult | undefined {
+  if (!op.job) {
+    return undefined;
+  }
+  return {
+    job: op.job,
+    engraveLineCount: op.engraveLineCount,
+    chainCount: op.chainCount,
+    ringCount: op.ringCount,
+    geometryFingerprint: op.geometryFingerprint,
+  };
+}
+
 export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV1 {
+  const exposureOp = input.operations.exposure;
+  const drillOp = input.operations.drill;
+  const outlineOp = input.operations.outline;
+
   const snapshot: LaserProjectV1 = {
     version: PROJECT_FILE_VERSION,
     source: input.source,
@@ -31,25 +54,42 @@ export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV
       visibleLayerIds: [...input.visibleLayerIds],
       selectedLayerId: input.selectedLayerId,
       layerOpacities: input.layerOpacities,
-      exposureLayerId: input.exposureLayerId,
+      exposureLayerId: exposureOp.layerId,
       displayUnit: input.displayUnit,
       gridStep: input.gridStep,
       gridStyle: input.gridStyle,
       flipHorizontal: input.flipHorizontal,
-      showHatch: input.showHatch,
+      showHatch: exposureOp.showHatch,
       viewerTool: input.viewerTool,
+      activeOperation: input.activeOperation,
     },
-    exposure: input.settings,
+    // Legacy mirror (exposure op) so older builds can still open the file.
+    exposure: exposureOp.settings,
+    operations: {
+      exposure: {
+        settings: exposureOp.settings,
+        layerId: exposureOp.layerId,
+        showHatch: exposureOp.showHatch,
+        gcode: gcodeResultFor(exposureOp),
+      },
+      drill: {
+        settings: drillOp.settings,
+        layerId: drillOp.layerId,
+        showHatch: drillOp.showHatch,
+        gcode: gcodeResultFor(drillOp),
+      },
+      outline: {
+        settings: outlineOp.settings,
+        layerId: outlineOp.layerId,
+        showHatch: outlineOp.showHatch,
+        gcode: gcodeResultFor(outlineOp),
+      },
+    },
   };
 
-  if (input.job) {
-    snapshot.gcode = {
-      job: input.job,
-      engraveLineCount: input.engraveLineCount,
-      chainCount: input.chainCount,
-      ringCount: input.ringCount,
-      geometryFingerprint: input.geometryFingerprint,
-    };
+  const exposureGcode = gcodeResultFor(exposureOp);
+  if (exposureGcode) {
+    snapshot.gcode = exposureGcode;
   }
 
   return snapshot;

@@ -39,6 +39,12 @@ const ERROR_MESSAGE_KEYS: Record<string, string> = {
   "Нет линий экспонирования — проверьте слой и параметры пятна/шага":
     "errors.noExposureLines",
   "No exposure lines — check layer and spot/pitch settings": "errors.noExposureLines",
+  "Нет отверстий в drill-слое": "errors.noDrillHits",
+  "No holes in drill layer": "errors.noDrillHits",
+  "Нет контура в outline-слое": "errors.noOutlineLoops",
+  "No outline loops in outline layer": "errors.noOutlineLoops",
+  "Не удалось построить траекторию контура": "errors.outlineToolpathFailed",
+  "Failed to build outline toolpath": "errors.outlineToolpathFailed",
   "Ошибка генерации G-кода": "errors.generateGcode",
   "G-code generation failed": "errors.generateGcode",
   "Invalid project file": "errors.loadProject",

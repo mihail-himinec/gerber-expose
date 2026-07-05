@@ -15,7 +15,13 @@ interface ExposureSimIslandProps {
   speed: number;
   engraveLengthMm: number;
   feedRate: number;
+  /** When set, overrides length/feed estimate (G-code timing model). */
+  simDurationSec?: number;
   showMinimap?: boolean;
+  /** When true, use drill-specific labels (toolbar, duration hint). */
+  isDrillMode?: boolean;
+  /** When true, use outline-cut labels (toolbar, duration hint). */
+  isOutlineMode?: boolean;
   disabled?: boolean;
   onPlayPause: () => void;
   onReset: () => void;
@@ -47,6 +53,9 @@ export const ExposureSimIsland = memo(
       speed,
       engraveLengthMm,
       feedRate,
+      simDurationSec: simDurationSecProp,
+      isDrillMode = false,
+      isOutlineMode = false,
       showMinimap = false,
       disabled = false,
       onPlayPause,
@@ -85,13 +94,23 @@ export const ExposureSimIsland = memo(
     }, [playing, progress]);
 
     const durationSec =
-      engraveLengthMm > 0 && feedRate > 0 ? (engraveLengthMm / feedRate) * 60 / speed : 0;
+      simDurationSecProp != null && simDurationSecProp > 0
+        ? simDurationSecProp / speed
+        : engraveLengthMm > 0 && feedRate > 0
+          ? ((engraveLengthMm / feedRate) * 60) / speed
+          : 0;
 
     return (
       <div
         className="viewer-island viewer-island--sim"
         role="toolbar"
-        aria-label={t("exposure.simToolbar")}
+        aria-label={t(
+          isOutlineMode
+            ? "exposure.simToolbarOutline"
+            : isDrillMode
+              ? "exposure.simToolbarDrill"
+              : "exposure.simToolbar",
+        )}
       >
         <button
           type="button"
@@ -150,7 +169,16 @@ export const ExposureSimIsland = memo(
           ))}
         </div>
 
-        <span className="viewer-island__sim-duration" title={t("exposure.simDurationHint")}>
+        <span
+          className="viewer-island__sim-duration"
+          title={t(
+            isOutlineMode
+              ? "exposure.simDurationHintOutline"
+              : isDrillMode
+                ? "exposure.simDurationHintDrill"
+                : "exposure.simDurationHint",
+          )}
+        >
           {formatSimDuration(durationSec)}
         </span>
 

@@ -81,6 +81,7 @@ export interface Messages {
     layersCount: string;
     resize: string;
     resizeWidth: string;
+    resizeHeight: string;
     showLayers: string;
     hideLayers: string;
     showProperties: string;
@@ -168,7 +169,24 @@ export interface Messages {
     summaryReady: string;
     summaryStale: string;
     summaryPitch: string;
+    summaryDrillDwell: string;
+    summaryMillDepth: string;
     summaryEngrave: string;
+    summaryHoles: string;
+    drillDwell: string;
+    drillModeHint: string;
+    drillToolLaser: string;
+    drillToolMill: string;
+    millToolDiameter: string;
+    drillOversizeWarn: string;
+    millSafeZ: string;
+    millCutDepth: string;
+    millCutDepthOutline: string;
+    millPeckDepth: string;
+    millPlungeFeed: string;
+    millSpindleRpm: string;
+    outputSettings: string;
+    spotDiameterDrill: string;
     summaryContours: string;
     summaryChains: string;
     summaryGcode: string;
@@ -182,7 +200,16 @@ export interface Messages {
     generatingGcode: string;
     exposureLines: string;
     simulate: string;
+    simulateDrill: string;
+    simulateOutline: string;
+    outlineModeHint: string;
+    outlineToolMill: string;
+    outlineOffset: string;
+    summaryOutlineSegments: string;
+    simToolbarOutline: string;
+    simDurationHintOutline: string;
     simToolbar: string;
+    simToolbarDrill: string;
     simPlay: string;
     simPause: string;
     simReset: string;
@@ -190,6 +217,7 @@ export interface Messages {
     simSpeed: string;
     simProgress: string;
     simDurationHint: string;
+    simDurationHintDrill: string;
     simMinimapShow: string;
     simMinimapHide: string;
   };
@@ -212,8 +240,15 @@ export interface Messages {
     expand: string;
     opacity: string;
   };
+  drill: {
+    title: string;
+  };
+  outline: {
+    title: string;
+  };
   machine: {
     title: string;
+    sharedProfileWarning: string;
     online: string;
     offline: string;
     comPort: string;
@@ -247,6 +282,8 @@ export interface Messages {
     sectionJog: string;
     sectionSettings: string;
     sectionConsole: string;
+    terminalCollapse: string;
+    terminalExpand: string;
     jogTitle: string;
     jogStep: string;
     jogFeed: string;
@@ -302,6 +339,11 @@ export interface Messages {
       moonraker: string;
     };
     profileFirmware: string;
+    profileTool: string;
+    tool: {
+      laser: string;
+      mill: string;
+    };
     profileConnection: string;
     connection: {
       serial: string;
@@ -345,6 +387,9 @@ export interface Messages {
     samplesNotFound: string;
     layerNotFound: string;
     noExposureLines: string;
+    noDrillHits: string;
+    noOutlineLoops: string;
+    outlineToolpathFailed: string;
     downloadGcode: string;
     loadProject: string;
     saveProject: string;

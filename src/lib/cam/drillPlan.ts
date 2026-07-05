@@ -1,0 +1,236 @@
+import type { PlotResult } from "@tracespace/core";
+import type { ImageTree } from "@tracespace/plotter";
+
+import type { Layer } from "../gerber/types";
+import type { SourceUnits } from "../gerber/sourceUnits";
+import { mmToSourceUnits, sourceUnitsToMm } from "../gerber/sourceUnits";
+
+import type { MachineTool } from "../machine/types";
+
+import type { DrillFitInfo, ExposurePlan } from "./exposure";
+import { jobOriginBoundsMm } from "./exposure";
+import { extractDrillHits, type DrillHit } from "./drillExtract";
+import { buildDrillGcodeFromHits, drillHitToCircleChain } from "./drillGcode";
+import { buildMillDrillGcodeFromHits } from "./millDrillGcode";
+import type { ExposureGcodeSettings } from "./gcode";
+import type { HatchSegment } from "./hatch";
+import type { EngraveChain } from "./serpentine";
+
+export interface DrillPlanSettings extends ExposureGcodeSettings {
+  /** Head that performs the drill pass — decides the postprocessor. */
+  tool: MachineTool;
+  drillDwellMs: number;
+  spotDiameterMm: number;
+  /** Mill-tool peck-drill params for the mill postprocessor. */
+  safeZMm?: number;
+  cutDepthMm?: number;
+  peckDepthMm?: number;
+  plungeFeedMm?: number;
+  toolDiameterMm?: number;
+  spindleRpm?: number;
+}
+
+type Point = [number, number];
+
+function hitsToMm(hits: DrillHit[], units: SourceUnits): DrillHit[] {
+  if (units === "mm") {
+    return hits;
+  }
+  return hits.map((hit) => ({
+    x: sourceUnitsToMm(hit.x, units),
+    y: sourceUnitsToMm(hit.y, units),
+    r: sourceUnitsToMm(hit.r, units),
+  }));
+}
+
+function flipYChains(chains: EngraveChain[]): EngraveChain[] {
+  return chains.map((chain) => ({
+    points: chain.points.map(([x, y]) => [x, -y] as Point),
+    kind: chain.kind,
+  }));
+}
+
+function orderHitsNearestNeighbor(hits: DrillHit[]): {
+  hits: DrillHit[];
+  travelSegments: HatchSegment[];
+} {
+  if (hits.length <= 1) {
+    return { hits: [...hits], travelSegments: [] };
+  }
+
+  const remaining = [...hits];
+  const ordered: DrillHit[] = [remaining.shift()!];
+  const travelSegments: HatchSegment[] = [];
+
+  while (remaining.length > 0) {
+    const last = ordered[ordered.length - 1];
+    let bestIndex = 0;
+    let bestDistance = Infinity;
+
+    for (let i = 0; i < remaining.length; i += 1) {
+      const hit = remaining[i];
+      const distance = Math.hypot(hit.x - last.x, hit.y - last.y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+
+    const next = remaining.splice(bestIndex, 1)[0];
+    if (Math.hypot(next.x - last.x, next.y - last.y) >= 1e-6) {
+      travelSegments.push({
+        x1: last.x,
+        y1: last.y,
+        x2: next.x,
+        y2: next.y,
+      });
+    }
+    ordered.push(next);
+  }
+
+  return { hits: ordered, travelSegments };
+}
+
+/** Laser drill preview: a burned disc at each hole (kind=bore). */
+function laserPreviewChains(hits: DrillHit[], spotRadius: number): EngraveChain[] {
+  return hits.map((hit) => {
+    const chain =
+      hit.r * 2 > spotRadius * 2.2
+        ? drillHitToCircleChain(hit, 24)
+        : drillHitToCircleChain({ ...hit, r: Math.max(hit.r, spotRadius * 0.35) }, 12);
+    return { ...chain, kind: "bore" };
+  });
+}
+
+/**
+ * Mill drill preview mirroring the postprocessor's real motion:
+ * - hole ≤ tool → straight plunge: a filled disc of the tool radius (kind=bore).
+ * - hole > tool → helical circle-milling: the tool-center circle of radius
+ *   `holeR − toolR` (kind=path), stroked with the tool diameter so the swept
+ *   ring reaches the hole edge.
+ */
+function millPreviewChains(hits: DrillHit[], toolRadius: number): EngraveChain[] {
+  return hits.map((hit) => {
+    if (hit.r > toolRadius + 1e-6) {
+      const chain = drillHitToCircleChain({ ...hit, r: hit.r - toolRadius }, 32);
+      return { ...chain, kind: "path" };
+    }
+    const chain = drillHitToCircleChain({ ...hit, r: toolRadius }, 24);
+    return { ...chain, kind: "bore" };
+  });
+}
+
+/** Compare each hole (mm) against the bit: smaller → oversized, wider → circle-milled. */
+function computeDrillFit(hitsMm: DrillHit[], toolDiameterMm: number): DrillFitInfo {
+  const toolR = Math.max(toolDiameterMm / 2, 0.005);
+  let minR = Infinity;
+  let maxR = 0;
+  let oversizedCount = 0;
+  let milledCount = 0;
+
+  for (const hit of hitsMm) {
+    minR = Math.min(minR, hit.r);
+    maxR = Math.max(maxR, hit.r);
+    if (hit.r <= toolR + 1e-3) {
+      if (hit.r < toolR - 1e-3) {
+        oversizedCount += 1;
+      }
+    } else {
+      milledCount += 1;
+    }
+  }
+
+  if (!Number.isFinite(minR)) {
+    minR = 0;
+  }
+
+  return {
+    toolDiameterMm,
+    minHoleMm: minR * 2,
+    maxHoleMm: maxR * 2,
+    holeCount: hitsMm.length,
+    oversizedCount,
+    milledCount,
+  };
+}
+
+function flipYSegments(segments: HatchSegment[]): HatchSegment[] {
+  return segments.map((segment) => ({
+    x1: segment.x1,
+    y1: -segment.y1,
+    x2: segment.x2,
+    y2: -segment.y2,
+  }));
+}
+
+export function planDrillFromLayer(
+  plotResult: PlotResult,
+  layerId: string,
+  layers: Layer[],
+  sourceUnits: SourceUnits,
+  settings: Partial<DrillPlanSettings>,
+): ExposurePlan {
+  const tree: ImageTree | undefined = plotResult.plotTreesById[layerId];
+  if (!tree) {
+    throw new Error("Слой не найден в plotResult");
+  }
+
+  const rawHits = extractDrillHits(tree);
+  if (rawHits.length === 0) {
+    throw new Error("Нет отверстий в drill-слое");
+  }
+
+  const spotMm = settings.spotDiameterMm ?? 0.1;
+  const spotRadius = mmToSourceUnits(spotMm, sourceUnits) / 2;
+  const toolDiameterMm = settings.toolDiameterMm ?? 0.8;
+  const toolRadiusSource = mmToSourceUnits(toolDiameterMm, sourceUnits) / 2;
+  const { hits, travelSegments } = orderHitsNearestNeighbor(rawHits);
+  const isMill = settings.tool === "mill";
+  const plotChains = isMill
+    ? millPreviewChains(hits, toolRadiusSource)
+    : laserPreviewChains(hits, spotRadius);
+  const displayChains = flipYChains(plotChains);
+  const originBounds = jobOriginBoundsMm(plotResult, layers, sourceUnits);
+  const hitsMm = hitsToMm(hits, sourceUnits);
+  const drillFit = isMill ? computeDrillFit(hitsMm, toolDiameterMm) : undefined;
+  const job = isMill
+      ? buildMillDrillGcodeFromHits(hitsMm, {
+          safeZMm: settings.safeZMm,
+          cutDepthMm: settings.cutDepthMm,
+          peckDepthMm: settings.peckDepthMm,
+          plungeFeedMm: settings.plungeFeedMm,
+          toolDiameterMm: settings.toolDiameterMm,
+          spindleRpm: settings.spindleRpm,
+          origin: settings.origin,
+          header: settings.header,
+          originBounds,
+        })
+      : buildDrillGcodeFromHits(hitsMm, {
+          ...settings,
+          spotDiameterMm: spotMm,
+          originBounds,
+        });
+
+  return {
+    toolpathChains: plotChains,
+    displayChains,
+    displayTraceStrokes: [],
+    travelDisplaySegments: flipYSegments(travelSegments),
+    engraveLineCount: hits.length,
+    job,
+    debug: {
+      sourceUnits,
+      pitchMm: 0,
+      pitchSource: 0,
+      maxLineMm: 0,
+      medianLineMm: 0,
+      concentricRegions: 0,
+      serpentineRegions: 0,
+      gapFillRegions: 0,
+      traceRegions: 0,
+      regionCount: hits.length,
+      ringCount: hits.length,
+    },
+    drillFit,
+  };
+}

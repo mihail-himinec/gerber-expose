@@ -14,8 +14,41 @@ export function isExposableLayer(layer: Layer): boolean {
   return EXPOSABLE_LAYER_TYPES.has(layer.type ?? "");
 }
 
+export function isDrillLayer(layer: Layer): boolean {
+  return layer.type === "drill";
+}
+
+export function isOutlineLayer(layer: Layer): boolean {
+  return layer.type === "outline";
+}
+
+/** Layers available in the G-code / exposure panel selector. */
+export function isGcodeLayer(layer: Layer): boolean {
+  return isExposableLayer(layer) || isDrillLayer(layer) || isOutlineLayer(layer);
+}
+
+export function outlineLayers(layers: Layer[]): Layer[] {
+  return layers.filter(isOutlineLayer);
+}
+
 export function exposableLayers(layers: Layer[]): Layer[] {
   return layers.filter(isExposableLayer);
+}
+
+export function gcodeLayers(layers: Layer[]): Layer[] {
+  return layers.filter(isGcodeLayer);
+}
+
+export function pickDefaultGcodeLayer(layers: Layer[]): string | null {
+  const copper = layers.find((layer) => layer.type === "copper");
+  if (copper) {
+    return copper.id;
+  }
+  const drill = layers.find((layer) => layer.type === "drill");
+  if (drill) {
+    return drill.id;
+  }
+  return gcodeLayers(layers)[0]?.id ?? null;
 }
 
 export function viewModeForLayerSide(layer: Layer): BoardViewMode | null {
@@ -108,8 +141,12 @@ export function exposureLayerMatchesView(
   }
 
   const layer = layers.find((item) => item.id === exposureLayerId);
-  if (!layer || !isExposableLayer(layer)) {
+  if (!layer || !isGcodeLayer(layer)) {
     return false;
+  }
+
+  if (isDrillLayer(layer)) {
+    return true;
   }
 
   if (layer.side === "all" || layer.side === null) {

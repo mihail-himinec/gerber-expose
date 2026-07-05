@@ -1,5 +1,7 @@
 export interface GcodeSimMap {
   lines: string[];
+  /** Raw `lines` index for each streamed line (matches GRBL stream filter). */
+  streamLineSourceIndices: number[];
   engraveLineIndices: ReadonlySet<number>;
   firstEngraveLine: number;
   lastEngraveLine: number;
@@ -16,6 +18,14 @@ function parseCoord(line: string, axis: "X" | "Y"): number | null {
 /** Map simulation progress (0–1 over G1 length) to a G-code line index. */
 export function buildGcodeSimMap(gcode: string): GcodeSimMap {
   const lines = gcode.split("\n");
+  const streamLineSourceIndices: number[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (trimmed.length > 0 && !trimmed.startsWith(";")) {
+      streamLineSourceIndices.push(i);
+    }
+  }
+
   let x = 0;
   let y = 0;
   let totalEngrave = 0;
@@ -83,6 +93,7 @@ export function buildGcodeSimMap(gcode: string): GcodeSimMap {
 
   return {
     lines,
+    streamLineSourceIndices,
     engraveLineIndices,
     firstEngraveLine,
     lastEngraveLine,
@@ -90,6 +101,44 @@ export function buildGcodeSimMap(gcode: string): GcodeSimMap {
     segmentProgressEnds,
     lineIndexAtProgress,
   };
+}
+
+/** Burn-trail progress (0–1) once `completedLines` G-code lines have been acknowledged. */
+export function engraveProgressAtLineCount(map: GcodeSimMap, completedLines: number): number {
+  if (completedLines <= 0 || map.segmentLineIndices.length === 0) {
+    return 0;
+  }
+
+  const streamIndex = Math.min(completedLines - 1, map.streamLineSourceIndices.length - 1);
+  if (streamIndex < 0) {
+    return 0;
+  }
+  const lineIndex = map.streamLineSourceIndices[streamIndex];
+  if (lineIndex < map.firstEngraveLine) {
+    return 0;
+  }
+  if (lineIndex >= map.lastEngraveLine) {
+    return 1;
+  }
+
+  let seg = 0;
+  for (let i = map.segmentLineIndices.length - 1; i >= 0; i -= 1) {
+    if (map.segmentLineIndices[i] <= lineIndex) {
+      seg = i;
+      break;
+    }
+  }
+
+  const segLine = map.segmentLineIndices[seg];
+  const endProgress = map.segmentProgressEnds[seg];
+  const startProgress = seg > 0 ? map.segmentProgressEnds[seg - 1] : 0;
+  const nextLine =
+    seg + 1 < map.segmentLineIndices.length
+      ? map.segmentLineIndices[seg + 1]
+      : map.lastEngraveLine + 1;
+  const span = Math.max(1, nextLine - segLine);
+  const u = (lineIndex - segLine + 1) / span;
+  return startProgress + (endProgress - startProgress) * Math.min(1, Math.max(0, u));
 }
 
 export function gcodeLineKind(line: string): "setup" | "travel" | "engrave" | "laser" | "other" {

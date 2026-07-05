@@ -1,10 +1,17 @@
-import type { MachineConnectionKind, MachineConnectOptions, MachineFirmware } from "./types";
+import type {
+  MachineConnectionKind,
+  MachineConnectOptions,
+  MachineFirmware,
+  MachineTool,
+} from "./types";
 
 export interface MachineProfile {
   id: string;
   name: string;
   firmware: MachineFirmware;
   connection: MachineConnectionKind;
+  /** Physical head: laser exposes copper, mill drills/cuts with a spindle + Z. */
+  tool: MachineTool;
   /** Serial port name (USB / Bluetooth). */
   port: string;
   /** Network address: Moonraker URL (`http://…`) or GRBL Wi‑Fi host. */
@@ -16,9 +23,16 @@ export interface MachineProfile {
   workHeightMm: number;
 }
 
+/** CAM operation that a machine profile can be assigned to. */
+export type OperationKind = "exposure" | "drill" | "outline";
+
+export const OPERATION_KINDS: OperationKind[] = ["exposure", "drill", "outline"];
+
 export interface MachineProfilesData {
   version: 2;
   activeId: string;
+  /** Which profile drives each operation (exposure = laser, drill = mill). */
+  assignments: Record<OperationKind, string>;
   profiles: MachineProfile[];
 }
 
@@ -33,6 +47,7 @@ export function createMachineProfile(
     id: crypto.randomUUID(),
     firmware,
     connection: partial.connection ?? (firmware === "moonraker" ? "network" : "serial"),
+    tool: partial.tool ?? "laser",
     port: "",
     hostUrl: "",
     networkPort: DEFAULT_GRBL_NETWORK_PORT,

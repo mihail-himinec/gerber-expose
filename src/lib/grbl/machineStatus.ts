@@ -1,7 +1,11 @@
+import type { MachineTool } from "../machine/types";
+
 export interface MachineStatusSnapshot {
   connected: boolean;
   port: string;
   baud: number;
+  /** Active profile head — laser exposes, mill drills. Drives the drill-pass postprocessor. */
+  tool: MachineTool;
   grblState: string | null;
   streaming: boolean;
   progressSent: number;
@@ -16,6 +20,7 @@ export const DEFAULT_MACHINE_STATUS: MachineStatusSnapshot = {
   connected: false,
   port: "",
   baud: 115200,
+  tool: "laser",
   grblState: null,
   streaming: false,
   progressSent: 0,

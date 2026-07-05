@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -85,7 +85,6 @@ impl Transport for TcpTransport {
     }
 
     fn timeout(&self) -> Duration {
-        // The socket already tracks its read timeout; no need to mirror it.
         self.stream
             .read_timeout()
             .ok()
@@ -103,29 +102,50 @@ fn is_timeout(err: &io::Error) -> bool {
     )
 }
 
-struct GrblConnection {
-    transport: Option<Box<dyn Transport>>,
+/// Tauri event names only allow alphanumeric, `-`, `/`, `:`, `_`.
+/// Port names on macOS contain dots (e.g. `/dev/cu.usbmodem14201`) so we
+/// replace any disallowed character with `_`.
+fn sanitize_event_handle(handle: &str) -> String {
+    handle
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '/' || c == ':' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+struct ConnectionSlot {
+    transport: Box<dyn Transport>,
+    abort_stream: Arc<AtomicBool>,
+    pause_stream: Arc<AtomicBool>,
+    streaming_active: Arc<AtomicBool>,
+    last_wco: Option<[f64; 3]>,
+}
+
+/// Each slot has its own Mutex so I/O on one port never blocks another.
+/// The outer HashMap is only locked briefly for slot lookup/insert/remove.
+pub struct GrblState {
+    slots: Mutex<HashMap<String, Arc<Mutex<ConnectionSlot>>>>,
 }
 
 impl Default for GrblState {
     fn default() -> Self {
         Self {
-            connection: Arc::new(Mutex::new(GrblConnection { transport: None })),
-            abort_stream: Arc::new(AtomicBool::new(false)),
-            pause_stream: Arc::new(AtomicBool::new(false)),
+            slots: Mutex::new(HashMap::new()),
         }
     }
 }
 
-pub struct GrblState {
-    connection: Arc<Mutex<GrblConnection>>,
-    abort_stream: Arc<AtomicBool>,
-    pause_stream: Arc<AtomicBool>,
-}
-
 impl GrblState {
-    fn connection(&self) -> Arc<Mutex<GrblConnection>> {
-        self.connection.clone()
+    fn get_slot(&self, handle: &str) -> Result<Arc<Mutex<ConnectionSlot>>, String> {
+        let map = self.slots.lock().map_err(|_| "lock poisoned".to_string())?;
+        map.get(handle)
+            .cloned()
+            .ok_or_else(|| "Not connected".to_string())
     }
 }
 
@@ -152,34 +172,46 @@ pub fn list_serial_ports() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-pub fn grbl_connect(port: String, baud: u32, state: State<'_, GrblState>) -> Result<(), String> {
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
+pub fn grbl_connect(
+    handle: String,
+    port: String,
+    baud: u32,
+    state: State<'_, GrblState>,
+) -> Result<(), String> {
+    let mut map = state.slots.lock().map_err(|_| "lock poisoned".to_string())?;
 
-    if connection.transport.is_some() {
+    if map.contains_key(&handle) {
         return Err("Already connected".into());
     }
 
-    let serial = serialport::new(port, baud)
+    let serial = serialport::new(&port, baud)
         .timeout(DEFAULT_IO_TIMEOUT)
         .open()
         .map_err(|err| err.to_string())?;
 
-    connection.transport = Some(Box::new(SerialTransport { port: serial }));
-    reset_wco_cache();
+    map.insert(
+        handle,
+        Arc::new(Mutex::new(ConnectionSlot {
+            transport: Box::new(SerialTransport { port: serial }),
+            abort_stream: Arc::new(AtomicBool::new(false)),
+            pause_stream: Arc::new(AtomicBool::new(false)),
+            streaming_active: Arc::new(AtomicBool::new(false)),
+            last_wco: None,
+        })),
+    );
     Ok(())
 }
 
 #[tauri::command]
-pub fn grbl_connect_tcp(host: String, port: u16, state: State<'_, GrblState>) -> Result<(), String> {
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
+pub fn grbl_connect_tcp(
+    handle: String,
+    host: String,
+    port: u16,
+    state: State<'_, GrblState>,
+) -> Result<(), String> {
+    let mut map = state.slots.lock().map_err(|_| "lock poisoned".to_string())?;
 
-    if connection.transport.is_some() {
+    if map.contains_key(&handle) {
         return Err("Already connected".into());
     }
 
@@ -197,69 +229,82 @@ pub fn grbl_connect_tcp(host: String, port: u16, state: State<'_, GrblState>) ->
         .map_err(|err| err.to_string())?;
     let _ = stream.set_nodelay(true);
 
-    connection.transport = Some(Box::new(TcpTransport { stream }));
-    reset_wco_cache();
+    map.insert(
+        handle,
+        Arc::new(Mutex::new(ConnectionSlot {
+            transport: Box::new(TcpTransport { stream }),
+            abort_stream: Arc::new(AtomicBool::new(false)),
+            pause_stream: Arc::new(AtomicBool::new(false)),
+            streaming_active: Arc::new(AtomicBool::new(false)),
+            last_wco: None,
+        })),
+    );
     Ok(())
 }
 
 #[tauri::command]
-pub fn grbl_disconnect(state: State<'_, GrblState>) -> Result<(), String> {
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    connection.transport = None;
+pub fn grbl_disconnect(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+    let mut map = state.slots.lock().map_err(|_| "lock poisoned".to_string())?;
+    map.remove(&handle);
     Ok(())
 }
 
 #[tauri::command]
-pub fn grbl_is_connected(state: State<'_, GrblState>) -> Result<bool, String> {
-    let connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    Ok(connection.transport.is_some())
+pub fn grbl_is_connected(handle: String, state: State<'_, GrblState>) -> Result<bool, String> {
+    let map = state.slots.lock().map_err(|_| "lock poisoned".to_string())?;
+    Ok(map.contains_key(&handle))
 }
 
 #[tauri::command]
 pub async fn grbl_send(
+    handle: String,
     line: String,
     wait_for_ok: bool,
     app: AppHandle,
     state: State<'_, GrblState>,
 ) -> Result<String, String> {
-    let connection = state.connection();
-    spawn_blocking(move || grbl_send_blocking(line, wait_for_ok, app, connection))
-        .await
-        .map_err(|err| err.to_string())?
+    let slot = state.get_slot(&handle)?;
+    let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
+    spawn_blocking(move || {
+        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        drain_input(guard.transport.as_mut(), 30);
+        write_line(guard.transport.as_mut(), &line)?;
+        let _ = app.emit(&event_name, format!("> {}", line));
+        if !wait_for_ok {
+            return Ok(String::new());
+        }
+        read_until_ok_or_error(guard.transport.as_mut(), &app, &event_name)
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn grbl_soft_reset(state: State<'_, GrblState>) -> Result<(), String> {
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    let transport = connection
-        .transport
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?;
-
-    write_realtime(transport.as_mut(), 0x18)?;
+pub fn grbl_soft_reset(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+    let slot = state.get_slot(&handle)?;
+    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    write_realtime(guard.transport.as_mut(), 0x18)?;
     thread::sleep(Duration::from_millis(500));
     Ok(())
 }
 
 #[tauri::command]
-pub async fn grbl_query_status(state: State<'_, GrblState>) -> Result<GrblStatus, String> {
-    let connection = state.connection();
+pub async fn grbl_query_status(
+    handle: String,
+    state: State<'_, GrblState>,
+) -> Result<GrblStatus, String> {
+    let slot = state.get_slot(&handle)?;
     spawn_blocking(move || {
-        let mut guard = connection.lock().map_err(|_| "lock poisoned".to_string())?;
-        let transport = guard
-            .transport
-            .as_mut()
-            .ok_or_else(|| "Not connected".to_string())?;
-        query_status_blocking(transport.as_mut())
+        // Check streaming_active before locking the slot to avoid blocking.
+        let streaming = {
+            let guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+            guard.streaming_active.load(Ordering::SeqCst)
+        };
+        if streaming {
+            return Err("Status query skipped during stream".into());
+        }
+        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        query_status_blocking(&mut guard)
     })
     .await
     .map_err(|err| err.to_string())?
@@ -267,12 +312,24 @@ pub async fn grbl_query_status(state: State<'_, GrblState>) -> Result<GrblStatus
 
 #[tauri::command]
 pub async fn grbl_stream_gcode(
+    handle: String,
     gcode: String,
     app: AppHandle,
     state: State<'_, GrblState>,
 ) -> Result<(), String> {
-    state.abort_stream.store(false, Ordering::SeqCst);
-    state.pause_stream.store(false, Ordering::SeqCst);
+    let slot = state.get_slot(&handle)?;
+
+    let (abort, pause, streaming) = {
+        let guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        guard.abort_stream.store(false, Ordering::SeqCst);
+        guard.pause_stream.store(false, Ordering::SeqCst);
+        guard.streaming_active.store(true, Ordering::SeqCst);
+        (
+            Arc::clone(&guard.abort_stream),
+            Arc::clone(&guard.pause_stream),
+            Arc::clone(&guard.streaming_active),
+        )
+    };
 
     let lines: Vec<String> = gcode
         .lines()
@@ -282,192 +339,132 @@ pub async fn grbl_stream_gcode(
         .collect();
 
     let total = lines.len();
-    let connection = state.connection();
-    let abort = Arc::clone(&state.abort_stream);
-    let pause = Arc::clone(&state.pause_stream);
+    let handle_clone = handle.clone();
 
-    spawn_blocking(move || stream_lines(lines, total, app, connection, abort, pause))
-        .await
-        .map_err(|err| err.to_string())?
+    spawn_blocking(move || {
+        let result = stream_lines(lines, total, &handle_clone, app, slot, abort, pause);
+        streaming.store(false, Ordering::SeqCst);
+        result
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn grbl_abort_stream(state: State<'_, GrblState>) -> Result<(), String> {
-    state.abort_stream.store(true, Ordering::SeqCst);
-    state.pause_stream.store(false, Ordering::SeqCst);
-
-    // Soft-reset clears any feed-hold and guarantees motion + laser are off,
-    // so Stop is always a safe full halt regardless of run/paused state.
-    soft_reset(&state.connection);
+pub fn grbl_abort_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+    let slot = state.get_slot(&handle)?;
+    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    guard.abort_stream.store(true, Ordering::SeqCst);
+    guard.pause_stream.store(false, Ordering::SeqCst);
+    write_realtime(guard.transport.as_mut(), 0x18)?;
     Ok(())
 }
 
 /// Feed-hold the active stream (`!`). In laser mode GRBL also disables the beam
 /// while held. The streaming loop stops pushing new lines until resume.
 #[tauri::command]
-pub fn grbl_pause_stream(state: State<'_, GrblState>) -> Result<(), String> {
-    state.pause_stream.store(true, Ordering::SeqCst);
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    let transport = connection
-        .transport
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?;
-    write_realtime(transport.as_mut(), 0x21)
+pub fn grbl_pause_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+    let slot = state.get_slot(&handle)?;
+    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    guard.pause_stream.store(true, Ordering::SeqCst);
+    write_realtime(guard.transport.as_mut(), 0x21)
 }
 
 /// Resume a feed-held stream (`~`).
 #[tauri::command]
-pub fn grbl_resume_stream(state: State<'_, GrblState>) -> Result<(), String> {
-    state.pause_stream.store(false, Ordering::SeqCst);
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    let transport = connection
-        .transport
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?;
-    write_realtime(transport.as_mut(), 0x7e)
+pub fn grbl_resume_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+    let slot = state.get_slot(&handle)?;
+    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    guard.pause_stream.store(false, Ordering::SeqCst);
+    write_realtime(guard.transport.as_mut(), 0x7e)
 }
 
 #[tauri::command]
 pub async fn grbl_send_collect(
+    handle: String,
     line: String,
     app: AppHandle,
     state: State<'_, GrblState>,
 ) -> Result<Vec<String>, String> {
-    let connection = state.connection();
-    spawn_blocking(move || grbl_send_collect_blocking(line, app, connection))
-        .await
-        .map_err(|err| err.to_string())?
+    let slot = state.get_slot(&handle)?;
+    let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
+    spawn_blocking(move || {
+        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        drain_input(guard.transport.as_mut(), 30);
+        write_line(guard.transport.as_mut(), &line)?;
+        let _ = app.emit(&event_name, format!("> {}", line));
+        read_until_ok_or_error_collect(guard.transport.as_mut(), &app, &event_name)
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
-pub fn grbl_realtime(byte: u8, state: State<'_, GrblState>) -> Result<(), String> {
-    let mut connection = state
-        .connection
-        .lock()
-        .map_err(|_| "lock poisoned".to_string())?;
-    let transport = connection
-        .transport
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?;
-
-    write_realtime(transport.as_mut(), byte)
-}
-
-fn grbl_send_blocking(
-    line: String,
-    wait_for_ok: bool,
-    app: AppHandle,
-    connection: Arc<Mutex<GrblConnection>>,
-) -> Result<String, String> {
-    let mut guard = connection.lock().map_err(|_| "lock poisoned".to_string())?;
-    let transport = guard
-        .transport
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?
-        .as_mut();
-
-    drain_input(transport, 30);
-    write_line(transport, &line)?;
-    let _ = app.emit("grbl-line", format!("> {}", line));
-
-    if !wait_for_ok {
-        return Ok(String::new());
-    }
-
-    read_until_ok_or_error(transport, &app)
-}
-
-fn grbl_send_collect_blocking(
-    line: String,
-    app: AppHandle,
-    connection: Arc<Mutex<GrblConnection>>,
-) -> Result<Vec<String>, String> {
-    let mut guard = connection.lock().map_err(|_| "lock poisoned".to_string())?;
-    let transport = guard
-        .transport
-        .as_mut()
-        .ok_or_else(|| "Not connected".to_string())?
-        .as_mut();
-
-    drain_input(transport, 30);
-    write_line(transport, &line)?;
-    let _ = app.emit("grbl-line", format!("> {}", line));
-    read_until_ok_or_error_collect(transport, &app)
+pub fn grbl_realtime(handle: String, byte: u8, state: State<'_, GrblState>) -> Result<(), String> {
+    let slot = state.get_slot(&handle)?;
+    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    write_realtime(guard.transport.as_mut(), byte)
 }
 
 /// Character-counting streamer: keep GRBL's RX buffer filled with as many lines
 /// as fit in `RX_BUFFER_LIMIT`, then free space as each `ok`/`error` arrives.
-/// The connection lock is held only for short writes/reads so realtime control
+/// The slot mutex is held only for short writes/reads so realtime control
 /// (`!` pause, `~` resume, `?` status) can interleave at any time.
 fn stream_lines(
     lines: Vec<String>,
     total: usize,
+    handle: &str,
     app: AppHandle,
-    connection: Arc<Mutex<GrblConnection>>,
+    slot: Arc<Mutex<ConnectionSlot>>,
     abort: Arc<AtomicBool>,
     pause: Arc<AtomicBool>,
 ) -> Result<(), String> {
     const ACK_TIMEOUT: Duration = Duration::from_secs(10);
+    // Cap progress events to ~20 Hz so a fast job cannot flood the IPC bridge.
+    const PROGRESS_INTERVAL: Duration = Duration::from_millis(50);
 
-    let mut next = 0usize; // index of the next line to send
-    let mut completed = 0usize; // lines acknowledged with ok
-    // Bytes (and text) of lines sent but not yet acknowledged, oldest first.
+    let line_event = format!("grbl-line:{}", sanitize_event_handle(handle));
+    let progress_event = format!("grbl-stream-progress:{}", sanitize_event_handle(handle));
+
+    let mut next = 0usize;
+    let mut completed = 0usize;
     let mut inflight: VecDeque<(usize, String)> = VecDeque::new();
     let mut buffered = 0usize;
     let mut last_data = Instant::now();
+    let mut last_progress = Instant::now() - PROGRESS_INTERVAL;
 
     while completed < total {
         if abort.load(Ordering::SeqCst) {
-            soft_reset(&connection);
+            let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+            let _ = write_realtime(guard.transport.as_mut(), 0x18);
             return Err("Stream aborted".into());
         }
 
-        // Fill the RX buffer with as many lines as fit. While paused we stop
-        // feeding new lines (feed-hold pauses motion) but keep draining acks.
         if !pause.load(Ordering::SeqCst) {
             while next < total {
-                let bytes = lines[next].len() + 1; // line + '\n'
-                // Leave room unless nothing is in flight (avoid deadlock on a
-                // single oversized line).
+                let bytes = lines[next].len() + 1;
                 if !inflight.is_empty() && buffered + bytes > RX_BUFFER_LIMIT {
                     break;
                 }
                 {
-                    let mut guard =
-                        connection.lock().map_err(|_| "lock poisoned".to_string())?;
-                    let transport = guard
-                        .transport
-                        .as_mut()
-                        .ok_or_else(|| "Not connected".to_string())?
-                        .as_mut();
-                    write_stream_line(transport, &lines[next])?;
-                    let _ = app.emit("grbl-line", format!("> {}", lines[next]));
+                    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+                    write_stream_line(guard.transport.as_mut(), &lines[next])?;
                 }
+                // Echo sent lines for the console. The frontend appends imperatively
+                // (no React state) so this does not freeze the UI like before.
+                let _ = app.emit(&line_event, format!("> {}", lines[next]));
                 buffered += bytes;
                 inflight.push_back((bytes, lines[next].clone()));
                 next += 1;
             }
         }
 
-        // Drain one response (short, lock-released read).
         let line = {
-            let mut guard = connection.lock().map_err(|_| "lock poisoned".to_string())?;
-            let transport = guard
-                .transport
-                .as_mut()
-                .ok_or_else(|| "Not connected".to_string())?
-                .as_mut();
-            read_line(transport, Duration::from_millis(80))?
+            let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+            read_line(guard.transport.as_mut(), Duration::from_millis(80))?
         };
 
         if line.is_empty() {
-            // GRBL withholds acks while feed-held; don't time out then.
             if pause.load(Ordering::SeqCst) {
                 last_data = Instant::now();
             } else if last_data.elapsed() > ACK_TIMEOUT {
@@ -477,10 +474,11 @@ fn stream_lines(
         }
 
         last_data = Instant::now();
-        let _ = app.emit("grbl-line", line.clone());
 
         if line.starts_with("error:") {
-            soft_reset(&connection); // halt motion still buffered in GRBL
+            let _ = app.emit(&line_event, line.clone());
+            let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+            let _ = write_realtime(guard.transport.as_mut(), 0x18);
             return Err(line);
         }
 
@@ -488,28 +486,28 @@ fn stream_lines(
             if let Some((bytes, text)) = inflight.pop_front() {
                 buffered = buffered.saturating_sub(bytes);
                 completed += 1;
-                let progress = StreamProgress {
-                    sent: completed,
-                    total,
-                    line: text,
-                    response: Some(if line.len() > 2 { line } else { "ok".into() }),
-                };
-                let _ = app.emit("grbl-stream-progress", progress);
+                // Throttle progress to ~20 Hz, but always emit the final line so
+                // the UI settles on 100%. Plain "ok" acks are never emitted as
+                // console lines (they are the bulk of the traffic).
+                if completed == total || last_progress.elapsed() >= PROGRESS_INTERVAL {
+                    last_progress = Instant::now();
+                    let progress = StreamProgress {
+                        sent: completed,
+                        total,
+                        line: text,
+                        response: Some(if line.len() > 2 { line } else { "ok".into() }),
+                    };
+                    let _ = app.emit(&progress_event, progress);
+                }
             }
+        } else {
+            // Non-ack lines (alarms, `[...]` pushes, `<...>` status) are rare and
+            // informative, so surface them to the console.
+            let _ = app.emit(&line_event, line.clone());
         }
-        // Other lines (status reports, pushes) are forwarded but not counted.
     }
 
     Ok(())
-}
-
-/// Best-effort realtime soft-reset (0x18) to halt buffered motion + laser.
-fn soft_reset(connection: &Arc<Mutex<GrblConnection>>) {
-    if let Ok(mut guard) = connection.lock() {
-        if let Some(transport) = guard.transport.as_mut() {
-            let _ = write_realtime(transport.as_mut(), 0x18);
-        }
-    }
 }
 
 fn write_line(transport: &mut dyn Transport, line: &str) -> Result<(), String> {
@@ -522,12 +520,20 @@ fn write_line(transport: &mut dyn Transport, line: &str) -> Result<(), String> {
 
 /// Streaming write — terminates with a single `\n` so the byte count matches
 /// `RX_BUFFER_LIMIT` accounting exactly (GRBL counts every received byte).
+///
+/// Deliberately does NOT flush: on a serial port `flush()` maps to `tcdrain`,
+/// which blocks until every byte has physically left the wire (~2.4 ms per line
+/// at 115200 baud). Draining after every line serializes transmission with our
+/// read/processing so the wire sits idle between lines, GRBL's planner starves
+/// and the machine decelerates to a stop between segments (moving far slower
+/// than the commanded feed). Writing to the OS TX buffer and letting it
+/// transmit in the background keeps GRBL's RX buffer full; the `ok` handshake
+/// still guarantees every line was received before the job completes.
 fn write_stream_line(transport: &mut dyn Transport, line: &str) -> Result<(), String> {
     let payload = format!("{line}\n");
     transport
         .write_all(payload.as_bytes())
-        .map_err(|err| err.to_string())?;
-    transport.flush().map_err(|err| err.to_string())
+        .map_err(|err| err.to_string())
 }
 
 fn write_realtime(transport: &mut dyn Transport, byte: u8) -> Result<(), String> {
@@ -549,14 +555,14 @@ fn drain_input(transport: &mut dyn Transport, max_ms: u64) {
     }
 }
 
-fn query_status_blocking(transport: &mut dyn Transport) -> Result<GrblStatus, String> {
-    drain_input(transport, 50);
-    write_realtime(transport, b'?')?;
+fn query_status_blocking(slot: &mut ConnectionSlot) -> Result<GrblStatus, String> {
+    drain_input(slot.transport.as_mut(), 50);
+    write_realtime(slot.transport.as_mut(), b'?')?;
 
     for _ in 0..STATUS_READ_ATTEMPTS {
-        let line = read_line(transport, Duration::from_millis(250))?;
+        let line = read_line(slot.transport.as_mut(), Duration::from_millis(250))?;
         if line.contains('<') {
-            let status = parse_status(&line);
+            let status = parse_status(&line, &mut slot.last_wco);
             if !status.state.is_empty() && status.state != "Unknown" {
                 return Ok(status);
             }
@@ -566,8 +572,12 @@ fn query_status_blocking(transport: &mut dyn Transport) -> Result<GrblStatus, St
     Err("GRBL status query timeout".into())
 }
 
-fn read_until_ok_or_error(transport: &mut dyn Transport, app: &AppHandle) -> Result<String, String> {
-    let lines = read_until_ok_or_error_collect(transport, app)?;
+fn read_until_ok_or_error(
+    transport: &mut dyn Transport,
+    app: &AppHandle,
+    event_name: &str,
+) -> Result<String, String> {
+    let lines = read_until_ok_or_error_collect(transport, app, event_name)?;
     Ok(lines
         .last()
         .cloned()
@@ -577,6 +587,7 @@ fn read_until_ok_or_error(transport: &mut dyn Transport, app: &AppHandle) -> Res
 fn read_until_ok_or_error_collect(
     transport: &mut dyn Transport,
     app: &AppHandle,
+    event_name: &str,
 ) -> Result<Vec<String>, String> {
     let mut collected = Vec::new();
     let mut empty_reads = 0u32;
@@ -592,7 +603,7 @@ fn read_until_ok_or_error_collect(
         }
 
         empty_reads = 0;
-        let _ = app.emit("grbl-line", line.clone());
+        let _ = app.emit(event_name, line.clone());
 
         if line.starts_with("ok") {
             if line.len() > 2 {
@@ -641,7 +652,7 @@ fn read_line(transport: &mut dyn Transport, timeout: Duration) -> Result<String,
     Ok(collected.trim().to_string())
 }
 
-fn parse_status(raw: &str) -> GrblStatus {
+fn parse_status(raw: &str, wco_cache: &mut Option<[f64; 3]>) -> GrblStatus {
     let start = raw.find('<').unwrap_or(0);
     let end = raw.rfind('>').map(|index| index + 1).unwrap_or(raw.len());
     let slice = &raw[start..end];
@@ -663,16 +674,12 @@ fn parse_status(raw: &str) -> GrblStatus {
         }
     }
 
-    // GRBL ($10=1) reports MPos plus WCO (the latter only intermittently). Cache
-    // the last WCO so we can derive WPos = MPos − WCO on reports that omit it.
     if let Some(offset) = wco {
-        if let Ok(mut cached) = LAST_WCO.lock() {
-            *cached = Some(offset);
-        }
+        *wco_cache = Some(offset);
     }
     if wpos.is_none() {
         if let Some(m) = mpos {
-            let offset = wco.or_else(|| LAST_WCO.lock().ok().and_then(|cached| *cached));
+            let offset = wco.or(*wco_cache);
             if let Some(o) = offset {
                 wpos = Some([m[0] - o[0], m[1] - o[1], m[2] - o[2]]);
             }
@@ -680,16 +687,6 @@ fn parse_status(raw: &str) -> GrblStatus {
     }
 
     GrblStatus { state, mpos, wpos }
-}
-
-/// Last work-coordinate offset (WCO) seen on the active connection, used to
-/// derive WPos when GRBL reports only MPos.
-static LAST_WCO: Mutex<Option<[f64; 3]>> = Mutex::new(None);
-
-fn reset_wco_cache() {
-    if let Ok(mut cached) = LAST_WCO.lock() {
-        *cached = None;
-    }
 }
 
 fn parse_coords(raw: &str) -> Option<[f64; 3]> {

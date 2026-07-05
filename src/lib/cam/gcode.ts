@@ -116,6 +116,16 @@ export function buildExposureGcodeFromChains(
 
   let segmentCount = 0;
   const lines: string[] = [...cfg.header, ...dialect.programStart()];
+  // F is modal in GRBL — omit the word when unchanged to shorten lines (~2× on
+  // engrave segments) and raise the sustainable line rate at 115200 baud.
+  let lastFeed: number | null = null;
+  const feedWord = (feed: number): number | null => {
+    if (lastFeed === feed) {
+      return null;
+    }
+    lastFeed = feed;
+    return feed;
+  };
 
   for (const chain of chains) {
     if (chain.points.length < 2) {
@@ -123,13 +133,14 @@ export function buildExposureGcodeFromChains(
     }
 
     const [sx, sy] = chain.points[0];
-    lines.push(dialect.travel(sx + offsetX, sy + offsetY, cfg.travelFeed));
+    lines.push(dialect.travel(sx + offsetX, sy + offsetY, feedWord(cfg.travelFeed)));
     lines.push(...dialect.laserOn(power01));
 
     for (let i = 1; i < chain.points.length; i += 1) {
       const [x, y] = chain.points[i];
       segmentCount += 1;
-      lines.push(dialect.engrave(x + offsetX, y + offsetY, cfg.feedRate, power01));
+      // Power was set by laserOn; S on every G1 is redundant (and costly on serial).
+      lines.push(dialect.engrave(x + offsetX, y + offsetY, feedWord(cfg.feedRate), null));
     }
 
     lines.push(...dialect.laserOff());
@@ -187,4 +198,16 @@ function fmt(value: number): string {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+/** Non-empty, non-comment lines — matches `grbl_stream_gcode` filtering in Rust. */
+export function countStreamLines(gcode: string): number {
+  let count = 0;
+  for (const raw of gcode.split("\n")) {
+    const line = raw.trim();
+    if (line.length > 0 && !line.startsWith(";")) {
+      count += 1;
+    }
+  }
+  return count;
 }

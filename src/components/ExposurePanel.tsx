@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { ExposurePlanSettings } from "../lib/cam/exposure";
+import type { DrillFitInfo, ExposurePlanSettings } from "../lib/cam/exposure";
 import type { GcodeJob } from "../lib/cam/gcode";
 import { exposureLayerLabel } from "../lib/gerber/exposureLayer";
 import {
@@ -17,6 +17,7 @@ import { PROCESS_MODES, PROCESS_MODE_I18N_KEY } from "../lib/cam/processMode";
 import { LASER_DIALECTS, isLaserDialect } from "../lib/cam/laserDialect";
 import { formatCount } from "../lib/formatCount";
 import type { Layer } from "../lib/gerber/types";
+import type { MachineTool } from "../lib/machine/types";
 import { useI18n } from "../i18n";
 import { GcodeViewerModal } from "./GcodeViewerModal";
 import { Checkbox, Field, Input, Select } from "./ui/FormControls";
@@ -30,6 +31,12 @@ interface ExposurePanelProps {
   effectivePitchMm: number;
   exposureLayers: Layer[];
   exposureLayerId: string | null;
+  isDrillMode?: boolean;
+  isOutlineMode?: boolean;
+  /** Active machine head — decides laser-dwell vs mill peck drill params. */
+  drillTool?: MachineTool;
+  /** Mill bit-vs-hole size check (null unless a mill drill plan was generated). */
+  drillFit?: DrillFitInfo | null;
   onExposureLayerChange: (layerId: string) => void;
   onChange: (settings: Partial<ExposurePlanSettings>) => void;
   onGenerate: () => void;
@@ -54,6 +61,10 @@ export function ExposurePanel({
   effectivePitchMm,
   exposureLayers,
   exposureLayerId,
+  isDrillMode = false,
+  isOutlineMode = false,
+  drillTool = "laser",
+  drillFit = null,
   onExposureLayerChange,
   onChange,
   onGenerate,
@@ -70,48 +81,71 @@ export function ExposurePanel({
 }: ExposurePanelProps) {
   const { t, locale } = useI18n();
   const [gcodeViewerOpen, setGcodeViewerOpen] = useState(false);
+  const [outputsOpen, setOutputsOpen] = useState(false);
   const hasResult = job !== null || engraveLineCount > 0;
   const generateBusy = generating || (previewStale && hasResult);
+  const isMillDrill = isDrillMode && drillTool === "mill";
+  const isMillOutline = isOutlineMode;
+  const isMillCut = isMillDrill || isMillOutline;
+  const isCamOp = isDrillMode || isOutlineMode;
 
   return (
     <div className="panel-pane">
       <div className="form-grid">
-        <Select
-          className="form-grid__span"
-          label={t("exposure.gcodeLayer")}
-          value={exposureLayerId ?? ""}
-          disabled={disabled || exposureLayers.length === 0}
-          options={exposureLayers.map((layer) => ({
-            value: layer.id,
-            label: exposureLayerLabel(layer, t),
-          }))}
-          onChange={onExposureLayerChange}
-        />
-
-        <div className="ui-field form-grid__span">
-          <span className="ui-field__label">{t("exposure.processMode")}</span>
-          <div
-            className="toggle-group"
-            role="group"
-            aria-label={t("exposure.processMode")}
+        <div className="form-grid__span exposure-layer-row">
+          <Select
+            className="exposure-layer-row__select"
+            label={t("exposure.gcodeLayer")}
+            value={exposureLayerId ?? ""}
+            disabled={disabled || exposureLayers.length === 0}
+            options={exposureLayers.map((layer) => ({
+              value: layer.id,
+              label: exposureLayerLabel(layer, t),
+            }))}
+            onChange={onExposureLayerChange}
+          />
+          <button
+            type="button"
+            className={`exposure-gear${outputsOpen ? " exposure-gear--active" : ""}`}
+            onClick={() => setOutputsOpen((prev) => !prev)}
+            aria-pressed={outputsOpen}
+            aria-label={t("exposure.outputSettings")}
+            title={t("exposure.outputSettings")}
           >
-            {PROCESS_MODES.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={`toggle-group__btn${
-                  settings.processMode === value ? " toggle-group__btn--active" : ""
-                }`}
-                aria-pressed={settings.processMode === value}
-                onClick={() => onChange({ processMode: value })}
-              >
-                {t(PROCESS_MODE_I18N_KEY[value])}
-              </button>
-            ))}
-          </div>
+            <IconGear />
+          </button>
         </div>
 
-        {settings.processMode === "engrave" ? (
+        {!isCamOp ? (
+          <div className="ui-field form-grid__span">
+            <span className="ui-field__label">{t("exposure.processMode")}</span>
+            <div
+              className="toggle-group"
+              role="group"
+              aria-label={t("exposure.processMode")}
+            >
+              {PROCESS_MODES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`toggle-group__btn${
+                    settings.processMode === value ? " toggle-group__btn--active" : ""
+                  }`}
+                  aria-pressed={settings.processMode === value}
+                  onClick={() => onChange({ processMode: value })}
+                >
+                  {t(PROCESS_MODE_I18N_KEY[value])}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : isOutlineMode ? (
+          <p className="ui-field__hint form-grid__span">{t("exposure.outlineModeHint")}</p>
+        ) : (
+          <p className="ui-field__hint form-grid__span">{t("exposure.drillModeHint")}</p>
+        )}
+
+        {!isCamOp && settings.processMode === "engrave" ? (
           <Select
             className="form-grid__span"
             label={t("exposure.fillAlgorithm")}
@@ -128,7 +162,7 @@ export function ExposurePanel({
           />
         ) : null}
 
-        {settings.processMode === "engrave" && settings.fillAlgorithm === "offset" ? (
+        {!isCamOp && settings.processMode === "engrave" && settings.fillAlgorithm === "offset" ? (
           <Select
             className="form-grid__span"
             label={t("exposure.traceOffset")}
@@ -145,7 +179,7 @@ export function ExposurePanel({
           />
         ) : null}
 
-        {settings.processMode === "clear" ? (
+        {!isCamOp && settings.processMode === "clear" ? (
           <Field className="form-grid__span" label={t("exposure.clearBorder")}>
             <Input
               type="number"
@@ -157,7 +191,7 @@ export function ExposurePanel({
           </Field>
         ) : null}
 
-        {settings.processMode === "isolation" ? (
+        {!isCamOp && settings.processMode === "isolation" ? (
           <Field className="form-grid__span" label={t("exposure.isolationPasses")}>
             <Input
               type="number"
@@ -170,87 +204,198 @@ export function ExposurePanel({
           </Field>
         ) : null}
 
-        <Field label={t("exposure.spotDiameter")}>
-          <Input
-            type="number"
-            min={0.01}
-            step={0.01}
-            value={settings.spotDiameterMm}
-            onChange={(e) => onChange({ spotDiameterMm: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label={t("exposure.overlap")}>
-          <Input
-            type="number"
-            min={0}
-            max={90}
-            step={5}
-            value={Math.round(settings.overlapRatio * 100)}
-            onChange={(e) => onChange({ overlapRatio: Number(e.target.value) / 100 })}
-          />
-        </Field>
-        <Field label={t("exposure.pitch")}>
-          <Input
-            type="number"
-            min={0.01}
-            step={0.005}
-            value={settings.linePitch}
-            disabled={settings.autoPitch}
-            onChange={(e) => onChange({ linePitch: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label={t("exposure.feed")}>
-          <Input
-            type="number"
-            min={100}
-            step={50}
-            value={settings.feedRate}
-            onChange={(e) => onChange({ feedRate: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label={t("exposure.power")}>
-          <Input
-            type="number"
-            min={0}
-            max={settings.sMax}
-            step={10}
-            value={settings.laserPower}
-            onChange={(e) => onChange({ laserPower: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label={t("exposure.sMax")}>
-          <Input
-            type="number"
-            min={1}
-            step={1}
-            value={settings.sMax}
-            onChange={(e) => onChange({ sMax: Number(e.target.value) })}
-          />
-        </Field>
-        <Field label={t("exposure.travelFeed")}>
-          <Input
-            type="number"
-            min={100}
-            step={100}
-            value={settings.travelFeed}
-            onChange={(e) => onChange({ travelFeed: Number(e.target.value) })}
-          />
-        </Field>
+        {isDrillMode ? (
+          <p className="ui-field__hint form-grid__span">
+            {t(drillTool === "mill" ? "exposure.drillToolMill" : "exposure.drillToolLaser")}
+          </p>
+        ) : isOutlineMode ? (
+          <p className="ui-field__hint form-grid__span">{t("exposure.outlineToolMill")}</p>
+        ) : null}
 
-        <Select
-          className="form-grid__span"
-          label={t("exposure.dialect")}
-          value={settings.dialect}
-          options={LASER_DIALECTS.map((value) => ({
-            value,
-            label: t(`exposure.dialect_${value}`),
-          }))}
-          onChange={(value) => {
-            if (isLaserDialect(value)) {
-              onChange({ dialect: value });
-            }
-          }}
-        />
+        {isDrillMode && drillTool === "laser" ? (
+          <Field className="form-grid__span" label={t("exposure.drillDwell")}>
+            <Input
+              type="number"
+              min={1}
+              max={5000}
+              step={10}
+              value={settings.drillDwellMs ?? 120}
+              onChange={(e) => onChange({ drillDwellMs: Math.round(Number(e.target.value)) })}
+            />
+          </Field>
+        ) : null}
+
+        {isMillCut ? (
+          <>
+            <Field label={t("exposure.millToolDiameter")}>
+              <Input
+                type="number"
+                min={0.05}
+                step={0.05}
+                value={settings.toolDiameterMm ?? 0.8}
+                onChange={(e) => onChange({ toolDiameterMm: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label={t("exposure.millSafeZ")}>
+              <Input
+                type="number"
+                min={0.2}
+                step={0.1}
+                value={settings.safeZMm ?? 2}
+                onChange={(e) => onChange({ safeZMm: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label={isOutlineMode ? t("exposure.millCutDepthOutline") : t("exposure.millCutDepth")}>
+              <Input
+                type="number"
+                min={0.05}
+                step={0.1}
+                value={settings.cutDepthMm ?? 1.8}
+                onChange={(e) => onChange({ cutDepthMm: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label={t("exposure.millPeckDepth")}>
+              <Input
+                type="number"
+                min={0}
+                step={0.1}
+                value={settings.peckDepthMm ?? 0.6}
+                onChange={(e) => onChange({ peckDepthMm: Number(e.target.value) })}
+              />
+            </Field>
+            {isOutlineMode ? (
+              <Field label={t("exposure.outlineOffset")}>
+                <Input
+                  type="number"
+                  min={0}
+                  step={0.1}
+                  value={settings.margin ?? 0}
+                  onChange={(e) => onChange({ margin: Number(e.target.value) })}
+                />
+              </Field>
+            ) : null}
+            {outputsOpen ? (
+              <>
+                <Field label={t("exposure.millPlungeFeed")}>
+                  <Input
+                    type="number"
+                    min={1}
+                    step={10}
+                    value={settings.plungeFeedMm ?? 120}
+                    onChange={(e) => onChange({ plungeFeedMm: Math.round(Number(e.target.value)) })}
+                  />
+                </Field>
+                <Field className="form-grid__span" label={t("exposure.millSpindleRpm")}>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={settings.spindleRpm ?? 12000}
+                    onChange={(e) => onChange({ spindleRpm: Math.round(Number(e.target.value)) })}
+                  />
+                </Field>
+              </>
+            ) : null}
+          </>
+        ) : null}
+
+        {!isMillCut || (isDrillMode && drillTool === "laser") ? (
+          <Field label={isDrillMode ? t("exposure.spotDiameterDrill") : t("exposure.spotDiameter")}>
+            <Input
+              type="number"
+              min={0.01}
+              step={0.01}
+              value={settings.spotDiameterMm}
+              onChange={(e) => onChange({ spotDiameterMm: Number(e.target.value) })}
+            />
+          </Field>
+        ) : null}
+        {!isCamOp ? (
+          <>
+            <Field label={t("exposure.overlap")}>
+              <Input
+                type="number"
+                min={0}
+                max={90}
+                step={5}
+                value={Math.round(settings.overlapRatio * 100)}
+                onChange={(e) => onChange({ overlapRatio: Number(e.target.value) / 100 })}
+              />
+            </Field>
+            <Field label={t("exposure.pitch")}>
+              <Input
+                type="number"
+                min={0.01}
+                step={0.005}
+                value={settings.linePitch}
+                disabled={settings.autoPitch}
+                onChange={(e) => onChange({ linePitch: Number(e.target.value) })}
+              />
+            </Field>
+          </>
+        ) : null}
+        {(isOutlineMode || (!isMillDrill && outputsOpen)) ? (
+          <Field label={t("exposure.feed")}>
+            <Input
+              type="number"
+              min={100}
+              step={50}
+              value={settings.feedRate}
+              onChange={(e) => onChange({ feedRate: Number(e.target.value) })}
+            />
+          </Field>
+        ) : null}
+        {!isMillDrill && outputsOpen ? (
+          <>
+            <Field label={t("exposure.power")}>
+              <Input
+                type="number"
+                min={0}
+                max={settings.sMax}
+                step={10}
+                value={settings.laserPower}
+                onChange={(e) => onChange({ laserPower: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label={t("exposure.sMax")}>
+              <Input
+                type="number"
+                min={1}
+                step={1}
+                value={settings.sMax}
+                onChange={(e) => onChange({ sMax: Number(e.target.value) })}
+              />
+            </Field>
+          </>
+        ) : null}
+        {outputsOpen ? (
+          <Field label={t("exposure.travelFeed")}>
+            <Input
+              type="number"
+              min={100}
+              step={100}
+              value={settings.travelFeed}
+              onChange={(e) => onChange({ travelFeed: Number(e.target.value) })}
+            />
+          </Field>
+        ) : null}
+
+        {!isMillDrill && outputsOpen ? (
+          <Select
+            className="form-grid__span"
+            label={t("exposure.dialect")}
+            value={settings.dialect}
+            options={LASER_DIALECTS.map((value) => ({
+              value,
+              label: t(`exposure.dialect_${value}`),
+            }))}
+            onChange={(value) => {
+              if (isLaserDialect(value)) {
+                onChange({ dialect: value });
+              }
+            }}
+          />
+        ) : null}
 
         <div className="ui-field form-grid__span">
           <span className="ui-field__label">{t("exposure.jobOrigin")}</span>
@@ -303,22 +448,38 @@ export function ExposurePanel({
           </>
         ) : null}
 
-        <div className="form-grid__checkboxes form-grid__span">
-          <Checkbox
-            label={t("exposure.autoPitch")}
-            checked={settings.autoPitch}
-            onChange={(e) => onChange({ autoPitch: e.target.checked })}
-          />
-          <Checkbox
-            label={t("exposure.m4Dynamic")}
-            checked={settings.useDynamicPower}
-            onChange={(e) => onChange({ useDynamicPower: e.target.checked })}
-          />
-        </div>
+        {!isDrillMode || (!isMillDrill && outputsOpen) ? (
+          <div className="form-grid__checkboxes form-grid__span">
+            {!isCamOp ? (
+              <Checkbox
+                label={t("exposure.autoPitch")}
+                checked={settings.autoPitch}
+                onChange={(e) => onChange({ autoPitch: e.target.checked })}
+              />
+            ) : null}
+            {!isMillDrill && outputsOpen ? (
+              <Checkbox
+                label={t("exposure.m4Dynamic")}
+                checked={settings.useDynamicPower}
+                onChange={(e) => onChange({ useDynamicPower: e.target.checked })}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {exposureLayerMismatch ? (
         <p className="exposure-notice">{t("exposure.layerMismatch")}</p>
+      ) : null}
+
+      {isMillDrill && drillFit && drillFit.oversizedCount > 0 ? (
+        <p className="exposure-notice exposure-notice--warn">
+          {t("exposure.drillOversizeWarn", {
+            tool: drillFit.toolDiameterMm.toFixed(2),
+            count: drillFit.oversizedCount,
+            min: drillFit.minHoleMm.toFixed(2),
+          })}
+        </p>
       ) : null}
 
       <div className="exposure-actions">
@@ -356,18 +517,30 @@ export function ExposurePanel({
                 {previewStale ? t("exposure.summaryStale") : t("exposure.summaryReady")}
               </span>
               <span className="exposure-summary__pitch">
-                {t("exposure.summaryPitch", { pitch: effectivePitchMm.toFixed(3) })}
+                {isMillCut
+                  ? t("exposure.summaryMillDepth", { depth: (settings.cutDepthMm ?? 1.8).toFixed(2) })
+                  : isDrillMode
+                    ? t("exposure.summaryDrillDwell", { ms: settings.drillDwellMs ?? 120 })
+                    : t("exposure.summaryPitch", { pitch: effectivePitchMm.toFixed(3) })}
               </span>
             </div>
             <dl className="exposure-summary__metrics">
               <div>
-                <dt>{t("exposure.summaryEngrave")}</dt>
+                <dt>
+                  {isOutlineMode
+                    ? t("exposure.summaryOutlineSegments")
+                    : isDrillMode
+                      ? t("exposure.summaryHoles")
+                      : t("exposure.summaryEngrave")}
+                </dt>
                 <dd>{formatCount(engraveLineCount, locale)}</dd>
               </div>
-              <div>
-                <dt>{t("exposure.summaryContours")}</dt>
-                <dd>{formatCount(ringCount, locale)}</dd>
-              </div>
+              {!isCamOp ? (
+                <div>
+                  <dt>{t("exposure.summaryContours")}</dt>
+                  <dd>{formatCount(ringCount, locale)}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt>{t("exposure.summaryChains")}</dt>
                 <dd>{formatCount(chainCount, locale)}</dd>
@@ -399,7 +572,15 @@ export function ExposurePanel({
               disabled={disabled || generateBusy || engraveLineCount === 0 || previewStale}
             >
               <IconPlay />
-              <span>{t("exposure.simulate")}</span>
+              <span>
+                {t(
+                  isOutlineMode
+                    ? "exposure.simulateOutline"
+                    : isDrillMode
+                      ? "exposure.simulateDrill"
+                      : "exposure.simulate",
+                )}
+              </span>
             </button>
             {job ? (
               <>
@@ -429,6 +610,15 @@ export function ExposurePanel({
         <GcodeViewerModal job={job} onClose={() => setGcodeViewerOpen(false)} />
       ) : null}
     </div>
+  );
+}
+
+function IconGear() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 2.5v2.4M12 19.1v2.4M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7" />
+    </svg>
   );
 }
 

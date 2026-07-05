@@ -1,0 +1,499 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+
+import { buildFrameGcode, countStreamLines, type GcodeJob } from "../cam/gcode";
+import { dialectForFirmware } from "../cam/laserDialect";
+import { mapGrblConnectError } from "../grbl/connectErrors";
+import { pickDefaultSerialPort } from "../grbl/serialPorts";
+import { useI18n } from "../../i18n";
+import type { MachineDriver } from "./driver";
+import { getDriver } from "./driverRegistry";
+import type { MachineProfile } from "./profile";
+import { syncMachineConnection } from "./syncConnection";
+import type { MachineStatus, MachineStreamProgress } from "./types";
+
+export interface MachineConnection {
+  driver: MachineDriver;
+  ports: string[];
+  selectedPort: string;
+  setSelectedPort: (updater: string | ((current: string) => string)) => void;
+  connected: boolean;
+  status: MachineStatus | null;
+  consoleLines: string[];
+  streaming: boolean;
+  paused: boolean;
+  progress: MachineStreamProgress | null;
+  commandBusy: boolean;
+  log: (line: string) => void;
+  refreshPorts: () => Promise<void>;
+  refreshStatus: () => Promise<boolean>;
+  runCommand: (task: () => Promise<void>) => Promise<void>;
+  handleCommandError: (err: unknown) => Promise<void>;
+  connect: () => Promise<void>;
+  disconnect: () => Promise<void>;
+  sendLine: (line: string) => Promise<void>;
+  home: () => Promise<void>;
+  setZero: () => Promise<void>;
+  goToZero: () => Promise<void>;
+  emergencyStop: () => Promise<void>;
+  frame: (job: GcodeJob) => Promise<void>;
+  runJob: (job: GcodeJob) => Promise<void>;
+  pauseResume: () => Promise<void>;
+  stopJob: () => Promise<void>;
+}
+
+interface UseMachineConnectionOptions {
+  /** Persist connection fields (port/baud) back onto the profile after a connect. */
+  onProfilePatch?: (patch: Partial<MachineProfile>) => void;
+  /** When false, skip line events and background status polling (inactive operation tab). */
+  panelActive?: boolean;
+  /** Imperative console append — bypasses React state during high-rate G-code streaming. */
+  appendConsoleLine?: (line: string) => void;
+}
+
+/**
+ * Encapsulates a single machine connection (driver resolved from the registry by
+ * profile id): connection state, status polling, console, and job streaming.
+ * Reusable by every operation panel so each can drive its assigned profile.
+ */
+export function useMachineConnection(
+  profile: MachineProfile,
+  options: UseMachineConnectionOptions = {},
+): MachineConnection {
+  const { t } = useI18n();
+  const { onProfilePatch, panelActive = true, appendConsoleLine } = options;
+  const appendConsoleRef = useRef(appendConsoleLine);
+  appendConsoleRef.current = appendConsoleLine;
+
+  const driver = useMemo(
+    () => getDriver(profile),
+    [profile.id, profile.firmware, profile.port, profile.hostUrl, profile.networkPort],
+  );
+  const driverRef = useRef<MachineDriver>(driver);
+  useEffect(() => {
+    driverRef.current = driver;
+  }, [driver]);
+
+  const [ports, setPorts] = useState<string[]>([]);
+  const [selectedPort, setSelectedPort] = useState(profile.port);
+  const [connected, setConnected] = useState(false);
+  const [status, setStatus] = useState<MachineStatus | null>(null);
+  const [consoleLines, setConsoleLines] = useState<string[]>([]);
+  const [streaming, setStreaming] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [progress, setProgress] = useState<MachineStreamProgress | null>(null);
+  const [commandBusy, setCommandBusy] = useState(false);
+
+  // High-frequency stream events (one per sent/received line + progress per ok)
+  // are buffered and flushed at most once per animation frame. Committing every
+  // event to React state directly floods the main thread and freezes the UI /
+  // starves canvas rendering during a job.
+  const CONSOLE_LIMIT = 200;
+  const consoleBufferRef = useRef<string[]>([]);
+  const pendingProgressRef = useRef<MachineStreamProgress | null>(null);
+  const flushHandleRef = useRef<number | null>(null);
+  const streamingRef = useRef(false);
+  const panelActiveRef = useRef(panelActive);
+
+  useEffect(() => {
+    streamingRef.current = streaming;
+  }, [streaming]);
+
+  useEffect(() => {
+    panelActiveRef.current = panelActive;
+  }, [panelActive]);
+
+  const flushStreamBuffers = useCallback(() => {
+    flushHandleRef.current = null;
+    if (consoleBufferRef.current.length > 0) {
+      const incoming = consoleBufferRef.current;
+      consoleBufferRef.current = [];
+      if (appendConsoleRef.current) {
+        for (const line of incoming) {
+          appendConsoleRef.current(line);
+        }
+      } else if (!streamingRef.current) {
+        setConsoleLines((prev) => {
+          const merged = prev.length > 0 ? [...prev, ...incoming] : incoming;
+          return merged.length > CONSOLE_LIMIT ? merged.slice(-CONSOLE_LIMIT) : merged;
+        });
+      }
+    }
+    if (pendingProgressRef.current) {
+      setProgress(pendingProgressRef.current);
+      pendingProgressRef.current = null;
+    }
+  }, []);
+
+  const scheduleFlush = useCallback(() => {
+    if (flushHandleRef.current !== null) {
+      return;
+    }
+    if (typeof requestAnimationFrame === "function") {
+      flushHandleRef.current = requestAnimationFrame(flushStreamBuffers);
+    } else {
+      flushHandleRef.current = window.setTimeout(flushStreamBuffers, 33);
+    }
+  }, [flushStreamBuffers]);
+
+  const enqueueConsoleLine = useCallback(
+    (line: string) => {
+      consoleBufferRef.current.push(line);
+      // Cap the buffer itself so a long stall can't grow it unbounded.
+      if (consoleBufferRef.current.length > CONSOLE_LIMIT) {
+        consoleBufferRef.current = consoleBufferRef.current.slice(-CONSOLE_LIMIT);
+      }
+      scheduleFlush();
+    },
+    [scheduleFlush],
+  );
+
+  const enqueueProgress = useCallback(
+    (next: MachineStreamProgress) => {
+      pendingProgressRef.current = next;
+      scheduleFlush();
+    },
+    [scheduleFlush],
+  );
+
+  useEffect(() => {
+    return () => {
+      if (flushHandleRef.current !== null) {
+        if (typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(flushHandleRef.current);
+        } else {
+          window.clearTimeout(flushHandleRef.current);
+        }
+        flushHandleRef.current = null;
+      }
+    };
+  }, []);
+
+  const log = useCallback(
+    (line: string) => {
+      const formatted = line.startsWith(">") ? line : `> ${line}`;
+      if (appendConsoleRef.current) {
+        appendConsoleRef.current(formatted);
+        return;
+      }
+      enqueueConsoleLine(formatted);
+    },
+    [enqueueConsoleLine],
+  );
+
+  const refreshStatus = useCallback(async () => {
+    const snapshot = await syncMachineConnection(driverRef.current);
+    setConnected(snapshot.connected);
+    setStatus(snapshot.status);
+    return snapshot.connected;
+  }, []);
+
+  const refreshPorts = useCallback(async () => {
+    if (!driver.capabilities.listSerialPorts || !driver.listSerialPorts) {
+      setPorts([]);
+      return;
+    }
+    if (!isTauri()) {
+      setPorts([]);
+      setSelectedPort("");
+      return;
+    }
+    try {
+      const nextPorts = await driver.listSerialPorts();
+      setPorts(nextPorts);
+      setSelectedPort((current) => {
+        if (profile.port && nextPorts.includes(profile.port)) {
+          return profile.port;
+        }
+        if (current && nextPorts.includes(current)) {
+          return current;
+        }
+        return pickDefaultSerialPort(nextPorts);
+      });
+    } catch {
+      setPorts([]);
+      setSelectedPort("");
+    }
+  }, [driver, profile.port]);
+
+  useEffect(() => {
+    void refreshPorts();
+    if (panelActive) {
+      void refreshStatus();
+    }
+  }, [driver, refreshPorts, refreshStatus, panelActive]);
+
+  useEffect(() => {
+    if (!panelActive) {
+      return;
+    }
+
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+
+    if (driver.capabilities.lineEvents && driver.subscribeLines) {
+      void driver
+        .subscribeLines((line) => {
+          if (disposed || !panelActiveRef.current) {
+            return;
+          }
+          if (appendConsoleRef.current) {
+            appendConsoleRef.current(line);
+            return;
+          }
+          if (streamingRef.current) {
+            return;
+          }
+          enqueueConsoleLine(line);
+        })
+        .then((fn) => {
+          if (disposed) {
+            fn();
+            return;
+          }
+          unlisten = fn;
+        });
+    }
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [driver, panelActive, enqueueConsoleLine]);
+
+  useEffect(() => {
+    if (profile.port) {
+      setSelectedPort((current) => current || profile.port);
+    }
+  }, [profile.id, profile.port]);
+
+  useEffect(() => {
+    if (!panelActive || !connected || commandBusy) {
+      return;
+    }
+    const intervalId = window.setInterval(() => {
+      void refreshStatus();
+    }, 4000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [panelActive, connected, commandBusy, refreshStatus]);
+
+  const handleCommandError = useCallback(
+    async (err: unknown) => {
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "string" && err.length > 0
+            ? err
+            : t("machine.commandError");
+      log(message);
+      if (/timeout/i.test(message)) {
+        await refreshStatus();
+      }
+    },
+    [log, refreshStatus, t],
+  );
+
+  const runCommand = useCallback(
+    async (task: () => Promise<void>) => {
+      if (commandBusy) {
+        return;
+      }
+      setCommandBusy(true);
+      try {
+        await task();
+      } catch (err) {
+        await handleCommandError(err);
+      } finally {
+        setCommandBusy(false);
+      }
+    },
+    [commandBusy, handleCommandError],
+  );
+
+  const connect = useCallback(async () => {
+    if (profile.connection === "network") {
+      if (!profile.hostUrl.trim()) {
+        throw new Error(t("machine.hostUrlRequired"));
+      }
+      await driver.connect({
+        hostUrl: profile.hostUrl.trim(),
+        networkPort: profile.networkPort,
+      });
+    } else {
+      if (!isTauri()) {
+        throw new Error(t("machine.connectNoDevice"));
+      }
+      if (!selectedPort) {
+        throw new Error(t("machine.connectNoDevice"));
+      }
+      try {
+        await driver.connect({ port: selectedPort, baud: profile.baud });
+      } catch (err) {
+        throw new Error(mapGrblConnectError(err, t));
+      }
+    }
+
+    const snapshot = await syncMachineConnection(driver);
+    if (!snapshot.connected) {
+      throw new Error(t("machine.connectNoResponse"));
+    }
+    setConnected(true);
+    setStatus(snapshot.status);
+    if (profile.connection === "serial") {
+      onProfilePatch?.({ port: selectedPort, baud: profile.baud });
+    }
+    log(`connect ${profile.name}`);
+  }, [driver, log, onProfilePatch, profile, selectedPort, t]);
+
+  const disconnect = useCallback(async () => {
+    await driver.disconnect();
+    setConnected(false);
+    setStatus(null);
+    setProgress(null);
+    log("disconnect");
+  }, [driver, log]);
+
+  const sendLine = useCallback(
+    async (line: string) => {
+      await runCommand(async () => {
+        const response = await driver.sendLine(line);
+        log(`${line} -> ${response}`);
+      });
+    },
+    [driver, log, runCommand],
+  );
+
+  const home = useCallback(async () => {
+    await runCommand(async () => {
+      await driver.home?.();
+      await refreshStatus();
+    });
+  }, [driver, refreshStatus, runCommand]);
+
+  const setZero = useCallback(async () => {
+    await runCommand(async () => {
+      await driver.setWorkZero?.();
+      await refreshStatus();
+    });
+  }, [driver, refreshStatus, runCommand]);
+
+  const goToZero = useCallback(async () => {
+    await runCommand(async () => {
+      await driver.goToZero?.();
+    });
+  }, [driver, runCommand]);
+
+  const emergencyStop = useCallback(async () => {
+    // Bypass the commandBusy guard — this must work mid-stream.
+    try {
+      await driver.abortStream?.();
+    } catch {
+      // ignore
+    }
+    try {
+      await driver.emergencyStop?.();
+      log("emergency stop");
+    } catch (err) {
+      await handleCommandError(err);
+    } finally {
+      setStreaming(false);
+      setPaused(false);
+      setProgress(null);
+      await refreshStatus();
+    }
+  }, [driver, handleCommandError, log, refreshStatus]);
+
+  const frame = useCallback(
+    async (job: GcodeJob) => {
+      await runCommand(async () => {
+        const frameGcode = buildFrameGcode(job.bounds, {
+          dialect: dialectForFirmware(profile.firmware),
+        });
+        setProgress({ sent: 0, total: countStreamLines(frameGcode) });
+        await driver.streamGcode(frameGcode, enqueueProgress);
+      });
+    },
+    [driver, enqueueProgress, profile.firmware, runCommand],
+  );
+
+  const runJob = useCallback(
+    async (job: GcodeJob) => {
+      setStreaming(true);
+      setPaused(false);
+      setProgress({ sent: 0, total: countStreamLines(job.gcode) });
+      setCommandBusy(true);
+      try {
+        await driver.streamGcode(job.gcode, enqueueProgress);
+      } catch (err) {
+        await handleCommandError(err);
+      } finally {
+        setStreaming(false);
+        setPaused(false);
+        setProgress(null);
+        setCommandBusy(false);
+        flushStreamBuffers();
+      }
+    },
+    [driver, enqueueProgress, flushStreamBuffers, handleCommandError],
+  );
+
+  const pauseResume = useCallback(async () => {
+    if (!streaming) {
+      return;
+    }
+    try {
+      if (paused) {
+        await driver.resumeStream?.();
+        setPaused(false);
+        log("resume");
+      } else {
+        await driver.pauseStream?.();
+        setPaused(true);
+        log("pause");
+      }
+    } catch (err) {
+      await handleCommandError(err);
+    }
+  }, [driver, handleCommandError, log, paused, streaming]);
+
+  const stopJob = useCallback(async () => {
+    setPaused(false);
+    try {
+      await driver.abortStream?.();
+    } catch (err) {
+      await handleCommandError(err);
+    }
+  }, [driver, handleCommandError]);
+
+  return {
+    driver,
+    ports,
+    selectedPort,
+    setSelectedPort,
+    connected,
+    status,
+    consoleLines,
+    streaming,
+    paused,
+    progress,
+    commandBusy,
+    log,
+    refreshPorts,
+    refreshStatus,
+    runCommand,
+    handleCommandError,
+    connect,
+    disconnect,
+    sendLine,
+    home,
+    setZero,
+    goToZero,
+    emergencyStop,
+    frame,
+    runJob,
+    pauseResume,
+    stopJob,
+  };
+}

@@ -4,8 +4,14 @@ import { maxScanlineIntervalCount } from "./polygonTopology";
 
 export interface EngraveChain {
   points: [number, number][];
-  /** Source element type — used to style CAM preview. */
-  kind?: "trace" | "pad" | "pour";
+  /**
+   * Source element type — used to style CAM preview.
+   * - `trace`/`pad`/`pour`: exposure geometry.
+   * - `bore`: a drilled hole (rendered as a filled disc).
+   * - `path`: a milling toolpath — the tool-center trajectory (stroked with the
+   *   tool diameter so the swept circle is visible).
+   */
+  kind?: "trace" | "pad" | "pour" | "bore" | "path";
 }
 
 function roundY(y: number, pitch: number): number {

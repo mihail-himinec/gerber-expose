@@ -39,6 +39,20 @@ export interface ExposurePlanSettings extends ExposureGcodeSettings {
   clearBorderMm: number;
   /** Isolation pass count. */
   isolationPasses: number;
+  /** Drill pass (laser tool): beam dwell at each hole center (ms). */
+  drillDwellMs: number;
+  /** Drill pass (mill tool): safe travel height above stock (mm). */
+  safeZMm: number;
+  /** Drill pass (mill tool): final hole depth (mm, positive). */
+  cutDepthMm: number;
+  /** Drill pass (mill tool): peck increment per plunge (mm). */
+  peckDepthMm: number;
+  /** Drill pass (mill tool): plunge feed while cutting (mm/min). */
+  plungeFeedMm: number;
+  /** Drill pass (mill tool): drill/end-mill diameter (mm). */
+  toolDiameterMm: number;
+  /** Drill pass (mill tool): spindle speed (RPM). */
+  spindleRpm: number;
 }
 
 export interface TracePreviewStroke {
@@ -68,6 +82,20 @@ export interface ExposurePlan {
     regionCount: number;
     ringCount: number;
   };
+  /** Mill drill fit check — present only for the mill tool. */
+  drillFit?: DrillFitInfo;
+}
+
+/** Bit-vs-hole size summary for the mill drill pass (mm). */
+export interface DrillFitInfo {
+  toolDiameterMm: number;
+  minHoleMm: number;
+  maxHoleMm: number;
+  holeCount: number;
+  /** Holes smaller than the bit — they get drilled oversized to the bit diameter. */
+  oversizedCount: number;
+  /** Holes wider than the bit — opened to size by circle-milling. */
+  milledCount: number;
 }
 
 type Point = [number, number];
@@ -161,6 +189,19 @@ function polygonsBoundsMm(
     maxX: sourceUnitsToMm(maxX, units),
     maxY: sourceUnitsToMm(maxY, units),
   };
+}
+
+/** Job origin reference bbox (mm) from the board outline layer, when present. */
+export function jobOriginBoundsMm(
+  plotResult: PlotResult,
+  layers: Layer[],
+  units: SourceUnits,
+): { minX: number; minY: number; maxX: number; maxY: number } | null {
+  const outline = boardOutlinePolygons(plotResult, layers);
+  if (!outline) {
+    return null;
+  }
+  return polygonsBoundsMm(outline, units);
 }
 
 function resolvePitchMm(settings: Partial<ExposurePlanSettings>): number {
@@ -300,9 +341,6 @@ export function planExposureFromLayer(
   // Fill is generated in native space; the resulting chains are mirrored as a
   // whole below, so the clear region stays consistent.
   const boardOutline = processMode === "clear" ? nativeOutline : null;
-  // Origin reference follows the mirrored geometry for bottom-side jobs.
-  const outlineLoops =
-    nativeOutline && mirrorX ? mirrorLoopsX(nativeOutline, viewBox) : nativeOutline;
   const camPlan = buildCamPlan(model, camParams, {
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
@@ -329,7 +367,9 @@ export function planExposureFromLayer(
 
   const displayChains = flipYChains(plotChains);
   const displayTraceStrokes = traceStrokesForDisplay(elements);
-  const originBounds = outlineLoops ? polygonsBoundsMm(outlineLoops, units) : null;
+  const originOutline =
+    nativeOutline && mirrorX ? mirrorLoopsX(nativeOutline, viewBox) : nativeOutline;
+  const originBounds = originOutline ? polygonsBoundsMm(originOutline, units) : null;
   const job = buildExposureGcodeFromChains(chainsToMm(plotChains, units), {
     ...settings,
     originBounds,
@@ -379,5 +419,12 @@ export function exposureGeometryFingerprint(
     processMode: settings.processMode ?? DEFAULT_PROCESS_MODE,
     clearBorderMm: settings.clearBorderMm,
     isolationPasses: settings.isolationPasses,
+    drillDwellMs: settings.drillDwellMs,
+    safeZMm: settings.safeZMm,
+    cutDepthMm: settings.cutDepthMm,
+    peckDepthMm: settings.peckDepthMm,
+    plungeFeedMm: settings.plungeFeedMm,
+    toolDiameterMm: settings.toolDiameterMm,
+    spindleRpm: settings.spindleRpm,
   });
 }

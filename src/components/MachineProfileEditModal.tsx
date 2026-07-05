@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import type { MachineConnectionKind, MachineFirmware, MachineProfile } from "../lib/machine";
+import type {
+  MachineConnectionKind,
+  MachineFirmware,
+  MachineProfile,
+  MachineTool,
+} from "../lib/machine";
 import { useI18n } from "../i18n";
 import { Field, Input, Select } from "./ui/FormControls";
 
@@ -15,6 +20,7 @@ interface MachineProfileEditModalProps {
 
 const FIRMWARE_OPTIONS: MachineFirmware[] = ["grbl", "moonraker"];
 const CONNECTION_OPTIONS: MachineConnectionKind[] = ["serial", "network"];
+const TOOL_OPTIONS: MachineTool[] = ["laser", "mill"];
 
 export function MachineProfileEditModal({
   profile,
@@ -104,6 +110,17 @@ export function MachineProfileEditModal({
                 label: t(`machine.firmware.${firmware}`),
               }))}
               onChange={(value) => handleFirmwareChange(value as MachineFirmware)}
+            />
+          </Field>
+
+          <Field label={t("machine.profileTool")}>
+            <Select
+              value={draft.tool}
+              options={TOOL_OPTIONS.map((tool) => ({
+                value: tool,
+                label: t(`machine.tool.${tool}`),
+              }))}
+              onChange={(value) => setDraft((prev) => ({ ...prev, tool: value as MachineTool }))}
             />
           </Field>
 

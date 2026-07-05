@@ -3,15 +3,42 @@ import {
   DEFAULT_GRBL_NETWORK_PORT,
   type MachineProfile,
   type MachineProfilesData,
+  type OperationKind,
 } from "./profile";
 
 const STORAGE_KEY = "gerber-expose.machine-profiles";
+
+/** Pick the best profile for an operation: prefer the matching tool, else fall back. */
+function pickAssignment(
+  profiles: MachineProfile[],
+  op: OperationKind,
+  fallbackId: string,
+): string {
+  const wantTool = op === "exposure" ? "laser" : "mill";
+  const match = profiles.find((p) => p.tool === wantTool);
+  return match?.id ?? fallbackId;
+}
+
+function deriveAssignments(
+  profiles: MachineProfile[],
+  fallbackId: string,
+  raw?: Partial<Record<OperationKind, unknown>>,
+): Record<OperationKind, string> {
+  const valid = (id: unknown): id is string =>
+    typeof id === "string" && profiles.some((p) => p.id === id);
+  return {
+    exposure: valid(raw?.exposure) ? (raw!.exposure as string) : pickAssignment(profiles, "exposure", fallbackId),
+    drill: valid(raw?.drill) ? (raw!.drill as string) : pickAssignment(profiles, "drill", fallbackId),
+    outline: valid(raw?.outline) ? (raw!.outline as string) : pickAssignment(profiles, "outline", fallbackId),
+  };
+}
 
 function createDefaultData(): MachineProfilesData {
   const profile = createMachineProfile({ name: "MKS GRBL", firmware: "grbl" });
   return {
     version: 2,
     activeId: profile.id,
+    assignments: { exposure: profile.id, drill: profile.id, outline: profile.id },
     profiles: [profile],
   };
 }
@@ -24,12 +51,14 @@ function normalizeProfile(raw: Record<string, unknown>): MachineProfile | null {
   const firmware = raw.firmware === "moonraker" ? "moonraker" : "grbl";
   const connection =
     raw.connection === "network" ? "network" : firmware === "moonraker" ? "network" : "serial";
+  const tool = raw.tool === "mill" ? "mill" : "laser";
 
   return {
     id: raw.id,
     name: raw.name,
     firmware,
     connection,
+    tool,
     port: typeof raw.port === "string" ? raw.port : "",
     hostUrl: typeof raw.hostUrl === "string" ? raw.hostUrl : "",
     networkPort:
@@ -65,7 +94,9 @@ function normalizeData(raw: unknown): MachineProfilesData {
       ? data.activeId
       : profiles[0].id;
 
-  return { version: 2, activeId, profiles };
+  const assignments = deriveAssignments(profiles, activeId, data.assignments);
+
+  return { version: 2, activeId, assignments, profiles };
 }
 
 export function loadMachineProfiles(): MachineProfilesData {
@@ -116,9 +147,10 @@ export function addProfile(
     ...partial,
   });
   return {
-    activeId: profile.id,
-    profiles: [...data.profiles, profile],
     version: 2,
+    activeId: profile.id,
+    assignments: data.assignments,
+    profiles: [...data.profiles, profile],
   };
 }
 
@@ -128,7 +160,33 @@ export function removeProfile(data: MachineProfilesData, id: string): MachinePro
   }
   const profiles = data.profiles.filter((profile) => profile.id !== id);
   const activeId = data.activeId === id ? profiles[0].id : data.activeId;
-  return { ...data, profiles, activeId };
+  const assignments: Record<OperationKind, string> = {
+    exposure: data.assignments.exposure === id ? profiles[0].id : data.assignments.exposure,
+    drill: data.assignments.drill === id ? profiles[0].id : data.assignments.drill,
+    outline: data.assignments.outline === id ? profiles[0].id : data.assignments.outline,
+  };
+  return { ...data, profiles, activeId, assignments };
+}
+
+/** Assign a profile to an operation (exposure/drill). No-op if the id is unknown. */
+export function setAssignment(
+  data: MachineProfilesData,
+  op: OperationKind,
+  id: string,
+): MachineProfilesData {
+  if (!data.profiles.some((profile) => profile.id === id)) {
+    return data;
+  }
+  return { ...data, assignments: { ...data.assignments, [op]: id } };
+}
+
+/** Resolve the profile assigned to an operation, falling back to the first profile. */
+export function getAssignedProfile(
+  data: MachineProfilesData,
+  op: OperationKind,
+): MachineProfile {
+  const id = data.assignments[op];
+  return data.profiles.find((profile) => profile.id === id) ?? data.profiles[0];
 }
 
 export function duplicateProfile(
@@ -144,6 +202,7 @@ export function duplicateProfile(
     name: `${source.name} (${copySuffix})`,
     firmware: source.firmware,
     connection: source.connection,
+    tool: source.tool,
     port: source.port,
     hostUrl: source.hostUrl,
     networkPort: source.networkPort,
