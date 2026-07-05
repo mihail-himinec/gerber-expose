@@ -35,6 +35,8 @@ interface BoardViewerProps {
   liveExecutionActive?: boolean;
   /** Imperative stream progress 0–1 — updated without React re-renders. */
   liveExecutionProgressRef?: MutableRefObject<number>;
+  /** Set synchronously when GRBL streaming starts/stops (before React machine status). */
+  liveExecutionStreamingRef?: MutableRefObject<boolean>;
   liveExecutionTickRef?: MutableRefObject<(() => void) | null>;
   camSimPlaying?: boolean;
   camSimProgress?: number;
@@ -83,6 +85,7 @@ export function BoardViewer({
   camSimActive = false,
   liveExecutionActive = false,
   liveExecutionProgressRef,
+  liveExecutionStreamingRef,
   liveExecutionTickRef,
   camSimPlaying = false,
   camSimProgress = 0,
@@ -148,6 +151,7 @@ export function BoardViewer({
   const camSimActiveRef = useRef(camSimActive);
   const liveExecutionActiveRef = useRef(liveExecutionActive);
   const liveExecutionProgressSourceRef = useRef(liveExecutionProgressRef);
+  const liveExecutionStreamingSourceRef = useRef(liveExecutionStreamingRef);
   const camSimPlayingRef = useRef(camSimPlaying);
   const camSimProgressRef = useRef(camSimProgress);
   const camSimSpeedRef = useRef(camSimSpeed);
@@ -176,6 +180,7 @@ export function BoardViewer({
   camSimActiveRef.current = camSimActive;
   liveExecutionActiveRef.current = liveExecutionActive;
   liveExecutionProgressSourceRef.current = liveExecutionProgressRef;
+  liveExecutionStreamingSourceRef.current = liveExecutionStreamingRef;
   camSimPlayingRef.current = camSimPlaying;
   camSimSpeedRef.current = camSimSpeed;
   camSimFeedRateRef.current = camSimFeedRate;
@@ -202,7 +207,16 @@ export function BoardViewer({
   const readLiveProgress = useCallback((): number => {
     return liveExecutionProgressSourceRef.current?.current ?? 0;
   }, []);
+
+  const isLiveBurnActive = useCallback((): boolean => {
+    return (
+      liveExecutionActiveRef.current ||
+      liveExecutionStreamingSourceRef.current?.current === true ||
+      readLiveProgress() > 0
+    );
+  }, [readLiveProgress]);
   const pathIndexRef = useRef<EngravePathIndex | null>(null);
+  const wasLiveExecutionActiveRef = useRef(false);
   const gcodeSegHintRef = useRef(0);
   const lastGcodeLineRef = useRef(-1);
 
@@ -276,8 +290,12 @@ export function BoardViewer({
       };
       const showCam =
         spotSource != null && spotSource > 0 && chains.length > 0;
-      if (showCam && liveExecutionActiveRef.current) {
-        const pathIndex = pathIndexRef.current;
+      if (showCam && isLiveBurnActive()) {
+        let pathIndex = pathIndexRef.current;
+        if (!pathIndex) {
+          pathIndex = buildEngravePathIndex(chains);
+          pathIndexRef.current = pathIndex;
+        }
         if (pathIndex) {
           drawCamSimulation(
             camCanvas,
@@ -313,7 +331,7 @@ export function BoardViewer({
       } else if (
         showCam &&
         camOverlayVisibleRef.current &&
-        !liveExecutionActiveRef.current &&
+        !isLiveBurnActive() &&
         readLiveProgress() <= 0
       ) {
         drawCamOverlay(camCanvas, stage.clientWidth, stage.clientHeight, camOptions);
@@ -360,7 +378,7 @@ export function BoardViewer({
         headCanvas.style.visibility = "hidden";
       }
     }
-  }, []);
+  }, [isLiveBurnActive, readLiveProgress]);
 
   const applyCamFrame = useCallback(() => {
     const stage = stageRef.current;
@@ -510,16 +528,24 @@ export function BoardViewer({
 
   useEffect(() => {
     if (!liveExecutionActive) {
-      resetCamSimulation(camCanvasRef.current);
+      if (wasLiveExecutionActiveRef.current) {
+        resetCamSimulation(camCanvasRef.current);
+        pathIndexRef.current = null;
+      }
+      wasLiveExecutionActiveRef.current = false;
       scheduleViewUpdate();
       return;
     }
+
+    const starting = !wasLiveExecutionActiveRef.current;
+    wasLiveExecutionActiveRef.current = true;
     pathIndexRef.current =
       camChains && camChains.length > 0 ? buildEngravePathIndex(camChains) : null;
-    resetCamSimulation(camCanvasRef.current);
-    if (liveExecutionProgressSourceRef.current) {
-      liveExecutionProgressSourceRef.current.current = 0;
+
+    if (starting && (liveExecutionProgressSourceRef.current?.current ?? 0) <= 0) {
+      resetCamSimulation(camCanvasRef.current);
     }
+
     scheduleViewUpdate();
   }, [liveExecutionActive, camChains, scheduleViewUpdate]);
 
@@ -528,9 +554,6 @@ export function BoardViewer({
       return;
     }
     liveExecutionTickRef.current = () => {
-      if (!liveExecutionActiveRef.current) {
-        return;
-      }
       scheduleViewUpdate();
     };
     return () => {

@@ -108,6 +108,7 @@ export function ExposurePanel({
             type="button"
             className={`exposure-gear${outputsOpen ? " exposure-gear--active" : ""}`}
             onClick={() => setOutputsOpen((prev) => !prev)}
+            disabled={disabled}
             aria-pressed={outputsOpen}
             aria-label={t("exposure.outputSettings")}
             title={t("exposure.outputSettings")}
@@ -397,54 +398,58 @@ export function ExposurePanel({
           />
         ) : null}
 
-        <div className="ui-field form-grid__span">
-          <span className="ui-field__label">{t("exposure.jobOrigin")}</span>
-          <div className="toggle-group" role="group" aria-label={t("exposure.jobOrigin")}>
-            {(["current", "absolute"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className={`toggle-group__btn${
-                  settings.origin.mode === mode ? " toggle-group__btn--active" : ""
-                }`}
-                aria-pressed={settings.origin.mode === mode}
-                onClick={() => onChange({ origin: { ...settings.origin, mode } })}
-              >
-                {t(mode === "current" ? "exposure.originCurrent" : "exposure.originAbsolute")}
-              </button>
-            ))}
-          </div>
-          <p className="ui-field__hint">
-            {t(
-              settings.origin.mode === "current"
-                ? "exposure.originCurrentHint"
-                : "exposure.originAbsoluteHint",
-            )}
-          </p>
-        </div>
-
-        {settings.origin.mode === "absolute" ? (
+        {outputsOpen ? (
           <>
-            <Field label={t("exposure.originPlaceX")}>
-              <Input
-                type="number"
-                step={1}
-                value={settings.origin.placeX}
-                onChange={(e) =>
-                  onChange({ origin: { ...settings.origin, placeX: Number(e.target.value) } })
-                }
-              />
-            </Field>
-            <Field label={t("exposure.originPlaceY")}>
-              <Input
-                type="number"
-                step={1}
-                value={settings.origin.placeY}
-                onChange={(e) =>
-                  onChange({ origin: { ...settings.origin, placeY: Number(e.target.value) } })
-                }
-              />
-            </Field>
+            <div className="ui-field form-grid__span">
+              <span className="ui-field__label">{t("exposure.jobOrigin")}</span>
+              <div className="toggle-group" role="group" aria-label={t("exposure.jobOrigin")}>
+                {(["current", "absolute"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`toggle-group__btn${
+                      settings.origin.mode === mode ? " toggle-group__btn--active" : ""
+                    }`}
+                    aria-pressed={settings.origin.mode === mode}
+                    onClick={() => onChange({ origin: { ...settings.origin, mode } })}
+                  >
+                    {t(mode === "current" ? "exposure.originCurrent" : "exposure.originAbsolute")}
+                  </button>
+                ))}
+              </div>
+              <p className="ui-field__hint">
+                {t(
+                  settings.origin.mode === "current"
+                    ? "exposure.originCurrentHint"
+                    : "exposure.originAbsoluteHint",
+                )}
+              </p>
+            </div>
+
+            {settings.origin.mode === "absolute" ? (
+              <>
+                <Field label={t("exposure.originPlaceX")}>
+                  <Input
+                    type="number"
+                    step={1}
+                    value={settings.origin.placeX}
+                    onChange={(e) =>
+                      onChange({ origin: { ...settings.origin, placeX: Number(e.target.value) } })
+                    }
+                  />
+                </Field>
+                <Field label={t("exposure.originPlaceY")}>
+                  <Input
+                    type="number"
+                    step={1}
+                    value={settings.origin.placeY}
+                    onChange={(e) =>
+                      onChange({ origin: { ...settings.origin, placeY: Number(e.target.value) } })
+                    }
+                  />
+                </Field>
+              </>
+            ) : null}
           </>
         ) : null}
 
@@ -615,9 +620,20 @@ export function ExposurePanel({
 
 function IconGear() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <circle cx="12" cy="12" r="3.2" />
-      <path d="M12 2.5v2.4M12 19.1v2.4M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7" />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="3.1" />
+      <path d="M12 2.9v2.2M12 18.9v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.9 12h2.2M18.9 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+      <path d="M12 7.2a4.8 4.8 0 0 1 4.8 4.8A4.8 4.8 0 0 1 12 16.8 4.8 4.8 0 0 1 7.2 12 4.8 4.8 0 0 1 12 7.2Z" />
     </svg>
   );
 }

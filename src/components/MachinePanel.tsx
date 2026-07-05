@@ -5,7 +5,6 @@ import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
 import {
   checkJobBounds,
   useMachineConnection,
-  type MachineProfile,
   type MachineProfilesData,
   type MachineStreamProgress,
 } from "../lib/machine";
@@ -223,15 +222,10 @@ export function MachinePanel({
 
   const persistProfiles = onProfilesChange;
 
-  const updateActiveProfile = (patch: Partial<MachineProfile>) => {
-    persistProfiles(upsertProfile(profilesData, { ...activeProfile, ...patch }));
-  };
-
   const consoleHandleRef = consoleRef;
   const wasStreamingRef = useRef(false);
 
   const conn = useMachineConnection(activeProfile, {
-    onProfilePatch: updateActiveProfile,
     panelActive,
     appendConsoleLine: (line) => consoleHandleRef.current?.append(line),
     onStreamUiFrame,
@@ -261,6 +255,7 @@ export function MachinePanel({
   const [connectError, setConnectError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const pendingStatusRef = useRef<MachineStatusSnapshot | null>(null);
   const statusFlushRef = useRef<number | null>(null);
   const prevStreamingForStatusRef = useRef(false);
@@ -665,10 +660,19 @@ export function MachinePanel({
         </div>
 
         {driver.capabilities.firmwareSettings ? (
-          <>
-            <p className="machine-actions__label">{t("machine.sectionSettings")}</p>
-            <MachineSettingsPanel driver={driver} disabled={machineDisabled} />
-          </>
+          <div className="machine-settings-block">
+            <button
+              type="button"
+              className={`machine-settings-toggle${settingsOpen ? " machine-settings-toggle--open" : ""}`}
+              onClick={() => setSettingsOpen((prev) => !prev)}
+              disabled={!connected || commandBusy}
+              aria-expanded={settingsOpen}
+            >
+              <span>{t("machine.sectionSettings")}</span>
+              <span>{settingsOpen ? t("machine.settingsHide") : t("machine.settingsShow")}</span>
+            </button>
+            {settingsOpen ? <MachineSettingsPanel driver={driver} disabled={machineDisabled} /> : null}
+          </div>
         ) : null}
       </div>
 

@@ -43,8 +43,6 @@ export interface MachineConnection {
 }
 
 interface UseMachineConnectionOptions {
-  /** Persist connection fields (port/baud) back onto the profile after a connect. */
-  onProfilePatch?: (patch: Partial<MachineProfile>) => void;
   /** When false, skip line events and background status polling (inactive operation tab). */
   panelActive?: boolean;
   /** Imperative console append — used for idle/manual lines; streaming is always batched. */
@@ -66,7 +64,7 @@ export function useMachineConnection(
   options: UseMachineConnectionOptions = {},
 ): MachineConnection {
   const { t } = useI18n();
-  const { onProfilePatch, panelActive = true, appendConsoleLine, onStreamUiFrame } = options;
+  const { panelActive = true, appendConsoleLine, onStreamUiFrame } = options;
   const appendConsoleRef = useRef(appendConsoleLine);
   appendConsoleRef.current = appendConsoleLine;
   const onStreamUiFrameRef = useRef(onStreamUiFrame);
@@ -414,7 +412,7 @@ export function useMachineConnection(
         const frameGcode = buildFrameGcode(job.bounds, {
           dialect: dialectForFirmware(profile.firmware),
         });
-        setProgress({ sent: 0, total: countStreamLines(frameGcode) });
+        setProgress({ sent: 0, total: countStreamLines(frameGcode), line: "" });
         await driver.streamGcode(frameGcode, enqueueProgress);
       });
     },
@@ -426,7 +424,7 @@ export function useMachineConnection(
       streamingRef.current = true;
       setStreaming(true);
       setPaused(false);
-      setProgress({ sent: 0, total: countStreamLines(job.gcode) });
+      setProgress({ sent: 0, total: countStreamLines(job.gcode), line: "" });
       setCommandBusy(true);
       try {
         await driver.streamGcode(job.gcode, enqueueProgress);

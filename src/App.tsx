@@ -175,6 +175,7 @@ function App() {
   const pendingMachineStatusRef = useRef<Partial<Record<OperationKind, MachineStatusSnapshot>>>({});
   const machineStatusFlushRef = useRef<number | null>(null);
   const liveExecutionProgressRef = useRef(0);
+  const liveExecutionStreamingRef = useRef(false);
   const liveExecutionTickRef = useRef<(() => void) | null>(null);
 
   // ── Derived: active operation drives the shared viewer / simulation ─────────
@@ -212,6 +213,7 @@ function App() {
 
   const applyLiveExecutionProgress = useCallback(
     (progress: MachineStreamProgress | null, streaming: boolean) => {
+      liveExecutionStreamingRef.current = streaming;
       if (streaming && progress && progress.total > 0) {
         const map = gcodeSimMapRef.current;
         liveExecutionProgressRef.current = map
@@ -1150,6 +1152,7 @@ function App() {
               camSimActive={camSimActive}
               liveExecutionActive={liveRunActive}
               liveExecutionProgressRef={liveExecutionProgressRef}
+              liveExecutionStreamingRef={liveExecutionStreamingRef}
               liveExecutionTickRef={liveExecutionTickRef}
               camSimPlaying={simPlaying}
               camSimProgress={simProgress}
@@ -1222,12 +1225,13 @@ function App() {
           <ResizablePanel
             side="right"
             title={t("panels.operation")}
-            defaultWidth={400}
+            defaultWidth={820}
+            maxWidth={1400}
             collapsed={rightPanelCollapsed}
           >
-            <div className="right-panel">
+            <div className={`right-panel${machineBusy ? " right-panel--machine-only" : ""}`}>
               {!machineBusy ? (
-                <>
+                <section className="right-panel__cam-column">
                   <OperationModePicker value={activeOp} onChange={setActiveOp} />
                   <div className="right-panel__cam">
                     {OPERATION_KINDS.map((op) => (
@@ -1241,11 +1245,9 @@ function App() {
                       </div>
                     ))}
                   </div>
-                </>
+                </section>
               ) : null}
-              <div
-                className={`right-panel__machine${machineBusy ? " right-panel__machine--focus" : ""}`}
-              >
+              <section className="right-panel__machine-column">
                 <MachinePanel
                   profilesData={profilesData}
                   onProfilesChange={persistProfiles}
@@ -1261,7 +1263,7 @@ function App() {
                   }
                   sharedWarning={sharedProfileWarning}
                 />
-              </div>
+              </section>
             </div>
           </ResizablePanel>
         </div>
