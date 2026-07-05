@@ -74,6 +74,8 @@ export const ru = {
   panels: {
     layers: "Слои",
     properties: "Свойства",
+    operation: "Операция",
+    mode: "Режим обработки",
     layersCount: "Слои ({{count}})",
     resize: "Потяните для изменения ширины",
     resizeWidth: "Ширина панели «{{title}}»",
@@ -318,6 +320,7 @@ export const ru = {
     connectError: "Не удалось подключиться к контроллеру",
     connectNoDevice:
       "Контроллер не найден. Подключите станок по USB, включите питание и нажмите «Обновить порты».",
+    profilePortRequired: "Укажите COM-порт в настройках профиля перед подключением.",
     connectNoResponse:
       "Порт открыт, но GRBL не отвечает. Проверьте кабель, питание контроллера и скорость (baud).",
     connectPortOpenFailed: "Не удалось открыть порт: {{detail}}",

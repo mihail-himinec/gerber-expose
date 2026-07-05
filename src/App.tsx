@@ -4,7 +4,6 @@ import { isTauri } from "@tauri-apps/api/core";
 import "./App.css";
 import { AppStatusBar } from "./components/AppStatusBar";
 import { AppToolbar } from "./components/AppToolbar";
-import { BoardPropertiesPanel } from "./components/BoardPropertiesPanel";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposureSimIsland, type ExposureSimIslandHandle } from "./components/ExposureSimIsland";
 import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
@@ -15,13 +14,14 @@ import {
   MachineTerminalDock,
   type MachineTerminalBinding,
 } from "./components/MachineTerminalDock";
+import { MachinePanel } from "./components/MachinePanel";
+import { OperationModePicker } from "./components/OperationModePicker";
 import {
   OperationWorkspace,
   type OperationInitialState,
   type OperationPreviewSnapshot,
 } from "./components/OperationWorkspace";
 import { ResizablePanel } from "./components/ResizablePanel";
-import { RightDock } from "./components/RightDock";
 import { StartScreen } from "./components/StartScreen";
 import { ViewSideIsland } from "./components/ViewSideIsland";
 import { ViewerToolsIsland, type ViewerTool } from "./components/ViewerToolsIsland";
@@ -89,8 +89,6 @@ import type { CamSimUiRefs } from "./lib/viewer/camSimUi";
 
 const EMPTY_CHAINS: EngraveChain[] = [];
 
-type RightTabId = OperationKind | "properties";
-
 function machineStatusForProfile(profile: MachineProfile | undefined): MachineStatusSnapshot {
   if (!profile) {
     return DEFAULT_MACHINE_STATUS;
@@ -129,9 +127,7 @@ function App() {
   const [profilesData, setProfilesData] = useState<MachineProfilesData>(() =>
     loadMachineProfiles(),
   );
-  const [activeTab, setActiveTab] = useState<RightTabId>("exposure");
-  const activeOp: OperationKind =
-    activeTab === "drill" ? "drill" : activeTab === "outline" ? "outline" : "exposure";
+  const [activeOp, setActiveOp] = useState<OperationKind>("exposure");
 
   const [previews, setPreviews] = useState<Record<OperationKind, OperationPreviewSnapshot | null>>(
     { exposure: null, drill: null, outline: null },
@@ -196,6 +192,11 @@ function App() {
   const camSpotDiameterSource = activePreview?.spotDiameterSource;
   const camToolDiameterSource = activePreview?.toolDiameterSource;
   const machineStatus = machineStatuses[activeOp];
+
+  const machineBusy = useMemo(
+    () => OPERATION_KINDS.some((op) => machineStatuses[op].streaming),
+    [machineStatuses],
+  );
 
   const persistProfiles = useCallback((next: MachineProfilesData) => {
     setProfilesData(next);
@@ -295,23 +296,9 @@ function App() {
     };
   }, []);
 
-  const terminalBindingsRef = useRef<Partial<Record<OperationKind, MachineTerminalBinding>>>({});
-
-  const handleTerminalBinding = useCallback(
-    (op: OperationKind, binding: MachineTerminalBinding | null) => {
-      if (binding) {
-        terminalBindingsRef.current[op] = binding;
-      } else {
-        delete terminalBindingsRef.current[op];
-      }
-      setTerminalBinding(terminalBindingsRef.current[activeOp] ?? null);
-    },
-    [activeOp],
-  );
-
-  useEffect(() => {
-    setTerminalBinding(terminalBindingsRef.current[activeOp] ?? null);
-  }, [activeOp]);
+  const handleTerminalBinding = useCallback((binding: MachineTerminalBinding | null) => {
+    setTerminalBinding(binding);
+  }, []);
 
   useEffect(() => {
     if (machineStatus.streaming) {
@@ -376,7 +363,7 @@ function App() {
       setGridStyle(session.gridStyle);
       setFlipHorizontal(session.flipHorizontal);
       setViewerTool(session.viewerTool);
-      setActiveTab(session.activeOperation);
+      setActiveOp(session.activeOperation);
       setInitialOps({
         exposure: session.operations.exposure,
         drill: session.operations.drill,
@@ -400,7 +387,7 @@ function App() {
         loaded.readResult.layers[0]?.id,
       );
       setViewMode(initialView);
-      setActiveTab("exposure");
+      setActiveOp("exposure");
       setInitialOps({ exposure: undefined, drill: undefined, outline: undefined });
       setWorkspaceEpoch((n) => n + 1);
       resetSharedSession();
@@ -865,11 +852,11 @@ function App() {
 
     if (isGcodeLayer(layer)) {
       if (layer.type === "outline") {
-        setActiveTab("outline");
+        setActiveOp("outline");
       } else if (layer.type === "drill") {
-        setActiveTab("drill");
+        setActiveOp("drill");
       } else {
-        setActiveTab("exposure");
+        setActiveOp("exposure");
       }
     }
   }
@@ -972,7 +959,7 @@ function App() {
     setVisibleLayerIds(new Set());
     setSelectedLayerId(null);
     setLayerOpacities({});
-    setActiveTab("exposure");
+    setActiveOp("exposure");
     setInitialOps({ exposure: undefined, drill: undefined, outline: undefined });
     setWorkspaceEpoch((n) => n + 1);
     resetSharedSession();
@@ -1047,20 +1034,12 @@ function App() {
         viewMode={viewMode}
         onRequestViewMode={setViewMode}
         tool={getAssignedProfile(profilesData, op).tool}
-        active={activeOp === op && activeTab === op}
+        active={activeOp === op}
         simOpen={simOpen}
+        camDisabled={machineBusy}
         onStartSim={handleStartSim}
         onPreview={handlePreview}
         onError={setError}
-        profilesData={profilesData}
-        onProfilesChange={persistProfiles}
-        assignedProfileId={profilesData.assignments[op]}
-        onAssignProfile={(id) => assignProfile(op, id)}
-        onMachineStatus={handleMachineStatus}
-        onStreamUiFrame={(progress, streaming) => handleStreamUiFrame(op, progress, streaming)}
-        sharedProfileWarning={sharedProfileWarning}
-        consoleRef={machineConsoleRef}
-        onTerminalBinding={handleTerminalBinding}
         initial={initialOps[op]}
       />
     ) : null;
@@ -1242,45 +1221,48 @@ function App() {
 
           <ResizablePanel
             side="right"
-            title={t("panels.properties")}
+            title={t("panels.operation")}
             defaultWidth={400}
             collapsed={rightPanelCollapsed}
           >
-            <RightDock
-              activeId={activeTab}
-              onActiveChange={(id) => setActiveTab(id as RightTabId)}
-              tabs={[
-                {
-                  id: "exposure",
-                  label: t("exposure.title"),
-                  keepMounted: true,
-                  content: renderWorkspace("exposure"),
-                },
-                {
-                  id: "drill",
-                  label: t("drill.title"),
-                  keepMounted: true,
-                  content: renderWorkspace("drill"),
-                },
-                {
-                  id: "outline",
-                  label: t("outline.title"),
-                  keepMounted: true,
-                  content: renderWorkspace("outline"),
-                },
-                {
-                  id: "properties",
-                  label: t("panels.properties"),
-                  content: (
-                    <BoardPropertiesPanel
-                      project={project}
-                      viewMode={viewMode}
-                      unit={displayUnit}
-                    />
-                  ),
-                },
-              ]}
-            />
+            <div className="right-panel">
+              {!machineBusy ? (
+                <>
+                  <OperationModePicker value={activeOp} onChange={setActiveOp} />
+                  <div className="right-panel__cam">
+                    {OPERATION_KINDS.map((op) => (
+                      <div
+                        key={op}
+                        className="right-panel__workspace"
+                        hidden={activeOp !== op}
+                        aria-hidden={activeOp !== op}
+                      >
+                        {renderWorkspace(op)}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              <div
+                className={`right-panel__machine${machineBusy ? " right-panel__machine--focus" : ""}`}
+              >
+                <MachinePanel
+                  profilesData={profilesData}
+                  onProfilesChange={persistProfiles}
+                  profileId={profilesData.assignments[activeOp]}
+                  onSelectProfile={(id) => assignProfile(activeOp, id)}
+                  job={previews[activeOp]?.job ?? null}
+                  panelActive
+                  consoleRef={machineConsoleRef}
+                  onTerminalBinding={handleTerminalBinding}
+                  onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
+                  onStreamUiFrame={(progress, streaming) =>
+                    handleStreamUiFrame(activeOp, progress, streaming)
+                  }
+                  sharedWarning={sharedProfileWarning}
+                />
+              </div>
+            </div>
           </ResizablePanel>
         </div>
       ) : null}

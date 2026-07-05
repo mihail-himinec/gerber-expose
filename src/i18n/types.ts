@@ -78,6 +78,8 @@ export interface Messages {
   panels: {
     layers: string;
     properties: string;
+    operation: string;
+    mode: string;
     layersCount: string;
     resize: string;
     resizeWidth: string;
@@ -315,6 +317,7 @@ export interface Messages {
     connecting: string;
     connectError: string;
     connectNoDevice: string;
+    profilePortRequired: string;
     connectNoResponse: string;
     connectPortOpenFailed: string;
     connectionHint: string;

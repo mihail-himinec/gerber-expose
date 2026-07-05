@@ -69,8 +69,8 @@ export function MachineProfileBar({
             type="button"
             className={`machine-profile-bar__icon-btn${connected ? " machine-profile-bar__icon-btn--online" : ""}`}
             onClick={onConnectClick}
-            title={connected ? t("machine.online") : t("machine.openConnection")}
-            aria-label={connected ? t("machine.online") : t("machine.openConnection")}
+            title={connected ? t("machine.disconnect") : t("machine.openConnection")}
+            aria-label={connected ? t("machine.disconnect") : t("machine.openConnection")}
           >
             <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
               <path

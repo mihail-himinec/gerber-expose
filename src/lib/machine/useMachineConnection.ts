@@ -329,11 +329,12 @@ export function useMachineConnection(
       if (!isTauri()) {
         throw new Error(t("machine.connectNoDevice"));
       }
-      if (!selectedPort) {
-        throw new Error(t("machine.connectNoDevice"));
+      const port = profile.port.trim();
+      if (!port) {
+        throw new Error(t("machine.profilePortRequired"));
       }
       try {
-        await driver.connect({ port: selectedPort, baud: profile.baud });
+        await driver.connect({ port, baud: profile.baud });
       } catch (err) {
         throw new Error(mapGrblConnectError(err, t));
       }
@@ -345,11 +346,8 @@ export function useMachineConnection(
     }
     setConnected(true);
     setStatus(snapshot.status);
-    if (profile.connection === "serial") {
-      onProfilePatch?.({ port: selectedPort, baud: profile.baud });
-    }
     log(`connect ${profile.name}`);
-  }, [driver, log, onProfilePatch, profile, selectedPort, t]);
+  }, [driver, log, profile, t]);
 
   const disconnect = useCallback(async () => {
     await driver.disconnect();

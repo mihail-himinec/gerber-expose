@@ -7,12 +7,17 @@ import type {
   MachineProfile,
   MachineTool,
 } from "../lib/machine";
+import { formatCount } from "../lib/formatCount";
 import { useI18n } from "../i18n";
 import { Field, Input, Select } from "./ui/FormControls";
+
+const BAUD_OPTIONS = [115200, 230400, 250000, 921600];
 
 interface MachineProfileEditModalProps {
   profile: MachineProfile;
   canDelete: boolean;
+  ports: string[];
+  onRefreshPorts: () => void | Promise<void>;
   onSave: (profile: MachineProfile) => void;
   onDelete: () => void;
   onClose: () => void;
@@ -25,16 +30,24 @@ const TOOL_OPTIONS: MachineTool[] = ["laser", "mill"];
 export function MachineProfileEditModal({
   profile,
   canDelete,
+  ports,
+  onRefreshPorts,
   onSave,
   onDelete,
   onClose,
 }: MachineProfileEditModalProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [draft, setDraft] = useState(profile);
 
   useEffect(() => {
     setDraft(profile);
   }, [profile]);
+
+  useEffect(() => {
+    if (draft.connection === "serial") {
+      void onRefreshPorts();
+    }
+  }, [draft.connection, onRefreshPorts]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -169,7 +182,46 @@ export function MachineProfileEditModal({
                 </Field>
               ) : null}
             </>
-          ) : null}
+          ) : (
+            <>
+              <div className="machine-profile-edit__serial">
+                <Select
+                  className="machine-profile-edit__serial-port"
+                  label={t("machine.comPort")}
+                  value={draft.port}
+                  options={
+                    ports.length === 0
+                      ? [
+                          draft.port
+                            ? { value: draft.port, label: draft.port }
+                            : { value: "", label: t("machine.noPorts"), disabled: true },
+                        ]
+                      : ports.map((port) => ({ value: port, label: port }))
+                  }
+                  onChange={(value) => setDraft((prev) => ({ ...prev, port: value }))}
+                />
+                <button
+                  type="button"
+                  className="machine-profile-edit__refresh"
+                  onClick={() => void onRefreshPorts()}
+                >
+                  {t("machine.refreshPorts")}
+                </button>
+              </div>
+              <Field label={t("machine.baud")}>
+                <Select
+                  value={draft.baud}
+                  options={BAUD_OPTIONS.map((rate) => ({
+                    value: rate,
+                    label: formatCount(rate, locale),
+                  }))}
+                  onChange={(value) =>
+                    setDraft((prev) => ({ ...prev, baud: Number(value) || prev.baud }))
+                  }
+                />
+              </Field>
+            </>
+          )}
 
           <div className="machine-profile-edit__grid">
             <Field label={t("machine.workWidth")}>

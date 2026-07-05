@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   exposureGeometryFingerprint,
@@ -28,14 +28,10 @@ import { downloadText } from "../lib/gerber/loadGerber";
 import type { GerberProject } from "../lib/gerber/types";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
 import { engravePathLength } from "../lib/viewer/camSimulation";
-import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
-import type { MachineProfilesData, OperationKind, MachineStreamProgress } from "../lib/machine";
+import type { OperationKind } from "../lib/machine";
 import type { MachineTool } from "../lib/machine/types";
 import { translateError, useI18n } from "../i18n";
 import { ExposurePanel } from "./ExposurePanel";
-import type { MachineConsoleHandle } from "./MachineConsole";
-import { MachinePanel } from "./MachinePanel";
-import type { MachineTerminalBinding } from "./MachineTerminalDock";
 
 export { DEFAULT_EXPOSURE_SETTINGS };
 
@@ -84,18 +80,10 @@ interface OperationWorkspaceProps {
   tool: MachineTool;
   active: boolean;
   simOpen: boolean;
+  camDisabled?: boolean;
   onStartSim: () => void;
   onPreview: (snap: OperationPreviewSnapshot) => void;
   onError: (message: string | null) => void;
-  profilesData: MachineProfilesData;
-  onProfilesChange: (data: MachineProfilesData) => void;
-  assignedProfileId: string;
-  onAssignProfile: (id: string) => void;
-  onMachineStatus: (op: OperationKind, snapshot: MachineStatusSnapshot) => void;
-  onStreamUiFrame?: (progress: MachineStreamProgress | null, streaming: boolean) => void;
-  sharedProfileWarning?: string | null;
-  consoleRef: RefObject<MachineConsoleHandle | null>;
-  onTerminalBinding: (op: OperationKind, binding: MachineTerminalBinding | null) => void;
   initial?: OperationInitialState;
 }
 
@@ -107,18 +95,10 @@ export function OperationWorkspace({
   tool,
   active,
   simOpen,
+  camDisabled = false,
   onStartSim,
   onPreview,
   onError,
-  profilesData,
-  onProfilesChange,
-  assignedProfileId,
-  onAssignProfile,
-  onMachineStatus,
-  onStreamUiFrame,
-  sharedProfileWarning,
-  consoleRef,
-  onTerminalBinding,
   initial,
 }: OperationWorkspaceProps) {
   const { t } = useI18n();
@@ -267,6 +247,9 @@ export function OperationWorkspace({
   }, [layerId, resetResult]);
 
   const generate = useCallback(async () => {
+    if (camDisabled) {
+      return;
+    }
     if (!layerId) {
       onError(t("errors.pickExposureLayer"));
       return;
@@ -355,6 +338,7 @@ export function OperationWorkspace({
     tool,
     viewMode,
     fingerprintFor,
+    camDisabled,
     onError,
     resetResult,
     t,
@@ -362,7 +346,7 @@ export function OperationWorkspace({
 
   // Auto-regenerate the preview after a settings change (debounced).
   useEffect(() => {
-    if (!layerId || !lastFingerprintRef.current) {
+    if (camDisabled || !layerId || !lastFingerprintRef.current) {
       return;
     }
     if (geometryKey === lastFingerprintRef.current) {
@@ -372,7 +356,7 @@ export function OperationWorkspace({
       void generate();
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [layerId, geometryKey, generate]);
+  }, [camDisabled, layerId, geometryKey, generate]);
 
   const handleLayerChange = useCallback(
     (id: string) => {
@@ -404,16 +388,6 @@ export function OperationWorkspace({
   const handleShowHatch = useCallback(() => {
     setShowHatch((prev) => !prev);
   }, []);
-
-  const handleMachineStatus = useCallback(
-    (snapshot: MachineStatusSnapshot) => onMachineStatus(kind, snapshot),
-    [onMachineStatus, kind],
-  );
-
-  const handleTerminalBinding = useCallback(
-    (binding: MachineTerminalBinding | null) => onTerminalBinding(kind, binding),
-    [onTerminalBinding, kind],
-  );
 
   // Report the preview snapshot upward so the shared viewer can render this op.
   useEffect(() => {
@@ -492,25 +466,8 @@ export function OperationWorkspace({
         previewStale={previewStale}
         generating={generating}
         flashMessage={flashMessage}
-        disabled={false}
+        disabled={camDisabled}
       />
-
-      <div className="operation-workspace__machine">
-        <p className="operation-workspace__machine-label">{t("machine.title")}</p>
-        <MachinePanel
-          profilesData={profilesData}
-          onProfilesChange={onProfilesChange}
-          profileId={assignedProfileId}
-          onSelectProfile={onAssignProfile}
-          job={job}
-          panelActive={active}
-          consoleRef={consoleRef}
-          onTerminalBinding={handleTerminalBinding}
-          onStatusChange={handleMachineStatus}
-          onStreamUiFrame={onStreamUiFrame}
-          sharedWarning={sharedProfileWarning}
-        />
-      </div>
     </div>
   );
 }

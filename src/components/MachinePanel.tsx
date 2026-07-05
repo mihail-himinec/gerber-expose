@@ -15,7 +15,6 @@ import {
   upsertProfile,
 } from "../lib/machine/profileStore";
 import { useI18n } from "../i18n";
-import { MachineConnectionModal } from "./MachineConnectionModal";
 import type { MachineConsoleHandle } from "./MachineConsole";
 import { MachineJogPad } from "./MachineJogPad";
 import { MachineProfileBar } from "./MachineProfileBar";
@@ -240,8 +239,6 @@ export function MachinePanel({
   const {
     driver,
     ports,
-    selectedPort,
-    setSelectedPort,
     connected,
     status,
     streaming,
@@ -261,7 +258,8 @@ export function MachinePanel({
     stopJob,
   } = conn;
 
-  const [connectionModalOpen, setConnectionModalOpen] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   const pendingStatusRef = useRef<MachineStatusSnapshot | null>(null);
   const statusFlushRef = useRef<number | null>(null);
@@ -270,7 +268,7 @@ export function MachinePanel({
   const buildStatusSnapshot = useCallback((): MachineStatusSnapshot => {
     return {
       connected,
-      port: connected ? selectedPort : "",
+      port: connected ? activeProfile.port : "",
       baud: activeProfile.baud,
       tool: activeProfile.tool,
       grblState: connected ? (status?.state ?? null) : null,
@@ -285,7 +283,7 @@ export function MachinePanel({
     };
   }, [
     connected,
-    selectedPort,
+    activeProfile.port,
     activeProfile.baud,
     activeProfile.tool,
     activeProfile.workWidthMm,
@@ -353,6 +351,24 @@ export function MachinePanel({
     await disconnect();
   }
 
+  async function handleConnectClick() {
+    if (connected) {
+      setConnectError(null);
+      await handleDisconnect();
+      return;
+    }
+
+    setConnecting(true);
+    setConnectError(null);
+    try {
+      await handleConnect();
+    } catch (err) {
+      setConnectError(err instanceof Error ? err.message : t("machine.connectError"));
+    } finally {
+      setConnecting(false);
+    }
+  }
+
   async function handleSelectProfile(id: string) {
     if (id === activeProfile.id) {
       return;
@@ -361,8 +377,6 @@ export function MachinePanel({
       await handleDisconnect();
     }
     onSelectProfile(id);
-    const profile = profilesData.profiles.find((p) => p.id === id);
-    setSelectedPort(profile?.port ?? "");
   }
 
   async function handleDeleteProfile() {
@@ -471,7 +485,7 @@ export function MachinePanel({
           profiles={profilesData.profiles}
           activeProfile={activeProfile}
           connected={connected}
-          disabled={streaming || commandBusy}
+          disabled={streaming || commandBusy || connecting}
           onSelectProfile={(id) => void handleSelectProfile(id)}
           onAddProfile={() => persistProfiles(addProfile(profilesData))}
           onDuplicateProfile={() =>
@@ -492,9 +506,17 @@ export function MachinePanel({
           }
           onEditProfile={() => setProfileEditOpen(true)}
           onDeleteProfile={() => void handleDeleteProfile()}
-          onConnectClick={() => setConnectionModalOpen(true)}
+          onConnectClick={() => void handleConnectClick()}
         />
       </div>
+
+      {connectError ? (
+        <p className="machine-notice machine-notice--warning" role="alert">
+          {connectError}
+        </p>
+      ) : null}
+
+      {connecting ? <p className="machine-notice">{t("machine.connecting")}</p> : null}
 
       <div className="machine-actions">
 
@@ -650,28 +672,12 @@ export function MachinePanel({
         ) : null}
       </div>
 
-      {connectionModalOpen ? (
-        <MachineConnectionModal
-          profile={activeProfile}
-          ports={ports}
-          selectedPort={selectedPort}
-          baud={activeProfile.baud}
-          connected={connected}
-          onPortChange={setSelectedPort}
-          onBaudChange={(baud) => updateActiveProfile({ baud })}
-          onHostUrlChange={(hostUrl) => updateActiveProfile({ hostUrl })}
-          onNetworkPortChange={(networkPort) => updateActiveProfile({ networkPort })}
-          onRefresh={refreshPorts}
-          onConnect={handleConnect}
-          onDisconnect={handleDisconnect}
-          onClose={() => setConnectionModalOpen(false)}
-        />
-      ) : null}
-
       {profileEditOpen ? (
         <MachineProfileEditModal
           profile={activeProfile}
           canDelete={profilesData.profiles.length > 1}
+          ports={ports}
+          onRefreshPorts={refreshPorts}
           onSave={(profile) => persistProfiles(upsertProfile(profilesData, profile))}
           onDelete={() => void handleDeleteProfile()}
           onClose={() => setProfileEditOpen(false)}

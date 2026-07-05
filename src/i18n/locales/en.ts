@@ -74,6 +74,8 @@ export const en: Messages = {
   panels: {
     layers: "Layers",
     properties: "Properties",
+    operation: "Operation",
+    mode: "Operation mode",
     layersCount: "Layers ({{count}})",
     resize: "Drag to resize width",
     resizeWidth: "Panel width «{{title}}»",
@@ -318,6 +320,7 @@ export const en: Messages = {
     connectError: "Failed to connect to controller",
     connectNoDevice:
       "No controller found. Connect the machine via USB, power it on, then click Refresh ports.",
+    profilePortRequired: "Set the COM port in profile settings before connecting.",
     connectNoResponse:
       "Port opened but GRBL did not respond. Check cable, controller power, and baud rate.",
     connectPortOpenFailed: "Could not open port: {{detail}}",
