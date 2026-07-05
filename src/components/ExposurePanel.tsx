@@ -91,8 +91,9 @@ export function ExposurePanel({
 
   return (
     <div className="panel-pane">
-      <div className="form-grid">
-        <div className="form-grid__span exposure-layer-row">
+      <div className="panel-pane__body">
+        <div className="form-grid">
+          <div className="form-grid__span exposure-layer-row">
           <Select
             className="exposure-layer-row__select"
             label={t("exposure.gcodeLayer")}
@@ -140,11 +141,7 @@ export function ExposurePanel({
               ))}
             </div>
           </div>
-        ) : isOutlineMode ? (
-          <p className="ui-field__hint form-grid__span">{t("exposure.outlineModeHint")}</p>
-        ) : (
-          <p className="ui-field__hint form-grid__span">{t("exposure.drillModeHint")}</p>
-        )}
+        ) : null}
 
         {!isCamOp && settings.processMode === "engrave" ? (
           <Select
@@ -205,16 +202,9 @@ export function ExposurePanel({
           </Field>
         ) : null}
 
-        {isDrillMode ? (
-          <p className="ui-field__hint form-grid__span">
-            {t(drillTool === "mill" ? "exposure.drillToolMill" : "exposure.drillToolLaser")}
-          </p>
-        ) : isOutlineMode ? (
-          <p className="ui-field__hint form-grid__span">{t("exposure.outlineToolMill")}</p>
-        ) : null}
 
         {isDrillMode && drillTool === "laser" ? (
-          <Field className="form-grid__span" label={t("exposure.drillDwell")}>
+          <Field label={t("exposure.drillDwell")}>
             <Input
               type="number"
               min={1}
@@ -286,7 +276,7 @@ export function ExposurePanel({
                     onChange={(e) => onChange({ plungeFeedMm: Math.round(Number(e.target.value)) })}
                   />
                 </Field>
-                <Field className="form-grid__span" label={t("exposure.millSpindleRpm")}>
+                <Field label={t("exposure.millSpindleRpm")}>
                   <Input
                     type="number"
                     min={0}
@@ -383,7 +373,6 @@ export function ExposurePanel({
 
         {!isMillDrill && outputsOpen ? (
           <Select
-            className="form-grid__span"
             label={t("exposure.dialect")}
             value={settings.dialect}
             options={LASER_DIALECTS.map((value) => ({
@@ -417,13 +406,6 @@ export function ExposurePanel({
                   </button>
                 ))}
               </div>
-              <p className="ui-field__hint">
-                {t(
-                  settings.origin.mode === "current"
-                    ? "exposure.originCurrentHint"
-                    : "exposure.originAbsoluteHint",
-                )}
-              </p>
             </div>
 
             {settings.origin.mode === "absolute" ? (
@@ -473,22 +455,14 @@ export function ExposurePanel({
         ) : null}
       </div>
 
-      {exposureLayerMismatch ? (
-        <p className="exposure-notice">{t("exposure.layerMismatch")}</p>
-      ) : null}
+      
 
-      {isMillDrill && drillFit && drillFit.oversizedCount > 0 ? (
-        <p className="exposure-notice exposure-notice--warn">
-          {t("exposure.drillOversizeWarn", {
-            tool: drillFit.toolDiameterMm.toFixed(2),
-            count: drillFit.oversizedCount,
-            min: drillFit.minHoleMm.toFixed(2),
-          })}
-        </p>
-      ) : null}
+      
+      </div>
 
-      <div className="exposure-actions">
-        <button
+      <div className="panel-pane__footer">
+        <div className="exposure-actions">
+          <button
           type="button"
           className="exposure-actions__primary"
           onClick={onGenerate}
@@ -509,52 +483,11 @@ export function ExposurePanel({
           <div className="exposure-summary exposure-summary--flash">{flashMessage}</div>
         ) : null}
 
-        {!generateBusy && hasResult ? (
-          <div
-            className={`exposure-summary${previewStale ? " exposure-summary--stale" : ""}`}
-          >
-            <div className="exposure-summary__head">
-              <span
-                className={`exposure-summary__badge${
-                  previewStale ? " exposure-summary__badge--stale" : ""
-                }`}
-              >
-                {previewStale ? t("exposure.summaryStale") : t("exposure.summaryReady")}
-              </span>
-              <span className="exposure-summary__pitch">
-                {isMillCut
-                  ? t("exposure.summaryMillDepth", { depth: (settings.cutDepthMm ?? 1.8).toFixed(2) })
-                  : isDrillMode
-                    ? t("exposure.summaryDrillDwell", { ms: settings.drillDwellMs ?? 120 })
-                    : t("exposure.summaryPitch", { pitch: effectivePitchMm.toFixed(3) })}
-              </span>
-            </div>
-            <dl className="exposure-summary__metrics">
-              <div>
-                <dt>
-                  {isOutlineMode
-                    ? t("exposure.summaryOutlineSegments")
-                    : isDrillMode
-                      ? t("exposure.summaryHoles")
-                      : t("exposure.summaryEngrave")}
-                </dt>
-                <dd>{formatCount(engraveLineCount, locale)}</dd>
-              </div>
-              {!isCamOp ? (
-                <div>
-                  <dt>{t("exposure.summaryContours")}</dt>
-                  <dd>{formatCount(ringCount, locale)}</dd>
-                </div>
-              ) : null}
-              <div>
-                <dt>{t("exposure.summaryChains")}</dt>
-                <dd>{formatCount(chainCount, locale)}</dd>
-              </div>
-              <div>
-                <dt>{t("exposure.summaryGcode")}</dt>
-                <dd>{job ? formatCount(job.lineCount, locale) : "—"}</dd>
-              </div>
-            </dl>
+        {previewStale && hasResult && !generateBusy ? (
+          <div className="exposure-summary exposure-summary--stale" style={{ padding: '0.5rem', marginTop: '-0.5rem', marginBottom: '0.5rem' }}>
+            <span className="exposure-summary__badge exposure-summary__badge--stale">
+              {t("exposure.summaryStale")}
+            </span>
           </div>
         ) : null}
 
@@ -609,6 +542,7 @@ export function ExposurePanel({
             ) : null}
           </div>
         ) : null}
+      </div>
       </div>
 
       {gcodeViewerOpen && job ? (

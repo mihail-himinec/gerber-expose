@@ -1229,41 +1229,43 @@ function App() {
             maxWidth={1400}
             collapsed={rightPanelCollapsed}
           >
-            <div className={`right-panel${machineBusy ? " right-panel--machine-only" : ""}`}>
-              {!machineBusy ? (
-                <section className="right-panel__cam-column">
-                  <OperationModePicker value={activeOp} onChange={setActiveOp} />
-                  <div className="right-panel__cam">
-                    {OPERATION_KINDS.map((op) => (
-                      <div
-                        key={op}
-                        className="right-panel__workspace"
-                        hidden={activeOp !== op}
-                        aria-hidden={activeOp !== op}
-                      >
-                        {renderWorkspace(op)}
-                      </div>
-                    ))}
-                  </div>
+            <div className="right-panel">
+              <OperationModePicker value={activeOp} onChange={setActiveOp} disabled={machineBusy} />
+              <div className={`right-panel__content${machineBusy ? " right-panel__content--machine-only" : ""}`}>
+                {!machineBusy ? (
+                  <section className="right-panel__cam-column">
+                    <div className="right-panel__cam">
+                      {OPERATION_KINDS.map((op) => (
+                        <div
+                          key={op}
+                          className="right-panel__workspace"
+                          hidden={activeOp !== op}
+                          aria-hidden={activeOp !== op}
+                        >
+                          {renderWorkspace(op)}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+                <section className="right-panel__machine-column">
+                  <MachinePanel
+                    profilesData={profilesData}
+                    onProfilesChange={persistProfiles}
+                    profileId={profilesData.assignments[activeOp]}
+                    onSelectProfile={(id) => assignProfile(activeOp, id)}
+                    job={previews[activeOp]?.job ?? null}
+                    panelActive
+                    consoleRef={machineConsoleRef}
+                    onTerminalBinding={handleTerminalBinding}
+                    onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
+                    onStreamUiFrame={(progress, streaming) =>
+                      handleStreamUiFrame(activeOp, progress, streaming)
+                    }
+                    sharedWarning={sharedProfileWarning}
+                  />
                 </section>
-              ) : null}
-              <section className="right-panel__machine-column">
-                <MachinePanel
-                  profilesData={profilesData}
-                  onProfilesChange={persistProfiles}
-                  profileId={profilesData.assignments[activeOp]}
-                  onSelectProfile={(id) => assignProfile(activeOp, id)}
-                  job={previews[activeOp]?.job ?? null}
-                  panelActive
-                  consoleRef={machineConsoleRef}
-                  onTerminalBinding={handleTerminalBinding}
-                  onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
-                  onStreamUiFrame={(progress, streaming) =>
-                    handleStreamUiFrame(activeOp, progress, streaming)
-                  }
-                  sharedWarning={sharedProfileWarning}
-                />
-              </section>
+              </div>
             </div>
           </ResizablePanel>
         </div>

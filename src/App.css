@@ -1021,13 +1021,20 @@ select:focus-visible {
 }
 
 .right-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
 }
 
-.right-panel--machine-only {
+.right-panel__content {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.right-panel__content--machine-only {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1090,7 +1097,15 @@ select:focus-visible {
 .right-panel__cam {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.right-panel__workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .right-panel__workspace[hidden] {
@@ -1100,13 +1115,15 @@ select:focus-visible {
 .right-panel__machine-column {
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .operation-workspace {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  min-height: 0;
 }
 
 .operation-workspace__machine {
@@ -1124,7 +1141,24 @@ select:focus-visible {
 }
 
 .panel-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   animation: panel-pane-reveal 0.14s ease;
+}
+
+.panel-pane__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.panel-pane__footer {
+  flex-shrink: 0;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel);
 }
 
 @keyframes panel-pane-reveal {
@@ -2031,7 +2065,6 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  padding: 0 1rem 1rem;
 }
 
 .exposure-actions__primary {
@@ -2087,15 +2120,15 @@ select:focus-visible {
   justify-content: center;
   gap: 0.4rem;
   min-width: 0;
-  border: 1px solid var(--border-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--text);
   padding: 0.5rem 0.45rem;
   font-size: 0.78rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: all 0.12s ease;
 }
 
 .exposure-action-btn svg {
@@ -2111,8 +2144,7 @@ select:focus-visible {
 }
 
 .exposure-action-btn:hover:not(:disabled) {
-  background: #222938;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .exposure-action-btn:hover:not(:disabled) svg {
@@ -2360,12 +2392,12 @@ select:focus-visible {
 
 .machine-estop {
   width: 100%;
-  padding: 0.7rem 0.65rem;
+  padding: 0.62rem 0.65rem;
   border-radius: var(--radius-sm);
   background: #dc2626;
-  border: 1px solid #ef4444;
+  border: none;
   color: #fff;
-  font-size: 0.9rem;
+  font-size: 0.84rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2402,17 +2434,16 @@ select:focus-visible {
   justify-content: center;
   width: 2.4rem;
   height: 2.1rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--text-muted);
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: all 0.12s ease;
 }
 
 .machine-tool:hover:not(:disabled) {
-  background: #222938;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
   color: var(--text);
 }
 
@@ -2439,11 +2470,11 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  border: 1px solid rgba(59, 130, 246, 0.4);
+  border: none;
   border-radius: var(--radius-sm);
   background: var(--accent);
   color: #fff;
-  padding: 0.55rem 0.9rem;
+  padding: 0.62rem 0.9rem;
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
@@ -2578,19 +2609,20 @@ select:focus-visible {
   gap: 0.75rem;
   width: 100%;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--text);
   font: inherit;
   font-size: 0.76rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .machine-settings-toggle:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .machine-settings-toggle--open {
@@ -3688,21 +3720,22 @@ select:focus-visible {
 .ui-input {
   width: 100%;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-input);
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.05);
   color: var(--text);
   padding: 0.5rem 0.65rem;
   font-size: 0.84rem;
   font-family: inherit;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: all 0.15s ease;
 }
 
 .ui-input:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .ui-input:focus-visible {
   outline: none;
+  background: rgba(0, 0, 0, 0.2);
   border-color: rgba(59, 130, 246, 0.55);
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
 }
@@ -3746,15 +3779,12 @@ select:focus-visible {
   justify-content: space-between;
   gap: 0.5rem;
   width: 100%;
-  border: 1px solid var(--border-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--bg-input);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--text);
   cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    background 0.15s ease,
-    box-shadow 0.15s ease;
+  transition: all 0.15s ease;
 }
 
 .ui-dropdown--field .ui-dropdown__trigger {
@@ -3781,6 +3811,7 @@ select:focus-visible {
 
 .ui-dropdown__trigger:focus-visible {
   outline: none;
+  background: rgba(0, 0, 0, 0.2);
   border-color: rgba(59, 130, 246, 0.55);
   box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
 }
