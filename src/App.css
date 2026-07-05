@@ -163,6 +163,15 @@ select:focus-visible {
   color: var(--text);
 }
 
+.toolbar-panel-icon__frame {
+  fill: none;
+}
+
+.toolbar-panel-icon__region {
+  fill: currentColor;
+  opacity: 0.55;
+}
+
 .toolbar-grid-group {
   display: inline-flex;
   align-items: center;
@@ -534,12 +543,17 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   border-top: 1px solid var(--border);
   background: var(--bg-panel);
 }
 
 .machine-terminal--collapsed {
-  height: auto;
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-top: none;
+  pointer-events: none;
 }
 
 .machine-terminal__resize-handle {

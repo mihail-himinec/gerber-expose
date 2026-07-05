@@ -210,21 +210,21 @@ export function AppToolbar({
                 label={leftPanelCollapsed ? t("panels.showLayers") : t("panels.hideLayers")}
                 onClick={onLeftPanelToggle}
               >
-                <IconSidePanel side="left" active={!leftPanelCollapsed} />
+                <IconLayoutSidebarLeft />
               </ToolbarPanelToggle>
               <ToolbarPanelToggle
                 active={!rightPanelCollapsed}
                 label={rightPanelCollapsed ? t("panels.showProperties") : t("panels.hideProperties")}
                 onClick={onRightPanelToggle}
               >
-                <IconSidePanel side="right" active={!rightPanelCollapsed} />
+                <IconLayoutSidebarRight />
               </ToolbarPanelToggle>
               <ToolbarPanelToggle
                 active={!terminalCollapsed}
                 label={terminalCollapsed ? t("panels.showTerminal") : t("panels.hideTerminal")}
                 onClick={onTerminalToggle}
               >
-                <IconBottomPanel active={!terminalCollapsed} />
+                <IconLayoutPanel />
               </ToolbarPanelToggle>
             </div>
           </>
@@ -304,44 +304,57 @@ function ToolbarPanelToggle({
   );
 }
 
-function IconSidePanel({ side, active }: { side: "left" | "right"; active: boolean }) {
-  const mirror = side === "right";
+/** VS Code / Cursor layout icons — shape is fixed; only the toolbar button highlight changes. */
+function IconLayoutSidebarLeft() {
   return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      aria-hidden
-      style={mirror ? { transform: "scaleX(-1)" } : undefined}
-    >
-      <rect x="2.5" y="3" width="11" height="10" rx="2" stroke="currentColor" strokeWidth="1.25" />
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
       <rect
-        x="2.5"
-        y="3"
-        width="4.5"
-        height="10"
-        rx="2"
-        fill="currentColor"
-        opacity={active ? 0.55 : 0.2}
+        className="toolbar-panel-icon__frame"
+        x="2"
+        y="2.5"
+        width="12"
+        height="11"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.25"
       />
+      <rect className="toolbar-panel-icon__region" x="2" y="2.5" width="4.25" height="11" rx="1.5" />
     </svg>
   );
 }
 
-function IconBottomPanel({ active }: { active: boolean }) {
+function IconLayoutSidebarRight() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-      <rect x="2.5" y="3" width="11" height="10" rx="2" stroke="currentColor" strokeWidth="1.25" />
       <rect
-        x="2.5"
-        y="8.5"
-        width="11"
-        height="4.5"
-        rx="1.25"
-        fill="currentColor"
-        opacity={active ? 0.55 : 0.2}
+        className="toolbar-panel-icon__frame"
+        x="2"
+        y="2.5"
+        width="12"
+        height="11"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.25"
       />
+      <rect className="toolbar-panel-icon__region" x="9.75" y="2.5" width="4.25" height="11" rx="1.5" />
+    </svg>
+  );
+}
+
+function IconLayoutPanel() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <rect
+        className="toolbar-panel-icon__frame"
+        x="2"
+        y="2.5"
+        width="12"
+        height="11"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.25"
+      />
+      <rect className="toolbar-panel-icon__region" x="2" y="8.75" width="12" height="4.75" rx="1.25" />
     </svg>
   );
 }

@@ -127,7 +127,6 @@ export function BoardViewer({
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
 
   const viewRafRef = useRef<number | null>(null);
-  const liveFrameRafRef = useRef<number | null>(null);
   const statusRafRef = useRef<number | null>(null);
   const pendingCursorRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -421,59 +420,6 @@ export function BoardViewer({
     camCanvas.style.visibility = "visible";
   }, []);
 
-  const applyLiveFrame = useCallback(() => {
-    const stage = stageRef.current;
-    const camCanvas = camCanvasRef.current;
-    if (!stage || !camCanvas || !liveExecutionActiveRef.current) {
-      return;
-    }
-
-    const pathIndex = pathIndexRef.current;
-    const spotSource = camSpotDiameterSourceRef.current;
-    const chains = camChainsRef.current;
-    if (!pathIndex || spotSource == null || spotSource <= 0 || chains.length === 0) {
-      return;
-    }
-
-    const progress = Math.max(0, Math.min(1, readLiveProgress()));
-    const traveled = progress * pathIndex.totalLength;
-
-    const pan = panRef.current;
-    const totalScale = fitScaleRef.current * zoomRef.current;
-    drawCamSimulation(
-      camCanvas,
-      stage.clientWidth,
-      stage.clientHeight,
-      {
-        chains,
-        viewBox: viewBoxRef.current,
-        boardWidthPx: widthPxRef.current,
-        boardHeightPx: heightPxRef.current,
-        spotDiameterSource: spotSource,
-        toolDiameterSource: camToolDiameterSourceRef.current,
-        viewMode: "top" as const,
-        flipHorizontal: flipHorizontalRef.current,
-        pan,
-        totalScale,
-        drillMode: camDrillModeRef.current,
-      },
-      pathIndex,
-      traveled,
-      camSimShowHeadRef.current,
-    );
-    camCanvas.style.visibility = "visible";
-  }, [readLiveProgress]);
-
-  const scheduleLiveFrame = useCallback(() => {
-    if (liveFrameRafRef.current != null) {
-      return;
-    }
-    liveFrameRafRef.current = requestAnimationFrame(() => {
-      liveFrameRafRef.current = null;
-      applyLiveFrame();
-    });
-  }, [applyLiveFrame]);
-
   const scheduleViewUpdate = useCallback(() => {
     if (viewRafRef.current != null) {
       return;
@@ -574,9 +520,8 @@ export function BoardViewer({
     if (liveExecutionProgressSourceRef.current) {
       liveExecutionProgressSourceRef.current.current = 0;
     }
-    scheduleLiveFrame();
     scheduleViewUpdate();
-  }, [liveExecutionActive, camChains, scheduleLiveFrame, scheduleViewUpdate]);
+  }, [liveExecutionActive, camChains, scheduleViewUpdate]);
 
   useEffect(() => {
     if (!liveExecutionTickRef) {
@@ -586,12 +531,12 @@ export function BoardViewer({
       if (!liveExecutionActiveRef.current) {
         return;
       }
-      scheduleLiveFrame();
+      scheduleViewUpdate();
     };
     return () => {
       liveExecutionTickRef.current = null;
     };
-  }, [liveExecutionTickRef, scheduleLiveFrame]);
+  }, [liveExecutionTickRef, scheduleViewUpdate]);
 
   useEffect(() => {
     if (camSimActive && camChains && camChains.length > 0) {
@@ -749,15 +694,12 @@ export function BoardViewer({
       };
 
       scheduleViewUpdate();
-      if (liveExecutionActiveRef.current) {
-        scheduleLiveFrame();
-      }
       scheduleStatusUpdate(pendingCursorRef.current);
     };
 
     stage.addEventListener("wheel", onWheel, { passive: false });
     return () => stage.removeEventListener("wheel", onWheel);
-  }, [scheduleViewUpdate, scheduleLiveFrame, scheduleStatusUpdate]);
+  }, [scheduleViewUpdate, scheduleStatusUpdate]);
 
   useEffect(() => {
     return () => {
@@ -815,11 +757,8 @@ export function BoardViewer({
         y: start.panY + (event.clientY - start.y),
       };
       scheduleViewUpdate();
-      if (liveExecutionActiveRef.current) {
-        scheduleLiveFrame();
-      }
     },
-    [scheduleViewUpdate, scheduleLiveFrame, scheduleStatusUpdate],
+    [scheduleViewUpdate, scheduleStatusUpdate],
   );
 
   const handlePointerUp = useCallback((event: React.PointerEvent) => {

@@ -1,4 +1,4 @@
-import { useCallback, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { useI18n } from "../i18n";
 import { MachineConsole, type MachineConsoleHandle } from "./MachineConsole";
@@ -21,6 +21,7 @@ interface MachineTerminalDockProps {
 }
 
 const MIN_HEIGHT = 96;
+const DEFAULT_HEIGHT = 200;
 const DEFAULT_MAX_HEIGHT_RATIO = 0.55;
 
 export function MachineTerminalDock({
@@ -35,6 +36,18 @@ export function MachineTerminalDock({
 }: MachineTerminalDockProps) {
   const { t } = useI18n();
   const [manualLine, setManualLine] = useState("?");
+  const lastHeightRef = useRef(height > MIN_HEIGHT ? height : DEFAULT_HEIGHT);
+  const wasCollapsedRef = useRef(collapsed);
+
+  useEffect(() => {
+    if (!wasCollapsedRef.current && collapsed) {
+      lastHeightRef.current = height;
+    }
+    if (wasCollapsedRef.current && !collapsed) {
+      onHeightChange(lastHeightRef.current);
+    }
+    wasCollapsedRef.current = collapsed;
+  }, [collapsed, height, onHeightChange]);
 
   const startResize = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -48,7 +61,9 @@ export function MachineTerminalDock({
       }
 
       function onMove(moveEvent: PointerEvent) {
-        onHeightChange(clamp(startHeight + (startY - moveEvent.clientY)));
+        const next = clamp(startHeight + (startY - moveEvent.clientY));
+        lastHeightRef.current = next;
+        onHeightChange(next);
       }
 
       function onUp() {
@@ -78,34 +93,41 @@ export function MachineTerminalDock({
   return (
     <aside
       className={`machine-terminal${collapsed ? " machine-terminal--collapsed" : ""}`}
-      style={collapsed ? undefined : { height }}
+      style={
+        collapsed
+          ? undefined
+          : { height, minHeight: MIN_HEIGHT, maxHeight: height }
+      }
       aria-label={t("machine.sectionConsole")}
+      aria-hidden={collapsed}
     >
       {!collapsed ? (
-        <div
-          className="machine-terminal__resize-handle"
-          onPointerDown={startResize}
-          title={t("panels.resize")}
-          role="separator"
-          aria-orientation="horizontal"
-          aria-label={t("panels.resizeHeight", { title: t("machine.sectionConsole") })}
-        />
+        <>
+          <div
+            className="machine-terminal__resize-handle"
+            onPointerDown={startResize}
+            title={t("panels.resize")}
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label={t("panels.resizeHeight", { title: t("machine.sectionConsole") })}
+          />
+
+          <header className="machine-terminal__header">
+            <span className="machine-terminal__title">{t("machine.sectionConsole")}</span>
+            {streaming && progressTotal > 0 ? (
+              <span className="machine-terminal__progress">
+                {t("machine.progress", {
+                  sent: progressSent,
+                  total: progressTotal,
+                  percent: Math.min(100, Math.round((progressSent / progressTotal) * 100)),
+                })}
+              </span>
+            ) : null}
+          </header>
+        </>
       ) : null}
 
-      <header className="machine-terminal__header">
-        <span className="machine-terminal__title">{t("machine.sectionConsole")}</span>
-        {streaming && progressTotal > 0 ? (
-          <span className="machine-terminal__progress">
-            {t("machine.progress", {
-              sent: progressSent,
-              total: progressTotal,
-              percent: Math.min(100, Math.round((progressSent / progressTotal) * 100)),
-            })}
-          </span>
-        ) : null}
-      </header>
-
-      <div className="machine-terminal__body" hidden={collapsed}>
+      <div className="machine-terminal__body" hidden={collapsed} aria-hidden={collapsed}>
         <div className="machine-console-send">
           <Input
             value={manualLine}
