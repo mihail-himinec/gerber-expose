@@ -86,6 +86,9 @@ export interface Messages {
     hideLayers: string;
     showProperties: string;
     hideProperties: string;
+    showTerminal: string;
+    hideTerminal: string;
+    layout: string;
   };
   viewMode: {
     top: string;

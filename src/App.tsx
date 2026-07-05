@@ -33,7 +33,7 @@ import {
   DEFAULT_MACHINE_STATUS,
   type MachineStatusSnapshot,
 } from "./lib/grbl/machineStatus";
-import type { MachineProfile, MachineProfilesData, OperationKind } from "./lib/machine";
+import type { MachineProfile, MachineProfilesData, MachineStreamProgress, OperationKind } from "./lib/machine";
 import { OPERATION_KINDS } from "./lib/machine/profile";
 import {
   getAssignedProfile,
@@ -158,6 +158,8 @@ function App() {
   const [showGcodeMinimap, setShowGcodeMinimap] = useState(false);
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const machineConsoleRef = useRef<MachineConsoleHandle>(null);
+  const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false);
+  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
   const [terminalCollapsed, setTerminalCollapsed] = useState(false);
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
@@ -207,29 +209,34 @@ function App() {
     [persistProfiles, profilesData],
   );
 
-  const applyLiveExecutionProgress = useCallback((snapshot: MachineStatusSnapshot) => {
-    if (snapshot.streaming && snapshot.progressTotal > 0) {
-      const map = gcodeSimMapRef.current;
-      liveExecutionProgressRef.current = map
-        ? engraveProgressAtLineCount(map, snapshot.progressSent)
-        : Math.min(1, snapshot.progressSent / snapshot.progressTotal);
+  const applyLiveExecutionProgress = useCallback(
+    (progress: MachineStreamProgress | null, streaming: boolean) => {
+      if (streaming && progress && progress.total > 0) {
+        const map = gcodeSimMapRef.current;
+        liveExecutionProgressRef.current = map
+          ? engraveProgressAtLineCount(map, progress.sent)
+          : Math.min(1, progress.sent / progress.total);
+      } else if (!streaming) {
+        liveExecutionProgressRef.current = 0;
+      }
       liveExecutionTickRef.current?.();
-      return;
-    }
+    },
+    [],
+  );
 
-    if (!snapshot.streaming) {
-      liveExecutionProgressRef.current = 0;
-      liveExecutionTickRef.current?.();
-    }
-  }, []);
+  const handleStreamUiFrame = useCallback(
+    (op: OperationKind, progress: MachineStreamProgress | null, streaming: boolean) => {
+      if (op !== activeOp) {
+        return;
+      }
+      applyLiveExecutionProgress(progress, streaming);
+    },
+    [activeOp, applyLiveExecutionProgress],
+  );
 
   const handleMachineStatus = useCallback(
     (op: OperationKind, snapshot: MachineStatusSnapshot) => {
       pendingMachineStatusRef.current[op] = snapshot;
-
-      if (op === activeOp) {
-        applyLiveExecutionProgress(snapshot);
-      }
 
       if (machineStatusFlushRef.current !== null) {
         return;
@@ -277,7 +284,7 @@ function App() {
         pendingMachineStatusRef.current = {};
       });
     },
-    [activeOp, applyLiveExecutionProgress],
+    [activeOp],
   );
 
   useEffect(() => {
@@ -1050,6 +1057,7 @@ function App() {
         assignedProfileId={profilesData.assignments[op]}
         onAssignProfile={(id) => assignProfile(op, id)}
         onMachineStatus={handleMachineStatus}
+        onStreamUiFrame={(progress, streaming) => handleStreamUiFrame(op, progress, streaming)}
         sharedProfileWarning={sharedProfileWarning}
         consoleRef={machineConsoleRef}
         onTerminalBinding={handleTerminalBinding}
@@ -1077,6 +1085,12 @@ function App() {
         onGridStepChange={setGridStep}
         onGridStyleChange={setGridStyle}
         onUnitChange={handleUnitChange}
+        leftPanelCollapsed={leftPanelCollapsed}
+        rightPanelCollapsed={rightPanelCollapsed}
+        terminalCollapsed={terminalCollapsed}
+        onLeftPanelToggle={() => setLeftPanelCollapsed((prev) => !prev)}
+        onRightPanelToggle={() => setRightPanelCollapsed((prev) => !prev)}
+        onTerminalToggle={() => setTerminalCollapsed((prev) => !prev)}
       />
       <input
         ref={fileInputRef}
@@ -1120,7 +1134,12 @@ function App() {
         />
       ) : project ? (
         <div className="workspace">
-          <ResizablePanel side="left" title={t("panels.layers")} defaultWidth={300}>
+          <ResizablePanel
+            side="left"
+            title={t("panels.layers")}
+            defaultWidth={300}
+            collapsed={leftPanelCollapsed}
+          >
             <LayerPanel
               layers={project.readResult.layers}
               visibleLayerIds={visibleLayerIds}
@@ -1216,13 +1235,17 @@ function App() {
               progressSent={machineStatus.progressSent}
               progressTotal={machineStatus.progressTotal}
               collapsed={terminalCollapsed}
-              onCollapsedChange={setTerminalCollapsed}
               height={terminalHeight}
               onHeightChange={setTerminalHeight}
             />
           </section>
 
-          <ResizablePanel side="right" title={t("panels.properties")} defaultWidth={400}>
+          <ResizablePanel
+            side="right"
+            title={t("panels.properties")}
+            defaultWidth={400}
+            collapsed={rightPanelCollapsed}
+          >
             <RightDock
               activeId={activeTab}
               onActiveChange={(id) => setActiveTab(id as RightTabId)}

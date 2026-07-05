@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { layerColor, layerTypeLabel } from "../lib/gerber/layerColors";
 import type { Layer } from "../lib/gerber/types";
 import { useI18n } from "../i18n";
-import { SidebarCollapseButton } from "./PanelDockContext";
 
 interface LayerPanelProps {
   layers: Layer[];
@@ -129,7 +128,6 @@ export function LayerPanel({
           >
             <IconEyeOff />
           </button>
-          <SidebarCollapseButton />
         </div>
       </header>
 

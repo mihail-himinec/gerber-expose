@@ -16,7 +16,6 @@ interface MachineTerminalDockProps {
   progressSent: number;
   progressTotal: number;
   collapsed: boolean;
-  onCollapsedChange: (collapsed: boolean) => void;
   height: number;
   onHeightChange: (height: number) => void;
 }
@@ -31,7 +30,6 @@ export function MachineTerminalDock({
   progressSent,
   progressTotal,
   collapsed,
-  onCollapsedChange,
   height,
   onHeightChange,
 }: MachineTerminalDockProps) {
@@ -105,25 +103,6 @@ export function MachineTerminalDock({
             })}
           </span>
         ) : null}
-        <button
-          type="button"
-          className="machine-terminal__toggle"
-          onClick={() => onCollapsedChange(!collapsed)}
-          title={collapsed ? t("machine.terminalExpand") : t("machine.terminalCollapse")}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? t("machine.terminalExpand") : t("machine.terminalCollapse")}
-        >
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
-            <path
-              d={collapsed ? "M6 8l4 4 4-4" : "M6 12l4-4 4 4"}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
       </header>
 
       <div className="machine-terminal__body" hidden={collapsed}>

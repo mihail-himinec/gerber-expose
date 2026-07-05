@@ -82,6 +82,9 @@ export const ru = {
     hideLayers: "Скрыть панель слоёв",
     showProperties: "Показать панель свойств",
     hideProperties: "Скрыть панель свойств",
+    showTerminal: "Показать терминал",
+    hideTerminal: "Скрыть терминал",
+    layout: "Панели",
   },
   viewMode: {
     top: "Верх",

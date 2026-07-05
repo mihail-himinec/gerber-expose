@@ -1,7 +1,5 @@
 import { useState, type ReactNode } from "react";
 
-import { SidebarCollapseButton } from "./PanelDockContext";
-
 export interface RightDockTab {
   id: string;
   label: string;
@@ -36,7 +34,6 @@ export function RightDock({ tabs, activeId, onActiveChange }: RightDockProps) {
   return (
     <div className="right-dock">
       <div className="right-dock__tabs" role="tablist">
-        <SidebarCollapseButton />
         {tabs.map((tab) => (
           <button
             key={tab.id}

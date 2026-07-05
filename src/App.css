@@ -118,6 +118,51 @@ select:focus-visible {
   justify-content: flex-end;
 }
 
+.toolbar-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 1.25rem;
+  background: var(--border);
+  margin: 0 0.1rem;
+}
+
+.toolbar-panel-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.toolbar-panel-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.toolbar-panel-toggle:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.toolbar-panel-toggle--active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
 .toolbar-grid-group {
   display: inline-flex;
   align-items: center;
@@ -436,6 +481,21 @@ select:focus-visible {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 0.65rem;
+}
+
+.dock-panel__collapsed-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  user-select: none;
+  white-space: nowrap;
 }
 
 .dock-panel--collapsed {

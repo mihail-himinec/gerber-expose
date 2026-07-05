@@ -47,8 +47,13 @@ interface UseMachineConnectionOptions {
   onProfilePatch?: (patch: Partial<MachineProfile>) => void;
   /** When false, skip line events and background status polling (inactive operation tab). */
   panelActive?: boolean;
-  /** Imperative console append — bypasses React state during high-rate G-code streaming. */
+  /** Imperative console append — used for idle/manual lines; streaming is always batched. */
   appendConsoleLine?: (line: string) => void;
+  /**
+   * Best-effort viewer tick (~1×/frame). GRBL streaming runs in Rust and never
+   * waits for this callback — UI may lag or drop frames without affecting the job.
+   */
+  onStreamUiFrame?: (progress: MachineStreamProgress | null, streaming: boolean) => void;
 }
 
 /**
@@ -61,9 +66,11 @@ export function useMachineConnection(
   options: UseMachineConnectionOptions = {},
 ): MachineConnection {
   const { t } = useI18n();
-  const { onProfilePatch, panelActive = true, appendConsoleLine } = options;
+  const { onProfilePatch, panelActive = true, appendConsoleLine, onStreamUiFrame } = options;
   const appendConsoleRef = useRef(appendConsoleLine);
   appendConsoleRef.current = appendConsoleLine;
+  const onStreamUiFrameRef = useRef(onStreamUiFrame);
+  onStreamUiFrameRef.current = onStreamUiFrame;
 
   const driver = useMemo(
     () => getDriver(profile),
@@ -84,10 +91,9 @@ export function useMachineConnection(
   const [progress, setProgress] = useState<MachineStreamProgress | null>(null);
   const [commandBusy, setCommandBusy] = useState(false);
 
-  // High-frequency stream events (one per sent/received line + progress per ok)
-  // are buffered and flushed at most once per animation frame. Committing every
-  // event to React state directly floods the main thread and freezes the UI /
-  // starves canvas rendering during a job.
+  // Stream events from Rust are fire-and-forget — the character-counting streamer
+  // never waits for JS. We buffer console/progress/UI here and flush at most once
+  // per animation frame so a slow viewer or console cannot back-pressure GRBL I/O.
   const CONSOLE_LIMIT = 200;
   const consoleBufferRef = useRef<string[]>([]);
   const pendingProgressRef = useRef<MachineStreamProgress | null>(null);
@@ -121,8 +127,9 @@ export function useMachineConnection(
     }
     if (pendingProgressRef.current) {
       setProgress(pendingProgressRef.current);
-      pendingProgressRef.current = null;
     }
+    onStreamUiFrameRef.current?.(pendingProgressRef.current, streamingRef.current);
+    pendingProgressRef.current = null;
   }, []);
 
   const scheduleFlush = useCallback(() => {
@@ -172,7 +179,7 @@ export function useMachineConnection(
   const log = useCallback(
     (line: string) => {
       const formatted = line.startsWith(">") ? line : `> ${line}`;
-      if (appendConsoleRef.current) {
+      if (appendConsoleRef.current && !streamingRef.current) {
         appendConsoleRef.current(formatted);
         return;
       }
@@ -237,11 +244,8 @@ export function useMachineConnection(
           if (disposed || !panelActiveRef.current) {
             return;
           }
-          if (appendConsoleRef.current) {
+          if (appendConsoleRef.current && !streamingRef.current) {
             appendConsoleRef.current(line);
-            return;
-          }
-          if (streamingRef.current) {
             return;
           }
           enqueueConsoleLine(line);
@@ -398,6 +402,7 @@ export function useMachineConnection(
     } catch (err) {
       await handleCommandError(err);
     } finally {
+      streamingRef.current = false;
       setStreaming(false);
       setPaused(false);
       setProgress(null);
@@ -420,6 +425,7 @@ export function useMachineConnection(
 
   const runJob = useCallback(
     async (job: GcodeJob) => {
+      streamingRef.current = true;
       setStreaming(true);
       setPaused(false);
       setProgress({ sent: 0, total: countStreamLines(job.gcode) });
@@ -429,6 +435,7 @@ export function useMachineConnection(
       } catch (err) {
         await handleCommandError(err);
       } finally {
+        streamingRef.current = false;
         setStreaming(false);
         setPaused(false);
         setProgress(null);

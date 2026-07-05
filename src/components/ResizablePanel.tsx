@@ -1,7 +1,6 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "../i18n";
-import { PanelDockProvider, SidebarCollapseButton } from "./PanelDockContext";
 
 const COLLAPSED_WIDTH = 40;
 
@@ -11,6 +10,7 @@ interface ResizablePanelProps {
   defaultWidth?: number;
   minWidth?: number;
   maxWidth?: number;
+  collapsed: boolean;
   children: ReactNode;
 }
 
@@ -20,23 +20,23 @@ export function ResizablePanel({
   defaultWidth = side === "left" ? 300 : 340,
   minWidth = 220,
   maxWidth = 560,
+  collapsed,
   children,
 }: ResizablePanelProps) {
   const { t } = useI18n();
   const [width, setWidth] = useState(defaultWidth);
-  const [collapsed, setCollapsed] = useState(false);
   const lastWidthRef = useRef(defaultWidth);
+  const wasCollapsedRef = useRef(collapsed);
 
-  const toggleCollapsed = useCallback(() => {
-    setCollapsed((prev) => {
-      if (!prev) {
-        lastWidthRef.current = width;
-        return true;
-      }
+  useEffect(() => {
+    if (!wasCollapsedRef.current && collapsed) {
+      lastWidthRef.current = width;
+    }
+    if (wasCollapsedRef.current && !collapsed) {
       setWidth(lastWidthRef.current);
-      return false;
-    });
-  }, [width]);
+    }
+    wasCollapsedRef.current = collapsed;
+  }, [collapsed, width]);
 
   const startResize = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -76,34 +76,29 @@ export function ResizablePanel({
   );
 
   return (
-    <PanelDockProvider value={{ side, collapsed, toggleCollapsed }}>
-      <aside
-        className={`dock-panel dock-panel--${side} ${collapsed ? "dock-panel--collapsed" : ""}`}
-        style={{ width: collapsed ? COLLAPSED_WIDTH : width }}
-        aria-label={title}
-      >
-        {!collapsed ? (
-          <>
-            <div className="dock-panel__body">{children}</div>
-            <div
-              className={`dock-resize-handle dock-resize-handle--${side}`}
-              onPointerDown={startResize}
-              title={t("panels.resize")}
-              role="separator"
-              aria-orientation="vertical"
-              aria-label={t("panels.resizeWidth", { title })}
-            />
-          </>
-        ) : (
-          <div className="dock-panel__collapsed">
-            <header
-              className={`panel-header panel-header--collapsed panel-header--${side}-dock`}
-            >
-              <SidebarCollapseButton />
-            </header>
-          </div>
-        )}
-      </aside>
-    </PanelDockProvider>
+    <aside
+      className={`dock-panel dock-panel--${side} ${collapsed ? "dock-panel--collapsed" : ""}`}
+      style={{ width: collapsed ? COLLAPSED_WIDTH : width }}
+      aria-label={title}
+      aria-hidden={collapsed}
+    >
+      {!collapsed ? (
+        <>
+          <div className="dock-panel__body">{children}</div>
+          <div
+            className={`dock-resize-handle dock-resize-handle--${side}`}
+            onPointerDown={startResize}
+            title={t("panels.resize")}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t("panels.resizeWidth", { title })}
+          />
+        </>
+      ) : (
+        <div className="dock-panel__collapsed">
+          <span className="dock-panel__collapsed-label">{title}</span>
+        </div>
+      )}
+    </aside>
   );
 }

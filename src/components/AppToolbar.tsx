@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   GRID_STEP_OPTIONS,
   type DisplayUnit,
@@ -32,6 +33,12 @@ interface AppToolbarProps {
   onGridStepChange: (step: number) => void;
   onGridStyleChange: (style: GridStyle) => void;
   onUnitChange: (unit: DisplayUnit) => void;
+  leftPanelCollapsed?: boolean;
+  rightPanelCollapsed?: boolean;
+  terminalCollapsed?: boolean;
+  onLeftPanelToggle?: () => void;
+  onRightPanelToggle?: () => void;
+  onTerminalToggle?: () => void;
 }
 
 export function AppToolbar({
@@ -52,6 +59,12 @@ export function AppToolbar({
   onGridStepChange,
   onGridStyleChange,
   onUnitChange,
+  leftPanelCollapsed = false,
+  rightPanelCollapsed = false,
+  terminalCollapsed = false,
+  onLeftPanelToggle,
+  onRightPanelToggle,
+  onTerminalToggle,
 }: AppToolbarProps) {
   const { t, locale, setLocale } = useI18n();
   const unitSuffix = unitLabel(displayUnit);
@@ -187,6 +200,35 @@ export function AppToolbar({
           onChange={(value) => setLocale(value as Locale)}
           ariaLabel={t("lang.label")}
         />
+
+        {hasProject && onLeftPanelToggle && onRightPanelToggle && onTerminalToggle ? (
+          <>
+            <div className="toolbar-divider" aria-hidden />
+            <div className="toolbar-panel-toggles" role="group" aria-label={t("panels.layout")}>
+              <ToolbarPanelToggle
+                active={!leftPanelCollapsed}
+                label={leftPanelCollapsed ? t("panels.showLayers") : t("panels.hideLayers")}
+                onClick={onLeftPanelToggle}
+              >
+                <IconSidePanel side="left" active={!leftPanelCollapsed} />
+              </ToolbarPanelToggle>
+              <ToolbarPanelToggle
+                active={!rightPanelCollapsed}
+                label={rightPanelCollapsed ? t("panels.showProperties") : t("panels.hideProperties")}
+                onClick={onRightPanelToggle}
+              >
+                <IconSidePanel side="right" active={!rightPanelCollapsed} />
+              </ToolbarPanelToggle>
+              <ToolbarPanelToggle
+                active={!terminalCollapsed}
+                label={terminalCollapsed ? t("panels.showTerminal") : t("panels.hideTerminal")}
+                onClick={onTerminalToggle}
+              >
+                <IconBottomPanel active={!terminalCollapsed} />
+              </ToolbarPanelToggle>
+            </div>
+          </>
+        ) : null}
       </div>
     </header>
   );
@@ -233,6 +275,73 @@ function IconGridPlus() {
       <path d="M5 6h2M6 5v2" transform="translate(12,0)" />
       <path d="M5 6h2M6 5v2" transform="translate(0,12)" />
       <path d="M5 6h2M6 5v2" transform="translate(12,12)" />
+    </svg>
+  );
+}
+
+function ToolbarPanelToggle({
+  active,
+  label,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`toolbar-panel-toggle${active ? " toolbar-panel-toggle--active" : ""}`}
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+    >
+      {children}
+    </button>
+  );
+}
+
+function IconSidePanel({ side, active }: { side: "left" | "right"; active: boolean }) {
+  const mirror = side === "right";
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden
+      style={mirror ? { transform: "scaleX(-1)" } : undefined}
+    >
+      <rect x="2.5" y="3" width="11" height="10" rx="2" stroke="currentColor" strokeWidth="1.25" />
+      <rect
+        x="2.5"
+        y="3"
+        width="4.5"
+        height="10"
+        rx="2"
+        fill="currentColor"
+        opacity={active ? 0.55 : 0.2}
+      />
+    </svg>
+  );
+}
+
+function IconBottomPanel({ active }: { active: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <rect x="2.5" y="3" width="11" height="10" rx="2" stroke="currentColor" strokeWidth="1.25" />
+      <rect
+        x="2.5"
+        y="8.5"
+        width="11"
+        height="4.5"
+        rx="1.25"
+        fill="currentColor"
+        opacity={active ? 0.55 : 0.2}
+      />
     </svg>
   );
 }

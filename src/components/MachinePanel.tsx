@@ -7,6 +7,7 @@ import {
   useMachineConnection,
   type MachineProfile,
   type MachineProfilesData,
+  type MachineStreamProgress,
 } from "../lib/machine";
 import {
   addProfile,
@@ -200,6 +201,8 @@ interface MachinePanelProps {
   consoleRef: RefObject<MachineConsoleHandle | null>;
   /** Registers send/progress controls for the bottom terminal when this panel is active. */
   onTerminalBinding?: (binding: MachineTerminalBinding | null) => void;
+  /** Best-effort burn-trail tick — decoupled from GRBL streaming (may lag). */
+  onStreamUiFrame?: (progress: MachineStreamProgress | null, streaming: boolean) => void;
 }
 
 export function MachinePanel({
@@ -213,6 +216,7 @@ export function MachinePanel({
   panelActive = true,
   consoleRef,
   onTerminalBinding,
+  onStreamUiFrame,
 }: MachinePanelProps) {
   const { t } = useI18n();
   const activeProfile =
@@ -231,6 +235,7 @@ export function MachinePanel({
     onProfilePatch: updateActiveProfile,
     panelActive,
     appendConsoleLine: (line) => consoleHandleRef.current?.append(line),
+    onStreamUiFrame,
   });
   const {
     driver,
@@ -260,6 +265,7 @@ export function MachinePanel({
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   const pendingStatusRef = useRef<MachineStatusSnapshot | null>(null);
   const statusFlushRef = useRef<number | null>(null);
+  const prevStreamingForStatusRef = useRef(false);
 
   const buildStatusSnapshot = useCallback((): MachineStatusSnapshot => {
     return {
@@ -297,30 +303,19 @@ export function MachinePanel({
     }
   }, [onStatusChange]);
 
-  // Stream progress must reach the board viewer immediately — rAF batching left
-  // the static hatch overlay visible for the whole job.
+  // React status for chrome (terminal %, buttons) — batched. Only streaming
+  // start/stop is pushed immediately so hatch/live mode flip without waiting a frame.
   useEffect(() => {
     const snapshot = buildStatusSnapshot();
-    const streamActive =
-      streaming ||
-      (progress?.total ?? 0) > 0 ||
-      (progress?.sent ?? 0) > 0;
-
-    if (streamActive) {
-      onStatusChange?.(snapshot);
-      pendingStatusRef.current = null;
-      if (statusFlushRef.current !== null) {
-        if (typeof cancelAnimationFrame === "function") {
-          cancelAnimationFrame(statusFlushRef.current);
-        } else {
-          window.clearTimeout(statusFlushRef.current);
-        }
-        statusFlushRef.current = null;
-      }
-      return;
-    }
+    const streamingEdge = streaming !== prevStreamingForStatusRef.current;
+    prevStreamingForStatusRef.current = streaming;
 
     pendingStatusRef.current = snapshot;
+
+    if (streamingEdge) {
+      onStatusChange?.(snapshot);
+    }
+
     if (statusFlushRef.current !== null) {
       return;
     }

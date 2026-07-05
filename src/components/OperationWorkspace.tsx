@@ -29,7 +29,7 @@ import type { GerberProject } from "../lib/gerber/types";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
 import { engravePathLength } from "../lib/viewer/camSimulation";
 import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
-import type { MachineProfilesData, OperationKind } from "../lib/machine";
+import type { MachineProfilesData, OperationKind, MachineStreamProgress } from "../lib/machine";
 import type { MachineTool } from "../lib/machine/types";
 import { translateError, useI18n } from "../i18n";
 import { ExposurePanel } from "./ExposurePanel";
@@ -92,6 +92,7 @@ interface OperationWorkspaceProps {
   assignedProfileId: string;
   onAssignProfile: (id: string) => void;
   onMachineStatus: (op: OperationKind, snapshot: MachineStatusSnapshot) => void;
+  onStreamUiFrame?: (progress: MachineStreamProgress | null, streaming: boolean) => void;
   sharedProfileWarning?: string | null;
   consoleRef: RefObject<MachineConsoleHandle | null>;
   onTerminalBinding: (op: OperationKind, binding: MachineTerminalBinding | null) => void;
@@ -114,6 +115,7 @@ export function OperationWorkspace({
   assignedProfileId,
   onAssignProfile,
   onMachineStatus,
+  onStreamUiFrame,
   sharedProfileWarning,
   consoleRef,
   onTerminalBinding,
@@ -505,6 +507,7 @@ export function OperationWorkspace({
           consoleRef={consoleRef}
           onTerminalBinding={handleTerminalBinding}
           onStatusChange={handleMachineStatus}
+          onStreamUiFrame={onStreamUiFrame}
           sharedWarning={sharedProfileWarning}
         />
       </div>

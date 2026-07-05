@@ -82,6 +82,9 @@ export const en: Messages = {
     hideLayers: "Hide layers panel",
     showProperties: "Show properties panel",
     hideProperties: "Hide properties panel",
+    showTerminal: "Show terminal",
+    hideTerminal: "Hide terminal",
+    layout: "Panel layout",
   },
   viewMode: {
     top: "Top",
