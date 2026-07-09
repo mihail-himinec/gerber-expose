@@ -302,12 +302,13 @@ function approximateArc(
   const [cx, cy] = segment.center;
   const radius = segment.radius;
 
-  let delta = endAngle - startAngle;
-  if (delta <= 0) {
-    delta += Math.PI * 2;
-  }
+  // tracespace plotter normalizes arc endpoints per Gerber direction:
+  // CCW (G03) → endAngle > startAngle; CW (G02) → startAngle > endAngle.
+  // Do not force a positive sweep — that turns 90° corner rounds into 270° loops
+  // that bulge inward (looks like mounting-hole cutouts on the board outline).
+  const delta = endAngle - startAngle;
 
-  const steps = Math.max(6, Math.ceil((delta / (Math.PI * 2)) * ARC_STEPS));
+  const steps = Math.max(6, Math.ceil((Math.abs(delta) / (Math.PI * 2)) * ARC_STEPS));
   const points: Point[] = [];
 
   for (let i = 1; i <= steps; i += 1) {
