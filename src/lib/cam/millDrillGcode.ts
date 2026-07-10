@@ -187,5 +187,6 @@ export function buildMillDrillGcodeFromHits(
       maxX: maxX + offsetX,
       maxY: maxY + offsetY,
     },
+    originAnchorMm: { x: ref.minX, y: ref.minY, placeX: targetX, placeY: targetY },
   };
 }

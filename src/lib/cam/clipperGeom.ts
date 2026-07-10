@@ -196,7 +196,14 @@ export function offsetCenterlinePass(
     return centerline.map(([x, y]) => [x, y] as Point);
   }
 
-  const loop = closed ? [...centerline, centerline[0]] : centerline;
+  let loop = centerline;
+  if (closed && centerline.length >= 3) {
+    const [fx, fy] = centerline[0];
+    const [lx, ly] = centerline[centerline.length - 1];
+    if (Math.hypot(fx - lx, fy - ly) > 0.0005) {
+      loop = [...centerline, centerline[0]];
+    }
+  }
   const path = toPath64(loop);
   const delta = Math.round(deltaSource * CLIPPER_SCALE);
   const arcTol = Math.max(1, Math.round(Math.abs(deltaSource) * CLIPPER_SCALE * 0.04));

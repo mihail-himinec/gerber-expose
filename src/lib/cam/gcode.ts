@@ -45,6 +45,11 @@ export interface GcodeJob {
   segmentCount: number;
   chainCount: number;
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
+  /**
+   * Plot-space mm point that was placed at machine (placeX, placeY) — usually the
+   * board outline bottom-left. Lets the viewer map work coordinates back to the board.
+   */
+  originAnchorMm?: { x: number; y: number; placeX: number; placeY: number };
 }
 
 const DEFAULT_SETTINGS: ExposureGcodeSettings = {
@@ -159,6 +164,7 @@ export function buildExposureGcodeFromChains(
       maxX: raw.maxX + offsetX,
       maxY: raw.maxY + offsetY,
     },
+    originAnchorMm: { x: ref.minX, y: ref.minY, placeX: targetX, placeY: targetY },
   };
 }
 

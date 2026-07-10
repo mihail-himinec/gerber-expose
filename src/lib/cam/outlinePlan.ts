@@ -59,6 +59,12 @@ export function planOutlineFromLayer(
 
   const plotChains: EngraveChain[] = [];
   for (const loop of loops) {
+    const joinTol = Math.max(loop.strokeWidth * 0.75, 0.05);
+    const [fx, fy] = loop.centerline[0];
+    const [lx, ly] = loop.centerline[loop.centerline.length - 1];
+    if (Math.hypot(fx - lx, fy - ly) > joinTol) {
+      continue;
+    }
     const delta = loop.strokeWidth / 2 + toolRadiusSource + marginSource;
     const offsetPath = offsetCenterlinePass(loop.centerline, delta, true);
     if (offsetPath.length < 2) {

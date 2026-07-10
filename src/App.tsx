@@ -42,6 +42,7 @@ import {
   setAssignment,
 } from "./lib/machine/profileStore";
 import { buildBoardScene } from "./lib/viewer/boardScene";
+import { jobMmToDisplay } from "./lib/viewer/jobDisplayMap";
 import {
   inferInitialViewMode,
   isGcodeLayer,
@@ -103,6 +104,11 @@ function machineStatusForProfile(profile: MachineProfile | undefined): MachineSt
   };
 }
 
+/** Measure/select tools are not implemented yet — keep the canvas on pan. */
+function coerceViewerTool(tool: ViewerTool | undefined): ViewerTool {
+  return tool === "pan" ? "pan" : "pan";
+}
+
 function App() {
   const { t, locale } = useI18n();
   const sampleProjects = useMemo(() => listSampleProjects(), []);
@@ -130,7 +136,7 @@ function App() {
   const [activeOp, setActiveOp] = useState<OperationKind>("exposure");
 
   const [previews, setPreviews] = useState<Record<OperationKind, OperationPreviewSnapshot | null>>(
-    { exposure: null, drill: null, outline: null },
+    { exposure: null, mill: null },
   );
   const [machineStatuses, setMachineStatuses] = useState<
     Record<OperationKind, MachineStatusSnapshot>
@@ -138,12 +144,11 @@ function App() {
     const data = loadMachineProfiles();
     return {
       exposure: machineStatusForProfile(getAssignedProfile(data, "exposure")),
-      drill: machineStatusForProfile(getAssignedProfile(data, "drill")),
-      outline: machineStatusForProfile(getAssignedProfile(data, "outline")),
+      mill: machineStatusForProfile(getAssignedProfile(data, "mill")),
     };
   });
   const [initialOps, setInitialOps] = useState<Record<OperationKind, OperationInitialState | undefined>>(
-    { exposure: undefined, drill: undefined, outline: undefined },
+    { exposure: undefined, mill: undefined },
   );
   const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
 
@@ -185,6 +190,12 @@ function App() {
   const job = activePreview?.job ?? null;
   const showHatch = activePreview?.showHatch ?? false;
   const camDrillMode = activePreview?.drillMode ?? false;
+  const millLayerType = useMemo(() => {
+    if (activeOp !== "mill" || !project || !activePreview?.layerId) {
+      return null;
+    }
+    return project.readResult.layers.find((l) => l.id === activePreview.layerId)?.type ?? null;
+  }, [activeOp, project, activePreview?.layerId]);
   const previewStale = activePreview?.previewStale ?? false;
   const generatingExposure = activePreview?.generating ?? false;
   const engraveLengthMm = activePreview?.engraveLengthMm ?? 0;
@@ -346,7 +357,7 @@ function App() {
   );
 
   const resetSharedSession = useCallback(() => {
-    setPreviews({ exposure: null, drill: null, outline: null });
+    setPreviews({ exposure: null, mill: null });
     setSimOpen(false);
     setSimPlaying(false);
     setSimProgress(0);
@@ -366,12 +377,11 @@ function App() {
       setGridStep(session.gridStep);
       setGridStyle(session.gridStyle);
       setFlipHorizontal(session.flipHorizontal);
-      setViewerTool(session.viewerTool);
+      setViewerTool(coerceViewerTool(session.viewerTool));
       setActiveOp(session.activeOperation);
       setInitialOps({
         exposure: session.operations.exposure,
-        drill: session.operations.drill,
-        outline: session.operations.outline,
+        mill: session.operations.mill,
       });
       setWorkspaceEpoch((n) => n + 1);
       resetSharedSession();
@@ -392,7 +402,7 @@ function App() {
       );
       setViewMode(initialView);
       setActiveOp("exposure");
-      setInitialOps({ exposure: undefined, drill: undefined, outline: undefined });
+      setInitialOps({ exposure: undefined, mill: undefined });
       setWorkspaceEpoch((n) => n + 1);
       resetSharedSession();
     },
@@ -497,8 +507,7 @@ function App() {
       activeOperation: activeOp,
       operations: {
         exposure: opSession("exposure"),
-        drill: opSession("drill"),
-        outline: opSession("outline"),
+        mill: opSession("mill"),
       },
     });
   }, [
@@ -683,64 +692,44 @@ function App() {
     zero: [number, number] | null;
   }>(() => {
     const empty = { head: null, area: null, zero: null };
-    if (!job || displayChains.length === 0) {
+    if (!job || displayChains.length === 0 || !project) {
       return empty;
     }
-    const { minX, minY, maxX, maxY } = job.bounds;
-    const w = maxX - minX;
-    const h = maxY - minY;
-    if (!(w > 0) || !(h > 0)) {
-      return empty;
-    }
-    let dMinX = Infinity;
-    let dMinY = Infinity;
-    let dMaxX = -Infinity;
-    let dMaxY = -Infinity;
-    for (const chain of displayChains) {
-      for (const [x, y] of chain.points) {
-        if (x < dMinX) dMinX = x;
-        if (y < dMinY) dMinY = y;
-        if (x > dMaxX) dMaxX = x;
-        if (y > dMaxY) dMaxY = y;
-      }
-    }
-    if (!Number.isFinite(dMinX)) {
-      return empty;
-    }
-    const map = (wx: number, wy: number): [number, number] => [
-      dMinX + ((wx - minX) / w) * (dMaxX - dMinX),
-      dMaxY - ((wy - minY) / h) * (dMaxY - dMinY),
-    ];
 
-    const zero = map(0, 0);
+    const units = project.sourceUnits;
+    const zero = jobMmToDisplay(0, 0, job, displayChains, units);
+    if (!zero) {
+      return empty;
+    }
 
     let area: [number, number, number, number] | null = null;
     const wa = machineStatus.workAreaMm;
     if (wa) {
-      const [ax0, ay0] = map(0, 0);
-      const [ax1, ay1] = map(wa.width, wa.height);
-      area = [
-        Math.min(ax0, ax1),
-        Math.min(ay0, ay1),
-        Math.max(ax0, ax1),
-        Math.max(ay0, ay1),
-      ];
+      const a0 = jobMmToDisplay(0, 0, job, displayChains, units);
+      const a1 = jobMmToDisplay(wa.width, wa.height, job, displayChains, units);
+      if (a0 && a1) {
+        area = [
+          Math.min(a0[0], a1[0]),
+          Math.min(a0[1], a1[1]),
+          Math.max(a0[0], a1[0]),
+          Math.max(a0[1], a1[1]),
+        ];
+      }
     }
 
     let head: [number, number] | null = null;
     if (liveRunActive) {
       // Head is drawn on the live burn overlay (2D toolpath), not as a separate layer marker.
-    } else if (!camSimActive) {
-      head = zero;
     }
+    // Idle: only work-zero crosshair — do not park a cutter disc on the board corner.
 
     return { head, area, zero };
   }, [
     job,
     displayChains,
+    project,
     machineStatus.workAreaMm,
     liveRunActive,
-    camSimActive,
   ]);
 
   useEffect(() => {
@@ -856,10 +845,8 @@ function App() {
     }
 
     if (isGcodeLayer(layer)) {
-      if (layer.type === "outline") {
-        setActiveOp("outline");
-      } else if (layer.type === "drill") {
-        setActiveOp("drill");
+      if (layer.type === "outline" || layer.type === "drill") {
+        setActiveOp("mill");
       } else {
         setActiveOp("exposure");
       }
@@ -965,7 +952,7 @@ function App() {
     setSelectedLayerId(null);
     setLayerOpacities({});
     setActiveOp("exposure");
-    setInitialOps({ exposure: undefined, drill: undefined, outline: undefined });
+    setInitialOps({ exposure: undefined, mill: undefined });
     setWorkspaceEpoch((n) => n + 1);
     resetSharedSession();
     setViewMode("top");
@@ -1202,6 +1189,7 @@ function App() {
               gridStep={gridStep}
               gridStyle={gridStyle}
               flipHorizontal={flipHorizontal}
+              viewerTool={viewerTool}
               onStatusChange={handleViewerStatus}
               onRegisterActions={handleViewerActions}
             />
@@ -1219,8 +1207,8 @@ function App() {
                   engraveLengthMm={engraveLengthMm}
                   feedRate={feedRate}
                   simDurationSec={simDurationSec}
-                  isDrillMode={camDrillMode && activeOp === "drill"}
-                  isOutlineMode={activeOp === "outline"}
+                  isDrillMode={activeOp === "mill" && millLayerType === "drill"}
+                  isOutlineMode={activeOp === "mill" && millLayerType === "outline"}
                   disabled={previewStale || generatingExposure}
                   onPlayPause={handleSimPlayPause}
                   onReset={handleSimReset}

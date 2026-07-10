@@ -28,6 +28,7 @@ export type { MachineConnectionSnapshot } from "./syncConnection";
 export { syncMachineConnection } from "./syncConnection";
 export {
   MachineDriverError,
+  isNotImplementedError,
   type MachineConnectOptions,
   type MachineFirmware,
   type MachineTool,

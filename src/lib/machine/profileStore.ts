@@ -22,14 +22,21 @@ function pickAssignment(
 function deriveAssignments(
   profiles: MachineProfile[],
   fallbackId: string,
-  raw?: Partial<Record<OperationKind, unknown>>,
+  raw?: Partial<Record<string, unknown>>,
 ): Record<OperationKind, string> {
   const valid = (id: unknown): id is string =>
     typeof id === "string" && profiles.some((p) => p.id === id);
+
+  const millId =
+    (valid(raw?.mill) ? raw!.mill : null) ??
+    (valid(raw?.drill) ? raw!.drill : null) ??
+    (valid(raw?.outline) ? raw!.outline : null);
+
   return {
-    exposure: valid(raw?.exposure) ? (raw!.exposure as string) : pickAssignment(profiles, "exposure", fallbackId),
-    drill: valid(raw?.drill) ? (raw!.drill as string) : pickAssignment(profiles, "drill", fallbackId),
-    outline: valid(raw?.outline) ? (raw!.outline as string) : pickAssignment(profiles, "outline", fallbackId),
+    exposure: valid(raw?.exposure)
+      ? (raw!.exposure as string)
+      : pickAssignment(profiles, "exposure", fallbackId),
+    mill: millId ?? pickAssignment(profiles, "mill", fallbackId),
   };
 }
 
@@ -38,7 +45,7 @@ function createDefaultData(): MachineProfilesData {
   return {
     version: 2,
     activeId: profile.id,
-    assignments: { exposure: profile.id, drill: profile.id, outline: profile.id },
+    assignments: { exposure: profile.id, mill: profile.id },
     profiles: [profile],
   };
 }
@@ -74,7 +81,9 @@ function normalizeData(raw: unknown): MachineProfilesData {
     return createDefaultData();
   }
 
-  const data = raw as Partial<MachineProfilesData>;
+  const data = raw as Partial<MachineProfilesData> & {
+    assignments?: Partial<Record<string, unknown>>;
+  };
   const profiles = Array.isArray(data.profiles)
     ? data.profiles
         .map((item) =>
@@ -162,13 +171,12 @@ export function removeProfile(data: MachineProfilesData, id: string): MachinePro
   const activeId = data.activeId === id ? profiles[0].id : data.activeId;
   const assignments: Record<OperationKind, string> = {
     exposure: data.assignments.exposure === id ? profiles[0].id : data.assignments.exposure,
-    drill: data.assignments.drill === id ? profiles[0].id : data.assignments.drill,
-    outline: data.assignments.outline === id ? profiles[0].id : data.assignments.outline,
+    mill: data.assignments.mill === id ? profiles[0].id : data.assignments.mill,
   };
   return { ...data, profiles, activeId, assignments };
 }
 
-/** Assign a profile to an operation (exposure/drill). No-op if the id is unknown. */
+/** Assign a profile to an operation. No-op if the id is unknown. */
 export function setAssignment(
   data: MachineProfilesData,
   op: OperationKind,

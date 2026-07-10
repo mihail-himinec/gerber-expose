@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export interface DropdownOption {
   value: string | number;
@@ -19,6 +20,14 @@ interface DropdownProps {
   ariaLabel?: string;
 }
 
+interface MenuPosition {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+  openUp: boolean;
+}
+
 export function Dropdown({
   value,
   options,
@@ -32,9 +41,61 @@ export function Dropdown({
   ariaLabel,
 }: DropdownProps) {
   const [open, setOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<MenuPosition | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const selected = options.find((option) => String(option.value) === String(value));
+
+  const updateMenuPosition = () => {
+    const trigger = triggerRef.current;
+    if (!trigger) {
+      return;
+    }
+
+    const rect = trigger.getBoundingClientRect();
+    const gap = 4;
+    const viewportPad = 8;
+    const preferredMax = 240;
+    const spaceBelow = window.innerHeight - rect.bottom - gap - viewportPad;
+    const spaceAbove = rect.top - gap - viewportPad;
+    const openUp = spaceBelow < 140 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(120, Math.min(preferredMax, openUp ? spaceAbove : spaceBelow));
+    const width = Math.min(rect.width, window.innerWidth - viewportPad * 2);
+    const left = Math.min(
+      Math.max(viewportPad, rect.left),
+      Math.max(viewportPad, window.innerWidth - width - viewportPad),
+    );
+
+    setMenuPos({
+      top: openUp ? rect.top - gap : rect.bottom + gap,
+      left,
+      width,
+      maxHeight,
+      openUp,
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+
+    updateMenuPosition();
+
+    function handleReposition() {
+      updateMenuPosition();
+    }
+
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
+    return () => {
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -42,9 +103,11 @@ export function Dropdown({
     }
 
     function handlePointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return;
       }
+      setOpen(false);
     }
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -85,9 +148,49 @@ export function Dropdown({
     .filter(Boolean)
     .join(" ");
 
+  const menu =
+    open && menuPos
+      ? createPortal(
+          <ul
+            ref={menuRef}
+            id={listId}
+            className={`ui-dropdown__menu${menuPos.openUp ? " ui-dropdown__menu--up" : ""}`}
+            role="listbox"
+            style={{
+              top: menuPos.openUp ? undefined : menuPos.top,
+              bottom: menuPos.openUp ? window.innerHeight - menuPos.top : undefined,
+              left: menuPos.left,
+              width: menuPos.width,
+              maxHeight: menuPos.maxHeight,
+            }}
+          >
+            {options.map((option) => {
+              const isSelected = String(option.value) === String(value);
+              return (
+                <li key={String(option.value)} role="presentation">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    disabled={option.disabled}
+                    className={`ui-dropdown__option ${isSelected ? "ui-dropdown__option--selected" : ""}`}
+                    title={typeof option.label === "string" ? option.label : undefined}
+                    onClick={() => selectOption(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>,
+          document.body,
+        )
+      : null;
+
   const dropdown = (
     <div ref={rootRef} className={rootClass}>
       <button
+        ref={triggerRef}
         type="button"
         className="ui-dropdown__trigger"
         disabled={disabled}
@@ -100,28 +203,7 @@ export function Dropdown({
         <span className="ui-dropdown__trigger-content">{triggerContent}</span>
         <ChevronDownIcon />
       </button>
-
-      {open ? (
-        <ul id={listId} className="ui-dropdown__menu" role="listbox">
-          {options.map((option) => {
-            const isSelected = String(option.value) === String(value);
-            return (
-              <li key={String(option.value)} role="presentation">
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  disabled={option.disabled}
-                  className={`ui-dropdown__option ${isSelected ? "ui-dropdown__option--selected" : ""}`}
-                  onClick={() => selectOption(option.value)}
-                >
-                  {option.label}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      {menu}
     </div>
   );
 

@@ -24,14 +24,14 @@ export interface MachineProfile {
 }
 
 /** CAM operation that a machine profile can be assigned to. */
-export type OperationKind = "exposure" | "drill" | "outline";
+export type OperationKind = "exposure" | "mill";
 
-export const OPERATION_KINDS: OperationKind[] = ["exposure", "drill", "outline"];
+export const OPERATION_KINDS: OperationKind[] = ["exposure", "mill"];
 
 export interface MachineProfilesData {
   version: 2;
   activeId: string;
-  /** Which profile drives each operation (exposure = laser, drill = mill). */
+  /** Which profile drives each operation (exposure = laser, mill = spindle). */
   assignments: Record<OperationKind, string>;
   profiles: MachineProfile[];
 }

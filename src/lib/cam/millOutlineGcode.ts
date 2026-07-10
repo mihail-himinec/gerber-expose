@@ -67,8 +67,17 @@ export function buildMillOutlineGcodeFromChains(
       : { minX, minY, maxX, maxY };
   const targetX = origin.mode === "absolute" ? origin.placeX : 0;
   const targetY = origin.mode === "absolute" ? origin.placeY : 0;
-  const offsetX = targetX - ref.minX;
-  const offsetY = targetY - ref.minY;
+
+  // Outside contour: tool center sits past the board edge. In `current` mode park the
+  // toolpath bbox at the target so soft-limits stay non-negative; the board corner is
+  // then inset by ~tool radius. Absolute mode still pins the artwork corner to placeXY.
+  const pinToolpath = origin.mode === "current";
+  const anchorX = pinToolpath ? minX : ref.minX;
+  const anchorY = pinToolpath ? minY : ref.minY;
+  const offsetX = targetX - anchorX;
+  const offsetY = targetY - anchorY;
+  const boardPlaceX = ref.minX + offsetX;
+  const boardPlaceY = ref.minY + offsetY;
 
   const lines: string[] = [
     ...header,
@@ -103,6 +112,12 @@ export function buildMillOutlineGcodeFromChains(
       minY: minY + offsetY,
       maxX: maxX + offsetX,
       maxY: maxY + offsetY,
+    },
+    originAnchorMm: {
+      x: ref.minX,
+      y: ref.minY,
+      placeX: boardPlaceX,
+      placeY: boardPlaceY,
     },
   };
 }

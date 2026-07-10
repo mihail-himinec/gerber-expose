@@ -106,6 +106,8 @@ export const en: Messages = {
     groupBottom: "Bottom side",
     groupOther: "Other",
     visibleSummary: "{{visible}} of {{total}} visible",
+    collapse: "Collapse layers",
+    expand: "Expand layers",
   },
   layerType: {
     outline: "outline",
@@ -163,6 +165,8 @@ export const en: Messages = {
     originAbsolute: "Bed coordinates",
     originCurrentHint:
       "Bottom-left of the artwork = current head position. Jog the head there and press “Set zero here”.",
+    originCurrentHintOutline:
+      "Zero is the toolpath corner (cutter stays on the bed). The board corner sits inset by about the tool radius — match that on the machine.",
     originAbsoluteHint:
       "Bottom-left of the artwork is placed at fixed bed coordinates (requires homing).",
     originPlaceX: "Corner X, mm",
@@ -179,7 +183,8 @@ export const en: Messages = {
     summaryHoles: "Holes",
     drillDwell: "Dwell per hole, ms",
     drillModeHint: "Drill pass: rapid to each hole, laser pulse (or circle for large holes).",
-    drillToolLaser: "Laser tool: rapid to each hole, beam pulse (circle for large holes).",
+    drillToolLaser:
+      "Laser tool: rapid to each hole, beam pulse (circle for large holes). For drill depth / safe Z, set the drill profile tool head to Mill.",
     drillToolMill: "Mill tool: peck-drill holes ≤ bit, circle-mill wider holes to size.",
     millToolDiameter: "Bit / mill Ø, mm",
     drillOversizeWarn:
@@ -191,6 +196,8 @@ export const en: Messages = {
     millPlungeFeed: "Plunge feed, mm/min",
     millSpindleRpm: "Spindle, RPM",
     outputSettings: "Output settings",
+    sectionTool: "Tool",
+    sectionOutput: "Output",
     spotDiameterDrill: "Spot / small hole, mm",
     summaryContours: "Regions",
     summaryChains: "Chains",
@@ -252,6 +259,9 @@ export const en: Messages = {
   outline: {
     title: "Outline",
   },
+  mill: {
+    title: "Milling",
+  },
   machine: {
     title: "MKS GRBL",
     sharedProfileWarning:
@@ -305,8 +315,17 @@ export const en: Messages = {
     settingsLoad: "Load $$ and $I",
     settingsLoading: "Querying…",
     settingsLoadError: "Failed to read settings",
-    settingsShow: "Show",
-    settingsHide: "Hide",
+    settingsReload: "Reload",
+    settingsClose: "Close",
+    settingsFilter: "Filter settings…",
+    settingsEmpty: "No settings to show",
+    settingsColParam: "Param",
+    settingsColName: "Name",
+    settingsColValue: "Value",
+    settingsApply: "Apply",
+    settingsApplying: "Saving…",
+    settingsSaved: "Saved",
+    settingsApplyError: "Failed to write setting",
     sectionTool: "Tool & Path",
     sectionOutput: "Laser & Output",
     positionMpos: "MPos",
@@ -320,6 +339,8 @@ export const en: Messages = {
     noJobHint: "Generate G-code in the exposure panel first.",
     connecting: "Connecting…",
     connectError: "Failed to connect to controller",
+    moonrakerNotImplemented:
+      "Klipper / Moonraker support is not available yet. Switch the profile firmware to GRBL to connect.",
     connectNoDevice:
       "No controller found. Connect the machine via USB, power it on, then click Refresh ports.",
     profilePortRequired: "Set the COM port in profile settings before connecting.",

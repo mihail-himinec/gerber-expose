@@ -10,7 +10,7 @@ export type SavedViewerTool = "select" | "pan" | "measure-distance" | "measure-a
 export const PROJECT_FILE_VERSION = 1 as const;
 export const PROJECT_FILE_EXTENSION = ".gerber-expose.json";
 
-export type SavedOperationKind = "exposure" | "drill" | "outline";
+export type SavedOperationKind = "exposure" | "mill";
 
 export type ProjectSource =
   | { kind: "sample"; id: string }
@@ -52,8 +52,8 @@ export interface LaserProjectV1 {
   };
   exposure: ExposurePlanSettings;
   gcode?: SavedGcodeResult;
-  /** Per-operation state (exposure + drill). Absent in legacy single-op files. */
-  operations?: Record<SavedOperationKind, SavedOperationState>;
+  /** Per-operation state. Absent in legacy single-op files. */
+  operations?: Partial<Record<"exposure" | "mill" | "drill" | "outline", SavedOperationState>>;
 }
 
 /** Fully-resolved per-operation state used at the App level (with display chains). */

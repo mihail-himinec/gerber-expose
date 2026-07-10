@@ -14,22 +14,23 @@ import { MachineDriverError } from "../types";
  *
  * Network-only — `networkPort` is unused (port comes from the Moonraker URL).
  */
+/** Stub — flip capabilities to true as Moonraker methods are implemented. */
 export const moonrakerDriver: MachineDriver = {
   firmware: "moonraker",
   capabilities: {
     listSerialPorts: false,
-    jog: true,
-    jogCancel: true,
-    streamGcode: true,
-    abortStream: true,
+    jog: false,
+    jogCancel: false,
+    streamGcode: false,
+    abortStream: false,
     pauseResume: false,
     softReset: false,
     unlock: false,
-    homing: true,
-    workZero: true,
-    emergencyStop: true,
+    homing: false,
+    workZero: false,
+    emergencyStop: false,
     firmwareSettings: false,
-    lineEvents: true,
+    lineEvents: false,
   },
 
   async connect() {
@@ -65,7 +66,7 @@ export const moonrakerDriver: MachineDriver = {
   },
 
   async jogCancel() {
-    throw new MachineDriverError("Moonraker driver is not implemented yet", "not_implemented");
+    // no-op until jog streaming exists
   },
 
   async abortStream() {
@@ -89,6 +90,6 @@ export const moonrakerDriver: MachineDriver = {
   },
 
   async subscribeLines() {
-    throw new MachineDriverError("Moonraker driver is not implemented yet", "not_implemented");
+    return () => {};
   },
 };

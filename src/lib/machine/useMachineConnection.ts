@@ -10,7 +10,7 @@ import type { MachineDriver } from "./driver";
 import { getDriver } from "./driverRegistry";
 import type { MachineProfile } from "./profile";
 import { syncMachineConnection } from "./syncConnection";
-import type { MachineStatus, MachineStreamProgress } from "./types";
+import { isNotImplementedError, type MachineStatus, type MachineStreamProgress } from "./types";
 
 export interface MachineConnection {
   driver: MachineDriver;
@@ -256,7 +256,9 @@ export function useMachineConnection(
           unlisten = fn;
         })
         .catch((err) => {
-          console.warn("Failed to subscribe to machine lines:", err);
+          if (!isNotImplementedError(err)) {
+            console.warn("Failed to subscribe to machine lines:", err);
+          }
         });
     }
 

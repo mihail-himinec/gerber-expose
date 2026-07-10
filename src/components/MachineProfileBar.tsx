@@ -10,12 +10,15 @@ interface MachineProfileBarProps {
   activeProfile: MachineProfile;
   connected: boolean;
   disabled?: boolean;
+  settingsAvailable?: boolean;
+  settingsDisabled?: boolean;
   onSelectProfile: (id: string) => void;
   onAddProfile: () => void;
   onDuplicateProfile: () => void;
   onDeleteProfile: () => void;
   onEditProfile: () => void;
   onConnectClick: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function MachineProfileBar({
@@ -23,12 +26,15 @@ export function MachineProfileBar({
   activeProfile,
   connected,
   disabled = false,
+  settingsAvailable = false,
+  settingsDisabled = false,
   onSelectProfile,
   onAddProfile,
   onDuplicateProfile,
   onDeleteProfile,
   onEditProfile,
   onConnectClick,
+  onOpenSettings,
 }: MachineProfileBarProps) {
   const { t, locale } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,6 +71,27 @@ export function MachineProfileBar({
           <span>{t("machine.deviceLabel")}</span>
         </div>
         <div className="machine-profile-bar__header-actions">
+          {settingsAvailable && onOpenSettings ? (
+            <button
+              type="button"
+              className="machine-profile-bar__icon-btn"
+              onClick={onOpenSettings}
+              disabled={settingsDisabled}
+              title={t("machine.sectionSettings")}
+              aria-label={t("machine.sectionSettings")}
+            >
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
+                <path
+                  d="M8.2 2.5h3.6l.4 1.6a5.6 5.6 0 0 1 1.4.8l1.6-.5 1.8 3.1-1.2 1.2c.1.4.2.8.2 1.3s-.1.9-.2 1.3l1.2 1.2-1.8 3.1-1.6-.5a5.6 5.6 0 0 1-1.4.8l-.4 1.6H8.2l-.4-1.6a5.6 5.6 0 0 1-1.4-.8l-1.6.5-1.8-3.1 1.2-1.2a5.8 5.8 0 0 1-.2-1.3c0-.5.1-.9.2-1.3L3 7.5l1.8-3.1 1.6.5a5.6 5.6 0 0 1 1.4-.8l.4-1.6z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinejoin="round"
+                />
+                <circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              </svg>
+            </button>
+          ) : null}
           <button
             type="button"
             className={`machine-profile-bar__icon-btn${connected ? " machine-profile-bar__icon-btn--online" : ""}`}
@@ -116,9 +143,6 @@ export function MachineProfileBar({
               <span className="machine-profile-card__firmware">
                 {t(`machine.firmware.${activeProfile.firmware}`)}
               </span>
-            </span>
-            <span className="machine-profile-card__chevron" aria-hidden>
-              ▾
             </span>
           </button>
 

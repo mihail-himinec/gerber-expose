@@ -53,3 +53,7 @@ export class MachineDriverError extends Error {
     this.name = "MachineDriverError";
   }
 }
+
+export function isNotImplementedError(err: unknown): err is MachineDriverError {
+  return err instanceof MachineDriverError && err.code === "not_implemented";
+}

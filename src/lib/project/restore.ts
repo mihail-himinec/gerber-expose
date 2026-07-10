@@ -1,5 +1,5 @@
 import type { GerberProject, Layer } from "../gerber/types";
-import { isDrillLayer, isOutlineLayer } from "../gerber/exposureLayer";
+import { isDrillLayer, isOutlineLayer, millLayers } from "../gerber/exposureLayer";
 import { detectSourceUnits } from "../gerber/sourceUnits";
 import { planExposureFromLayer } from "../cam/exposure";
 import { planDrillFromLayer } from "../cam/drill";
@@ -25,6 +25,43 @@ function firstLayerIdMatching(layers: Layer[], predicate: (l: Layer) => boolean)
   return layers.find(predicate)?.id ?? null;
 }
 
+function coerceActiveOperation(
+  raw: string | undefined,
+): SavedOperationKind {
+  if (raw === "mill" || raw === "drill" || raw === "outline") {
+    return "mill";
+  }
+  return "exposure";
+}
+
+function pickMillSavedState(
+  operations: LaserProjectV1["operations"],
+  activeRaw: string | undefined,
+): SavedOperationState | undefined {
+  if (!operations) {
+    return undefined;
+  }
+  if (activeRaw === "outline" && operations.outline) {
+    return operations.outline;
+  }
+  if (activeRaw === "drill" && operations.drill) {
+    return operations.drill;
+  }
+  if (operations.mill) {
+    return operations.mill;
+  }
+  // Prefer whichever legacy op has a layer / gcode.
+  const drill = operations.drill;
+  const outline = operations.outline;
+  if (drill?.layerId || drill?.gcode) {
+    return drill;
+  }
+  if (outline?.layerId || outline?.gcode) {
+    return outline;
+  }
+  return drill ?? outline;
+}
+
 function buildOperationState(
   saved: SavedOperationState | undefined,
   layers: Layer[],
@@ -33,11 +70,9 @@ function buildOperationState(
 ): OperationSessionState {
   const preferredLayer =
     saved?.layerId ??
-    (op === "drill"
-      ? firstLayerIdMatching(layers, isDrillLayer)
-      : op === "outline"
-        ? firstLayerIdMatching(layers, isOutlineLayer)
-        : firstLayerIdMatching(layers, (l) => !isDrillLayer(l) && !isOutlineLayer(l)));
+    (op === "mill"
+      ? millLayers(layers)[0]?.id ?? null
+      : firstLayerIdMatching(layers, (l) => !isDrillLayer(l) && !isOutlineLayer(l)));
 
   return {
     settings: saved?.settings ?? DEFAULT_EXPOSURE_SETTINGS,
@@ -83,8 +118,7 @@ export function restoredSessionFromProject(
   };
 
   const savedExposure = project.operations?.exposure ?? legacyExposure;
-  const savedDrill = project.operations?.drill;
-  const savedOutline = project.operations?.outline;
+  const savedMill = pickMillSavedState(project.operations, project.ui.activeOperation);
 
   return {
     viewMode: project.ui.viewMode,
@@ -96,11 +130,10 @@ export function restoredSessionFromProject(
     gridStyle: project.ui.gridStyle ?? DEFAULT_GRID_STYLE,
     flipHorizontal: project.ui.flipHorizontal,
     viewerTool: project.ui.viewerTool ?? "pan",
-    activeOperation: project.ui.activeOperation ?? "exposure",
+    activeOperation: coerceActiveOperation(project.ui.activeOperation),
     operations: {
       exposure: buildOperationState(savedExposure, layers, layerIds, "exposure"),
-      drill: buildOperationState(savedDrill, layers, layerIds, "drill"),
-      outline: buildOperationState(savedOutline, layers, layerIds, "outline"),
+      mill: buildOperationState(savedMill, layers, layerIds, "mill"),
     },
   };
 }
@@ -127,7 +160,7 @@ function augmentOperation(
     }
 
     const plan =
-      kind === "outline" || isOutlineLayer(layer)
+      kind === "mill" && isOutlineLayer(layer)
         ? planOutlineFromLayer(
             loaded.plotResult,
             op.layerId,
@@ -135,7 +168,7 @@ function augmentOperation(
             sourceUnits,
             op.settings,
           )
-        : kind === "drill" || isDrillLayer(layer)
+        : kind === "mill" || isDrillLayer(layer)
           ? planDrillFromLayer(
               loaded.plotResult,
               op.layerId,
@@ -175,8 +208,7 @@ export function augmentRestoredSessionWithCamPreview(
     ...session,
     operations: {
       exposure: augmentOperation(loaded, session.operations.exposure, "exposure"),
-      drill: augmentOperation(loaded, session.operations.drill, "drill"),
-      outline: augmentOperation(loaded, session.operations.outline, "outline"),
+      mill: augmentOperation(loaded, session.operations.mill, "mill"),
     },
   };
 }

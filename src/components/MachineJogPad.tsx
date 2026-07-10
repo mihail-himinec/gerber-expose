@@ -86,10 +86,9 @@ export function MachineJogPad({
 
   useEffect(() => {
     return () => {
-      clearRepeat();
-      void onJogCancel();
+      void stopJog();
     };
-  }, [clearRepeat, onJogCancel]);
+  }, [stopJog]);
 
   function bindJog(dx: number, dy: number, dz: number, label: string) {
     return {

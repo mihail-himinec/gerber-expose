@@ -1,6 +1,6 @@
 import type { PlotResult, ReadResult, RenderLayersResult } from "@tracespace/core";
 
-import { buildLayerModel, flattenOutlineLayer } from "../layer";
+import { buildLayerModel } from "../layer";
 import type { Layer } from "../gerber/types";
 
 import { buildCamPlan } from "./camPlan";
@@ -17,6 +17,7 @@ import { mmToSourceUnits, sourceUnitsToMm, viewBoxToMm } from "../gerber/sourceU
 import { buildExposureCamParams, pitchFromSpot } from "./exposurePitch";
 import { buildExposureGcodeFromChains, type ExposureGcodeSettings, type GcodeJob } from "./gcode";
 import type { HatchSegment } from "./hatch";
+import { extractOutlineLoops } from "./outlineExtract";
 import { DEFAULT_PROCESS_MODE, type ProcessMode } from "./processMode";
 import { countEngraveLines } from "./serpentine";
 import type { EngraveChain } from "./serpentine";
@@ -112,55 +113,17 @@ function chainsToMm(chains: EngraveChain[], units: SourceUnits): EngraveChain[] 
   }));
 }
 
-function signedArea(polygon: Point[]): number {
-  let sum = 0;
-  for (let i = 0; i < polygon.length; i += 1) {
-    const [x1, y1] = polygon[i];
-    const [x2, y2] = polygon[(i + 1) % polygon.length];
-    sum += x1 * y2 - x2 * y1;
-  }
-  return sum / 2;
-}
-
 /** Closed board-outline loops (plot coords, CCW) from the outline layer, if present. */
 function boardOutlinePolygons(plotResult: PlotResult, layers: Layer[]): Point[][] | null {
   const outline = layers.find((layer) => layer.type === "outline");
   if (!outline) {
     return null;
   }
-  const tree = plotResult.plotTreesById[outline.id];
-  if (!tree) {
+  const loops = extractOutlineLoops(plotResult, outline.id);
+  if (loops.length === 0) {
     return null;
   }
-
-  const flat = flattenOutlineLayer(tree);
-  const candidates: { polygon: Point[]; area: number }[] = [];
-  for (const island of flat.islands) {
-    for (const contour of island.contours) {
-      if (contour.length < 3) {
-        continue;
-      }
-      const area = Math.abs(signedArea(contour));
-      if (area < 1e-9) {
-        continue;
-      }
-      candidates.push({
-        polygon: signedArea(contour) < 0 ? [...contour].reverse() : contour,
-        area,
-      });
-    }
-  }
-  if (candidates.length === 0) {
-    return null;
-  }
-
-  // Drop tiny loops (mounting-hole circles, fiducials drawn on the outline layer)
-  // so only real board outlines define the clear boundary.
-  const maxArea = candidates.reduce((max, item) => Math.max(max, item.area), 0);
-  const loops = candidates
-    .filter((item) => item.area >= maxArea * 0.05)
-    .map((item) => item.polygon);
-  return loops.length > 0 ? loops : null;
+  return loops.map((loop) => loop.centerline);
 }
 
 /** Bounding box (mm) of outline loops (source-unit plot coords), or null. */

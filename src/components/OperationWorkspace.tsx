@@ -19,7 +19,8 @@ import {
   gcodeFilenameForLayer,
   isDrillLayer,
   isGcodeLayer,
-  outlineLayers,
+  isOutlineLayer,
+  millLayers,
   pickExposureLayerForView,
   pickExposureLayerForViewChange,
   viewModeForLayerSide,
@@ -102,18 +103,14 @@ export function OperationWorkspace({
   initial,
 }: OperationWorkspaceProps) {
   const { t } = useI18n();
-  const isDrill = kind === "drill";
-  const isOutline = kind === "outline";
-  const isMillOp = isDrill || isOutline;
+  const isMillOp = kind === "mill";
+  /** Mill operation always posts mill toolpaths; profile.tool only matters for exposure. */
+  const camTool: MachineTool = isMillOp ? "mill" : tool;
 
   const layerOptions = useMemo(
     () =>
-      isDrill
-        ? project.readResult.layers.filter(isDrillLayer)
-        : isOutline
-          ? outlineLayers(project.readResult.layers)
-          : exposableLayers(project.readResult.layers),
-    [project, isDrill, isOutline],
+      isMillOp ? millLayers(project.readResult.layers) : exposableLayers(project.readResult.layers),
+    [project, isMillOp],
   );
 
   const [settings, setSettings] = useState<ExposurePlanSettings>(
@@ -123,10 +120,7 @@ export function OperationWorkspace({
     if (initial?.layerId && layerOptions.some((l) => l.id === initial.layerId)) {
       return initial.layerId;
     }
-    if (isDrill) {
-      return layerOptions[0]?.id ?? null;
-    }
-    if (isOutline) {
+    if (isMillOp) {
       return layerOptions[0]?.id ?? null;
     }
     return pickExposureLayerForView(project.readResult.layers, viewMode);
@@ -147,12 +141,26 @@ export function OperationWorkspace({
   const generateRequestRef = useRef(0);
   const prevLayerIdRef = useRef<string | null>(layerId);
 
+  const selectedLayer = useMemo(
+    () => project.readResult.layers.find((l) => l.id === layerId) ?? null,
+    [project, layerId],
+  );
+  const isOutlineLayerSelected = selectedLayer ? isOutlineLayer(selectedLayer) : false;
+  const isDrillLayerSelected = selectedLayer ? isDrillLayer(selectedLayer) : false;
+
   const fingerprintFor = useCallback(
-    (id: string, s: ExposurePlanSettings) =>
-      `${exposureGeometryFingerprint(id, s)}|${viewMode}|${
-        isOutline ? "outline" : isDrill ? tool : "laser"
-      }`,
-    [viewMode, isDrill, isOutline, tool],
+    (id: string, s: ExposurePlanSettings) => {
+      const layer = project.readResult.layers.find((l) => l.id === id);
+      const layerKind = layer
+        ? isOutlineLayer(layer)
+          ? "outline"
+          : isDrillLayer(layer)
+            ? `drill:${camTool}`
+            : "laser"
+        : "laser";
+      return `${exposureGeometryFingerprint(id, s)}|${viewMode}|${layerKind}`;
+    },
+    [viewMode, camTool, project],
   );
 
   const geometryKey = useMemo(() => {
@@ -187,9 +195,9 @@ export function OperationWorkspace({
       return null;
     }
     const cutFeed =
-      isOutline
+      isOutlineLayerSelected
         ? settings.feedRate
-        : isDrill && tool === "mill"
+        : isDrillLayerSelected && camTool === "mill"
           ? (settings.plungeFeedMm ?? 120)
           : settings.feedRate;
     return buildGcodeSimMotion(job.gcode, {
@@ -202,19 +210,19 @@ export function OperationWorkspace({
     settings.travelFeed,
     settings.feedRate,
     settings.plungeFeedMm,
-    isDrill,
-    isOutline,
-    tool,
+    isDrillLayerSelected,
+    isOutlineLayerSelected,
+    camTool,
   ]);
 
   const simDurationSec = simMotion?.totalTimeSec ?? 0;
 
   const layerMismatch = useMemo(() => {
-    if (isDrill || isOutline) {
+    if (isMillOp) {
       return false;
     }
     return !exposureLayerMatchesView(project.readResult.layers, layerId, viewMode);
-  }, [isDrill, isOutline, project, layerId, viewMode]);
+  }, [isMillOp, project, layerId, viewMode]);
 
   const resetResult = useCallback(() => {
     setJob(null);
@@ -230,13 +238,13 @@ export function OperationWorkspace({
 
   // Exposure follows the board side: repick the matching layer when the view flips.
   useEffect(() => {
-    if (isDrill || isOutline || viewMode === "layers") {
+    if (isMillOp || viewMode === "layers") {
       return;
     }
     setLayerId((current) =>
       pickExposureLayerForViewChange(project.readResult.layers, current, viewMode),
     );
-  }, [isDrill, isOutline, project, viewMode]);
+  }, [isMillOp, project, viewMode]);
 
   // Clear stale results when the selected layer changes.
   useEffect(() => {
@@ -279,7 +287,7 @@ export function OperationWorkspace({
         project.readResult,
         project.viewBox,
       );
-      const plan = isOutline
+      const plan = isOutlineLayer(layer)
         ? planOutlineFromLayer(
             project.plotResult,
             layerId,
@@ -287,13 +295,13 @@ export function OperationWorkspace({
             sourceUnits,
             settings,
           )
-        : isDrill
+        : isDrillLayer(layer)
           ? planDrillFromLayer(
               project.plotResult,
               layerId,
               project.readResult.layers,
               sourceUnits,
-              { ...settings, tool },
+              { ...settings, tool: camTool },
             )
           : planExposureFromLayer(
             project.plotResult,
@@ -332,10 +340,8 @@ export function OperationWorkspace({
   }, [
     layerId,
     project,
-    isDrill,
-    isOutline,
     settings,
-    tool,
+    camTool,
     viewMode,
     fingerprintFor,
     camDisabled,
@@ -414,8 +420,6 @@ export function OperationWorkspace({
     });
   }, [
     kind,
-    isDrill,
-    isOutline,
     isMillOp,
     job,
     displayChains,
@@ -435,23 +439,16 @@ export function OperationWorkspace({
     onPreview,
   ]);
 
-  const effectivePitchMm = settings.autoPitch
-    ? settings.spotDiameterMm * (1 - settings.overlapRatio)
-    : settings.linePitch;
-
   return (
     <div className="operation-workspace">
       <ExposurePanel
         settings={settings}
         job={job}
         engraveLineCount={engraveLineCount}
-        chainCount={chainCount}
-        ringCount={ringCount}
-        effectivePitchMm={effectivePitchMm}
         exposureLayers={layerOptions}
-        isDrillMode={isDrill}
-        isOutlineMode={isOutline}
-        drillTool={tool}
+        isDrillMode={isDrillLayerSelected}
+        isOutlineMode={isOutlineLayerSelected}
+        drillTool={camTool}
         drillFit={drillFit}
         exposureLayerId={layerId}
         onExposureLayerChange={handleLayerChange}

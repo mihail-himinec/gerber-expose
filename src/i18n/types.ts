@@ -110,6 +110,8 @@ export interface Messages {
     groupBottom: string;
     groupOther: string;
     visibleSummary: string;
+    collapse: string;
+    expand: string;
   };
   layerType: {
     outline: string;
@@ -165,6 +167,7 @@ export interface Messages {
     originCurrent: string;
     originAbsolute: string;
     originCurrentHint: string;
+    originCurrentHintOutline: string;
     originAbsoluteHint: string;
     originPlaceX: string;
     originPlaceY: string;
@@ -191,6 +194,8 @@ export interface Messages {
     millPlungeFeed: string;
     millSpindleRpm: string;
     outputSettings: string;
+    sectionTool: string;
+    sectionOutput: string;
     spotDiameterDrill: string;
     summaryContours: string;
     summaryChains: string;
@@ -251,6 +256,9 @@ export interface Messages {
   outline: {
     title: string;
   };
+  mill: {
+    title: string;
+  };
   machine: {
     title: string;
     sharedProfileWarning: string;
@@ -303,8 +311,17 @@ export interface Messages {
     settingsLoad: string;
     settingsLoading: string;
     settingsLoadError: string;
-    settingsShow: string;
-    settingsHide: string;
+    settingsReload: string;
+    settingsClose: string;
+    settingsFilter: string;
+    settingsEmpty: string;
+    settingsColParam: string;
+    settingsColName: string;
+    settingsColValue: string;
+    settingsApply: string;
+    settingsApplying: string;
+    settingsSaved: string;
+    settingsApplyError: string;
     sectionTool: string;
     sectionOutput: string;
     positionMpos: string;
@@ -318,6 +335,7 @@ export interface Messages {
     noJobHint: string;
     connecting: string;
     connectError: string;
+    moonrakerNotImplemented: string;
     connectNoDevice: string;
     profilePortRequired: string;
     connectNoResponse: string;

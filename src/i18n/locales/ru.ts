@@ -106,6 +106,8 @@ export const ru = {
     groupBottom: "Нижняя сторона",
     groupOther: "Прочее",
     visibleSummary: "Видно {{visible}} из {{total}}",
+    collapse: "Свернуть слои",
+    expand: "Развернуть слои",
   },
   layerType: {
     outline: "outline",
@@ -163,6 +165,8 @@ export const ru = {
     originAbsolute: "Координаты стола",
     originCurrentHint:
       "Левый нижний угол рисунка = текущая позиция головы. Подведи голову и нажми «Ноль здесь».",
+    originCurrentHintOutline:
+      "Ноль — угол траектории (фреза остаётся на столе). Угол платы смещён внутрь примерно на радиус фрезы — так же выставь заготовку на станке.",
     originAbsoluteHint:
       "Левый нижний угол рисунка ставится в заданные координаты стола (нужен хоминг).",
     originPlaceX: "X угла, мм",
@@ -179,7 +183,8 @@ export const ru = {
     summaryHoles: "Отверстий",
     drillDwell: "Выдержка на отверстие, мс",
     drillModeHint: "Сверловка: подвод к каждому отверстию, импульс лазера (или круг для крупных).",
-    drillToolLaser: "Лазер: подвод к отверстию, импульс луча (круг для крупных отверстий).",
+    drillToolLaser:
+      "Лазер: подвод к отверстию, импульс луча (круг для крупных). Глубина и подъём Z — если в профиле сверловки головка «Фреза».",
     drillToolMill: "Фреза: отверстия ≤ инструмента сверлятся, крупнее — рассверливаются по кругу.",
     millToolDiameter: "Ø сверла / фрезы, мм",
     drillOversizeWarn:
@@ -191,6 +196,8 @@ export const ru = {
     millPlungeFeed: "Подача врезания, мм/мин",
     millSpindleRpm: "Шпиндель, об/мин",
     outputSettings: "Выходные параметры",
+    sectionTool: "Инструмент",
+    sectionOutput: "Вывод",
     spotDiameterDrill: "Пятно / мелкое отверстие, мм",
     summaryContours: "Зоны",
     summaryChains: "Цепочки",
@@ -252,6 +259,9 @@ export const ru = {
   outline: {
     title: "Контур",
   },
+  mill: {
+    title: "Фрезеровка",
+  },
   machine: {
     title: "MKS GRBL",
     sharedProfileWarning:
@@ -305,8 +315,17 @@ export const ru = {
     settingsLoad: "Загрузить $$ и $I",
     settingsLoading: "Запрос…",
     settingsLoadError: "Не удалось прочитать настройки",
-    settingsShow: "Показать",
-    settingsHide: "Скрыть",
+    settingsReload: "Обновить",
+    settingsClose: "Закрыть",
+    settingsFilter: "Фильтр настроек…",
+    settingsEmpty: "Нет настроек для отображения",
+    settingsColParam: "Параметр",
+    settingsColName: "Название",
+    settingsColValue: "Значение",
+    settingsApply: "Применить",
+    settingsApplying: "Запись…",
+    settingsSaved: "Сохранено",
+    settingsApplyError: "Не удалось записать настройку",
     sectionTool: "Инструмент и Путь",
     sectionOutput: "Лазер и Вывод",
     positionMpos: "MPos",
@@ -320,6 +339,8 @@ export const ru = {
     noJobHint: "Сначала сгенерируйте G-код в панели экспонирования.",
     connecting: "Подключение…",
     connectError: "Не удалось подключиться к контроллеру",
+    moonrakerNotImplemented:
+      "Поддержка Klipper / Moonraker пока недоступна. Переключите прошивку профиля на GRBL для подключения.",
     connectNoDevice:
       "Контроллер не найден. Подключите станок по USB, включите питание и нажмите «Обновить порты».",
     profilePortRequired: "Укажите COM-порт в настройках профиля перед подключением.",

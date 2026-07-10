@@ -43,8 +43,7 @@ function gcodeResultFor(op: OperationSessionState): SavedGcodeResult | undefined
 
 export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV1 {
   const exposureOp = input.operations.exposure;
-  const drillOp = input.operations.drill;
-  const outlineOp = input.operations.outline;
+  const millOp = input.operations.mill;
 
   const snapshot: LaserProjectV1 = {
     version: PROJECT_FILE_VERSION,
@@ -72,17 +71,11 @@ export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV
         showHatch: exposureOp.showHatch,
         gcode: gcodeResultFor(exposureOp),
       },
-      drill: {
-        settings: drillOp.settings,
-        layerId: drillOp.layerId,
-        showHatch: drillOp.showHatch,
-        gcode: gcodeResultFor(drillOp),
-      },
-      outline: {
-        settings: outlineOp.settings,
-        layerId: outlineOp.layerId,
-        showHatch: outlineOp.showHatch,
-        gcode: gcodeResultFor(outlineOp),
+      mill: {
+        settings: millOp.settings,
+        layerId: millOp.layerId,
+        showHatch: millOp.showHatch,
+        gcode: gcodeResultFor(millOp),
       },
     },
   };

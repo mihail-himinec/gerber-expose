@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { layerColor, layerTypeLabel } from "../lib/gerber/layerColors";
 import type { Layer } from "../lib/gerber/types";
+import { usePanelPref } from "../lib/ui/panelPrefs";
 import { useI18n } from "../i18n";
 
 interface LayerPanelProps {
@@ -30,6 +31,7 @@ export function LayerPanel({
   onOpacityChange,
 }: LayerPanelProps) {
   const { t } = useI18n();
+  const [open, setOpen] = usePanelPref("layersOpen");
   const [settingsLayerId, setSettingsLayerId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function LayerPanel({
       if (!(target instanceof Element)) {
         return;
       }
-      if (target.closest(".layer-opacity-inline") || target.closest(".layer-item__settings")) {
+      if (target.closest(".layer-row") || target.closest(".layer-row__opacity")) {
         return;
       }
       setSettingsLayerId(null);
@@ -78,37 +80,41 @@ export function LayerPanel({
     [layers, visibleLayerIds],
   );
 
-  const renderRow = (layer: Layer) => (
-    <LayerRow
-      key={layer.id}
-      layer={layer}
-      visible={visibleLayerIds.has(layer.id)}
-      selected={selectedLayerId === layer.id}
-      exposure={exposureLayerId === layer.id}
-      color={layerColor(layer)}
-      opacity={layerOpacities[layer.id] ?? 100}
-      settingsOpen={settingsLayerId === layer.id}
-      onToggleVisibility={() => onToggleVisibility(layer.id)}
-      onSelect={() => onSelectLayer(layer.id)}
-      onToggleSettings={() =>
-        setSettingsLayerId((current) => (current === layer.id ? null : layer.id))
-      }
-      onOpacityChange={(opacity) => onOpacityChange(layer.id, opacity)}
-    />
-  );
-
   return (
-    <section className="layers-panel">
+    <section className={`layers-panel${open ? " layers-panel--open" : " layers-panel--collapsed"}`}>
       <header className="layers-panel__header">
-        <div className="layers-panel__heading">
-          <span className="layers-panel__title">{t("panels.layers")}</span>
-          <span
-            className="layers-panel__count"
-            title={t("layers.visibleSummary", { visible: visibleCount, total: layers.length })}
-          >
-            {visibleCount}/{layers.length}
+        <button
+          type="button"
+          className="layers-panel__toggle"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-expanded={open}
+          title={open ? t("layers.collapse") : t("layers.expand")}
+        >
+          <span className="layers-panel__heading">
+            <span className="layers-panel__title">{t("panels.layers")}</span>
+            <span
+              className="layers-panel__count"
+              title={t("layers.visibleSummary", { visible: visibleCount, total: layers.length })}
+            >
+              {visibleCount}/{layers.length}
+            </span>
           </span>
-        </div>
+          <svg
+            className="layers-panel__chevron"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
         <div className="layers-panel__actions">
           <button
             type="button"
@@ -131,21 +137,40 @@ export function LayerPanel({
         </div>
       </header>
 
-      <div className="layers-panel__list">
-        <div className="layers-panel__items">
+      {open ? (
+        <div className="layers-panel__list" role="list">
           {groups.map((group) => (
-            <div className="layer-group" key={group.id}>
+            <section className="layer-group" key={group.id} aria-label={group.label}>
               {showGroupHeaders ? (
                 <div className="layer-group__header">
                   <span className="layer-group__label">{group.label}</span>
                   <span className="layer-group__count">{group.items.length}</span>
                 </div>
               ) : null}
-              {group.items.map(renderRow)}
-            </div>
+              <div className="layer-group__rows">
+                {group.items.map((layer) => (
+                  <LayerRow
+                    key={layer.id}
+                    layer={layer}
+                    visible={visibleLayerIds.has(layer.id)}
+                    selected={selectedLayerId === layer.id}
+                    exposure={exposureLayerId === layer.id}
+                    color={layerColor(layer)}
+                    opacity={layerOpacities[layer.id] ?? 100}
+                    settingsOpen={settingsLayerId === layer.id}
+                    onToggleVisibility={() => onToggleVisibility(layer.id)}
+                    onSelect={() => onSelectLayer(layer.id)}
+                    onToggleSettings={() =>
+                      setSettingsLayerId((current) => (current === layer.id ? null : layer.id))
+                    }
+                    onOpacityChange={(opacity) => onOpacityChange(layer.id, opacity)}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
-      </div>
+      ) : null}
     </section>
   );
 }
@@ -177,10 +202,19 @@ function LayerRow({
 }) {
   const { t } = useI18n();
 
+  const className = [
+    "layer-row",
+    selected ? "layer-row--selected" : "",
+    visible ? "" : "layer-row--hidden",
+    settingsOpen ? "layer-row--settings-open" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className={`layer-item-row ${settingsOpen ? "layer-item-row--settings-open" : ""}`}>
+    <div className={className} role="listitem">
       <div
-        className={`layer-item ${selected ? "layer-item--selected" : ""} ${visible ? "" : "layer-item--hidden"}`}
+        className="layer-row__main"
         onClick={onSelect}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -190,34 +224,37 @@ function LayerRow({
         }}
         role="button"
         tabIndex={0}
+        aria-pressed={selected}
       >
         <button
           type="button"
-          className="layer-item__eye"
+          className="layer-row__eye"
           onClick={(event) => {
             event.stopPropagation();
             onToggleVisibility();
           }}
           title={visible ? t("layers.hideLayer") : t("layers.showLayer")}
           aria-label={visible ? t("layers.hideLayer") : t("layers.showLayer")}
+          aria-pressed={visible}
         >
           {visible ? <IconEye /> : <IconEyeOff muted />}
         </button>
-        <span
-          className="layer-item__swatch"
-          style={{ backgroundColor: color }}
-          aria-hidden
-        />
-        <div className="layer-item__text">
-          <div className="layer-item__type">
-            {layerTypeLabel(layer.type, t)}
-            {exposure ? <span className="layer-item__exposure-badge">{t("layers.gcodeBadge")}</span> : null}
+
+        <span className="layer-row__swatch" style={{ backgroundColor: color }} aria-hidden />
+
+        <div className="layer-row__meta">
+          <div className="layer-row__type">
+            <span className="layer-row__type-label">{layerTypeLabel(layer.type, t)}</span>
+            {exposure ? <span className="layer-row__badge">{t("layers.gcodeBadge")}</span> : null}
           </div>
-          <div className="layer-item__file">{layer.filename}</div>
+          <div className="layer-row__file" title={layer.filename}>
+            {layer.filename}
+          </div>
         </div>
+
         <button
           type="button"
-          className={`layer-item__settings ${settingsOpen ? "active" : ""}`}
+          className={`layer-row__settings${settingsOpen ? " is-active" : ""}`}
           onClick={(event) => {
             event.stopPropagation();
             onToggleSettings();
@@ -232,13 +269,13 @@ function LayerRow({
 
       {settingsOpen ? (
         <div
-          className="layer-opacity-inline"
+          className="layer-row__opacity"
           onClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => event.stopPropagation()}
         >
           <input
             type="range"
-            className="layer-opacity-inline__slider"
+            className="layer-row__slider"
             min={0}
             max={100}
             step={1}
@@ -246,7 +283,7 @@ function LayerRow({
             aria-label={t("layers.layerOpacityFor", { filename: layer.filename })}
             onChange={(event) => onOpacityChange(Number(event.target.value))}
           />
-          <span className="layer-opacity-inline__value">{opacity}%</span>
+          <span className="layer-row__opacity-value">{opacity}%</span>
         </div>
       ) : null}
     </div>
@@ -255,7 +292,7 @@ function LayerRow({
 
 function IconEye() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
       <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
       <circle cx="12" cy="12" r="3" />
     </svg>
@@ -265,8 +302,8 @@ function IconEye() {
 function IconEyeOff({ muted = false }: { muted?: boolean }) {
   return (
     <svg
-      width="16"
-      height="16"
+      width="15"
+      height="15"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

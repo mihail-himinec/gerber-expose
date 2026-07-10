@@ -31,6 +31,13 @@ export function outlineLayers(layers: Layer[]): Layer[] {
   return layers.filter(isOutlineLayer);
 }
 
+/** Drill + outline layers for the unified mill operation. */
+export function millLayers(layers: Layer[]): Layer[] {
+  const drills = layers.filter(isDrillLayer);
+  const outlines = layers.filter(isOutlineLayer);
+  return [...drills, ...outlines];
+}
+
 export function exposableLayers(layers: Layer[]): Layer[] {
   return layers.filter(isExposableLayer);
 }

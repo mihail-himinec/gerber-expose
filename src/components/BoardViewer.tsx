@@ -6,9 +6,9 @@ import { viewBoxToMm } from "../lib/gerber/sourceUnits";
 import type { SourceUnits } from "../lib/gerber/sourceUnits";
 import { drawCamOverlay, drawMachineOverlay } from "../lib/viewer/camCanvas";
 import type { CamSimUiRefs } from "../lib/viewer/camSimUi";
-import { buildEngravePathIndex, type EngravePathIndex } from "../lib/viewer/camEngravePath";
+import { buildEngravePathIndex, pointAtDistance, type EngravePathIndex } from "../lib/viewer/camEngravePath";
 import { drawCamSimulation, resetCamSimulation } from "../lib/viewer/camSimulation";
-import { gcodeSimCutLengthMm, jobMmToDisplay } from "../lib/viewer/jobDisplayMap";
+import { gcodeSimCutLengthMm, jobMmToDisplay, traveledOnLoopedPath } from "../lib/viewer/jobDisplayMap";
 import type { GcodeJob } from "../lib/cam/gcode";
 import type { GcodeSimMap } from "../lib/cam/gcodeSimMap";
 import { sampleGcodeSimMotion, type GcodeSimMotion } from "../lib/cam/gcodeSimTiming";
@@ -18,6 +18,7 @@ import { drawViewerGrid } from "../lib/viewer/gridCanvas";
 import type { GridStyle } from "../lib/viewer/gridStyle";
 import { toMm, type DisplayUnit } from "../lib/viewer/units";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
+import type { ViewerTool } from "./ViewerToolsIsland";
 
 function camChainsFingerprint(chains: EngraveChain[]): string {
   if (chains.length === 0) {
@@ -82,12 +83,21 @@ interface BoardViewerProps {
   gridStep: number;
   gridStyle?: GridStyle;
   flipHorizontal?: boolean;
+  /** Pan tool must be active for left-drag pan; wheel zoom is always enabled. */
+  viewerTool?: ViewerTool;
   onStatusChange?: (status: { cursor: { x: number; y: number } | null; zoom: number }) => void;
   onRegisterActions?: (actions: ViewerActions) => void;
 }
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
+
+const BOARD_SPACE_PAN = { x: 0, y: 0 };
+const BOARD_SPACE_SCALE = 1;
+/** Board-space padding so outward mill outlines are not clipped by the board box. */
+const CAM_BOARD_PAD_PX = 120;
+/** Extra canvas margin so stage-level machine overlays are not clipped at the edge. */
+const MACHINE_OVERLAY_PAD_PX = 28;
 
 export function BoardViewer({
   boardScene,
@@ -123,10 +133,12 @@ export function BoardViewer({
   gridStep,
   gridStyle = "lines",
   flipHorizontal = false,
+  viewerTool = "pan",
   onStatusChange,
   onRegisterActions,
 }: BoardViewerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const gridCanvasRef = useRef<HTMLCanvasElement>(null);
   const boardCanvasRef = useRef<HTMLCanvasElement>(null);
   const camCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -171,12 +183,16 @@ export function BoardViewer({
   const camSimDurationSecRef = useRef(camSimDurationSec);
   const camSimMotionRef = useRef(camSimMotion);
   const camJobRef = useRef(camJob);
+  const sourceUnitsRef = useRef(sourceUnits);
   const viewModeRef = useRef(viewMode);
   const flipHorizontalRef = useRef(flipHorizontal);
+  const viewerToolRef = useRef(viewerTool);
   const headMarkerRef = useRef(headMarkerSource);
   const workAreaRef = useRef(workAreaSource);
   const workZeroRef = useRef(workZeroSource);
   const camSimShowHeadRef = useRef(camSimShowHead);
+  /** Sim / burn head in source coords — drawn on the stage head layer (not clipped by board). */
+  const pathHeadRef = useRef<[number, number] | null>(null);
   viewBoxRef.current = viewBox;
   viewBoxMmRef.current = viewBoxMm;
   stepMmRef.current = stepMm;
@@ -199,8 +215,10 @@ export function BoardViewer({
   camSimDurationSecRef.current = camSimDurationSec;
   camSimMotionRef.current = camSimMotion;
   camJobRef.current = camJob;
+  sourceUnitsRef.current = sourceUnits;
   viewModeRef.current = viewMode;
   flipHorizontalRef.current = flipHorizontal;
+  viewerToolRef.current = viewerTool;
   headMarkerRef.current = headMarkerSource;
   workAreaRef.current = workAreaSource;
   workZeroRef.current = workZeroSource;
@@ -231,124 +249,99 @@ export function BoardViewer({
   const wasLiveExecutionActiveRef = useRef(false);
   const gcodeSegHintRef = useRef(0);
   const lastGcodeLineRef = useRef(-1);
+  const viewPassRef = useRef<"pan" | "full">("pan");
 
-  const applyView = useCallback(() => {
+  const syncContentTransform = useCallback(() => {
+    const content = contentRef.current;
+    if (!content) {
+      return;
+    }
+    const pan = panRef.current;
+    const totalScale = fitScaleRef.current * zoomRef.current;
+    content.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${totalScale})`;
+  }, []);
+
+  const redrawGridLayer = useCallback(() => {
     const stage = stageRef.current;
     const gridCanvas = gridCanvasRef.current;
-    const boardCanvas = boardCanvasRef.current;
-    const camCanvas = camCanvasRef.current;
-    if (!stage) {
+    if (!stage || !gridCanvas) {
       return;
     }
 
     const pan = panRef.current;
     const totalScale = fitScaleRef.current * zoomRef.current;
+    drawViewerGrid(
+      gridCanvas,
+      stage.clientWidth,
+      stage.clientHeight,
+      pan,
+      totalScale,
+      viewBoxMmRef.current,
+      stepMmRef.current,
+      flipHorizontalRef.current,
+      widthPxRef.current,
+      heightPxRef.current,
+      gridStyleRef.current,
+    );
+  }, []);
 
-    if (gridCanvas) {
-      drawViewerGrid(
-        gridCanvas,
-        stage.clientWidth,
-        stage.clientHeight,
-        pan,
-        totalScale,
-        viewBoxMmRef.current,
-        stepMmRef.current,
-        flipHorizontalRef.current,
-        widthPxRef.current,
-        heightPxRef.current,
-        gridStyleRef.current,
-      );
+  const redrawCamLayer = useCallback(() => {
+    const camCanvas = camCanvasRef.current;
+    if (!camCanvas) {
+      return;
     }
 
-    if (boardCanvas) {
-      const scene = boardSceneRef.current;
-      if (scene) {
-        drawBoard(boardCanvas, scene, {
-          cssWidth: stage.clientWidth,
-          cssHeight: stage.clientHeight,
-          boardWidthPx: widthPxRef.current,
-          boardHeightPx: heightPxRef.current,
-          pan,
-          totalScale,
-          viewMode: viewModeRef.current,
-          flipHorizontal: flipHorizontalRef.current,
-        });
-      } else {
-        const ctx = boardCanvas.getContext("2d");
-        if (ctx) {
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
-        }
+    const boardW = widthPxRef.current;
+    const boardH = heightPxRef.current;
+    const spotSource = camSpotDiameterSourceRef.current;
+    const chains = camChainsRef.current;
+    const cssScale = fitScaleRef.current * zoomRef.current;
+    const pad = CAM_BOARD_PAD_PX;
+    const camOptions = {
+      chains,
+      viewBox: viewBoxRef.current,
+      boardWidthPx: boardW,
+      boardHeightPx: boardH,
+      spotDiameterSource: spotSource ?? 0,
+      toolDiameterSource: camToolDiameterSourceRef.current,
+      viewMode: "top" as const,
+      flipHorizontal: flipHorizontalRef.current,
+      pan: { x: pad, y: pad },
+      totalScale: BOARD_SPACE_SCALE,
+      cssScale,
+      drillMode: camDrillModeRef.current,
+    };
+    const toolSource = camToolDiameterSourceRef.current;
+    const showCam =
+      chains.length > 0 &&
+      ((spotSource != null && spotSource > 0) || (toolSource != null && toolSource > 0));
+    const cssW = boardW + pad * 2;
+    const cssH = boardH + pad * 2;
+
+    if (showCam && isLiveBurnActive()) {
+      let pathIndex = pathIndexRef.current;
+      if (!pathIndex) {
+        pathIndex = buildEngravePathIndex(chains);
+        pathIndexRef.current = pathIndex;
       }
-    }
-
-    if (camCanvas) {
-      const spotSource = camSpotDiameterSourceRef.current;
-      const chains = camChainsRef.current;
-      const camOptions = {
-        chains,
-        viewBox: viewBoxRef.current,
-        boardWidthPx: widthPxRef.current,
-        boardHeightPx: heightPxRef.current,
-        spotDiameterSource: spotSource ?? 0,
-        toolDiameterSource: camToolDiameterSourceRef.current,
-        // Engrave chains already carry the bottom-side X-mirror (baked at plan
-        // time), so render them in the un-mirrored machine frame.
-        viewMode: "top" as const,
-        flipHorizontal: flipHorizontalRef.current,
-        pan,
-        totalScale,
-        drillMode: camDrillModeRef.current,
-      };
-      const toolSource = camToolDiameterSourceRef.current;
-      const showCam =
-        chains.length > 0 &&
-        ((spotSource != null && spotSource > 0) || (toolSource != null && toolSource > 0));
-      if (showCam && isLiveBurnActive()) {
-        let pathIndex = pathIndexRef.current;
-        if (!pathIndex) {
-          pathIndex = buildEngravePathIndex(chains);
-          pathIndexRef.current = pathIndex;
-        }
-        if (pathIndex) {
-          drawCamSimulation(
-            camCanvas,
-            stage.clientWidth,
-            stage.clientHeight,
-            camOptions,
-            pathIndex,
-            Math.max(0, Math.min(1, readLiveProgress())) * pathIndex.totalLength,
-            camSimShowHeadRef.current,
-          );
-          camCanvas.style.visibility = "visible";
-        } else {
-          const ctx = camCanvas.getContext("2d");
-          if (ctx) {
-            ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
-          }
-          camCanvas.style.visibility = "hidden";
-        }
-      } else if (showCam && camSimActiveRef.current) {
-        const pathIndex = pathIndexRef.current;
-        if (pathIndex) {
-          drawCamSimulation(
-            camCanvas,
-            stage.clientWidth,
-            stage.clientHeight,
-            camOptions,
-            pathIndex,
-            camSimProgressRef.current * pathIndex.totalLength,
-            camSimShowHeadRef.current,
-          );
-          camCanvas.style.visibility = "visible";
-        }
-      } else if (
-        showCam &&
-        camOverlayVisibleRef.current &&
-        !isLiveBurnActive() &&
-        readLiveProgress() <= 0
-      ) {
-        drawCamOverlay(camCanvas, stage.clientWidth, stage.clientHeight, camOptions);
+      if (pathIndex) {
+        const motion = camSimMotionRef.current;
+        const cutLenMm = motion ? gcodeSimCutLengthMm(motion) : 0;
+        const loopMm = camSimLengthMmRef.current;
+        const progress01 = Math.max(0, Math.min(1, readLiveProgress()));
+        const traveled =
+          cutLenMm > 1e-6
+            ? traveledOnLoopedPath(progress01 * cutLenMm, cutLenMm, loopMm, pathIndex.totalLength)
+            : progress01 * pathIndex.totalLength;
+        drawCamSimulation(
+          camCanvas,
+          cssW,
+          cssH,
+          camOptions,
+          pathIndex,
+          traveled,
+          false,
+        );
         camCanvas.style.visibility = "visible";
       } else {
         const ctx = camCanvas.getContext("2d");
@@ -357,61 +350,162 @@ export function BoardViewer({
         }
         camCanvas.style.visibility = "hidden";
       }
+      return;
     }
 
-    const headCanvas = headCanvasRef.current;
-    if (headCanvas) {
-      const marker = headMarkerRef.current;
-      const area = workAreaRef.current;
-      const zero = workZeroRef.current;
-      if (marker || area || zero) {
-        drawMachineOverlay(
-          headCanvas,
-          stage.clientWidth,
-          stage.clientHeight,
-          {
-            viewBox: viewBoxRef.current,
-            boardWidthPx: widthPxRef.current,
-            boardHeightPx: heightPxRef.current,
-            // The machine overlay lives in true machine space. The bottom-view
-            // X-mirror is a display aid for reading bottom copper and must not
-            // flip the bed/zero/head, so force the un-mirrored ("top") frame.
-            viewMode: "top",
-            flipHorizontal: flipHorizontalRef.current,
-            pan,
-            totalScale,
-          },
-          { workArea: area, workZero: zero, head: marker },
+    if (showCam && camSimActiveRef.current) {
+      const pathIndex = pathIndexRef.current;
+      if (pathIndex) {
+        drawCamSimulation(
+          camCanvas,
+          cssW,
+          cssH,
+          camOptions,
+          pathIndex,
+          camSimProgressRef.current * pathIndex.totalLength,
+          false,
         );
-        headCanvas.style.visibility = "visible";
-      } else {
-        const ctx = headCanvas.getContext("2d");
-        if (ctx) {
-          ctx.clearRect(0, 0, headCanvas.width, headCanvas.height);
-        }
-        headCanvas.style.visibility = "hidden";
+        camCanvas.style.visibility = "visible";
       }
+      return;
     }
+
+    if (showCam && camOverlayVisibleRef.current && !isLiveBurnActive() && readLiveProgress() <= 0) {
+      drawCamOverlay(camCanvas, cssW, cssH, camOptions);
+      camCanvas.style.visibility = "visible";
+      return;
+    }
+
+    const ctx = camCanvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
+    }
+    camCanvas.style.visibility = "hidden";
   }, [isLiveBurnActive, readLiveProgress]);
 
-  const applyCamFrame = useCallback(() => {
+  const redrawHeadLayer = useCallback(() => {
     const stage = stageRef.current;
+    const headCanvas = headCanvasRef.current;
+    if (!stage || !headCanvas) {
+      return;
+    }
+
+    const boardW = widthPxRef.current;
+    const boardH = heightPxRef.current;
+    const marker =
+      headMarkerRef.current ??
+      (camSimShowHeadRef.current ? pathHeadRef.current : null);
+    const area = workAreaRef.current;
+    const zero = workZeroRef.current;
+    const pan = panRef.current;
+    const totalScale = fitScaleRef.current * zoomRef.current;
+    const pad = MACHINE_OVERLAY_PAD_PX;
+
+    if (marker || area || zero) {
+      drawMachineOverlay(
+        headCanvas,
+        stage.clientWidth + pad * 2,
+        stage.clientHeight + pad * 2,
+        {
+          viewBox: viewBoxRef.current,
+          boardWidthPx: boardW,
+          boardHeightPx: boardH,
+          viewMode: "top",
+          flipHorizontal: flipHorizontalRef.current,
+          pan: { x: pan.x + pad, y: pan.y + pad },
+          totalScale,
+          cssScale: 1,
+          toolDiameterSource: camDrillModeRef.current
+            ? camToolDiameterSourceRef.current
+            : undefined,
+        },
+        { workArea: area, workZero: zero, head: marker },
+      );
+      headCanvas.style.visibility = "visible";
+      return;
+    }
+
+    const ctx = headCanvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, headCanvas.width, headCanvas.height);
+    }
+    headCanvas.style.visibility = "hidden";
+  }, []);
+
+  const redrawBoardLayer = useCallback(() => {
+    const boardCanvas = boardCanvasRef.current;
+    if (!boardCanvas) {
+      return;
+    }
+
+    const boardW = widthPxRef.current;
+    const boardH = heightPxRef.current;
+    const scene = boardSceneRef.current;
+    if (scene) {
+      drawBoard(boardCanvas, scene, {
+        cssWidth: boardW,
+        cssHeight: boardH,
+        boardWidthPx: boardW,
+        boardHeightPx: boardH,
+        pan: BOARD_SPACE_PAN,
+        totalScale: BOARD_SPACE_SCALE,
+        viewMode: viewModeRef.current,
+        flipHorizontal: flipHorizontalRef.current,
+      });
+      return;
+    }
+
+    const ctx = boardCanvas.getContext("2d");
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
+    }
+  }, []);
+
+  const applyPanView = useCallback(() => {
+    syncContentTransform();
+    redrawGridLayer();
+    redrawHeadLayer();
+  }, [syncContentTransform, redrawGridLayer, redrawHeadLayer]);
+
+  const applyFullView = useCallback(() => {
+    syncContentTransform();
+    redrawGridLayer();
+    redrawBoardLayer();
+    redrawCamLayer();
+    redrawHeadLayer();
+  }, [syncContentTransform, redrawGridLayer, redrawBoardLayer, redrawCamLayer, redrawHeadLayer]);
+
+  const applyFullViewRef = useRef(applyFullView);
+  applyFullViewRef.current = applyFullView;
+
+  const applyPanViewRef = useRef(applyPanView);
+  applyPanViewRef.current = applyPanView;
+
+  const applyCamFrame = useCallback(() => {
     const camCanvas = camCanvasRef.current;
-    if (!stage || !camCanvas || !camSimActiveRef.current) {
+    if (!camCanvas || !camSimActiveRef.current) {
       return;
     }
 
     const pathIndex = pathIndexRef.current;
     const spotSource = camSpotDiameterSourceRef.current;
+    const toolSource = camToolDiameterSourceRef.current;
     const chains = camChainsRef.current;
-    if (!pathIndex || spotSource == null || spotSource <= 0 || chains.length === 0) {
+    const hasTool =
+      (spotSource != null && spotSource > 0) || (toolSource != null && toolSource > 0);
+    if (!pathIndex || !hasTool || chains.length === 0) {
       return;
     }
 
+    const boardW = widthPxRef.current;
+    const boardH = heightPxRef.current;
     const progress = camSimProgressRef.current;
     const motion = camSimMotionRef.current;
     const job = camJobRef.current;
     const durationSec = camSimDurationSecRef.current;
+    const cssScale = fitScaleRef.current * zoomRef.current;
+    const pad = CAM_BOARD_PAD_PX;
 
     let traveled = progress * pathIndex.totalLength;
     let headOverride: [number, number] | null = null;
@@ -419,52 +513,84 @@ export function BoardViewer({
     if (motion && job && durationSec > 0) {
       const sample = sampleGcodeSimMotion(motion, progress * durationSec);
       const cutLenMm = gcodeSimCutLengthMm(motion);
+      const loopMm = camSimLengthMmRef.current;
       if (cutLenMm > 1e-6) {
-        traveled = (sample.cutDistMm / cutLenMm) * pathIndex.totalLength;
+        traveled = traveledOnLoopedPath(
+          sample.cutDistMm,
+          cutLenMm,
+          loopMm,
+          pathIndex.totalLength,
+        );
       }
-      headOverride = jobMmToDisplay(sample.xMm, sample.yMm, job, chains);
+      headOverride = jobMmToDisplay(sample.xMm, sample.yMm, job, chains, sourceUnitsRef.current);
+    } else {
+      const loopMm = camSimLengthMmRef.current;
+      if (loopMm > 1e-6 && durationSec > 0) {
+        const feed = camSimFeedRateRef.current;
+        const approxTotalCut = feed > 0 ? (feed / 60) * durationSec : loopMm;
+        traveled = traveledOnLoopedPath(
+          progress * approxTotalCut,
+          approxTotalCut,
+          loopMm,
+          pathIndex.totalLength,
+        );
+      }
     }
 
-    const pan = panRef.current;
-    const totalScale = fitScaleRef.current * zoomRef.current;
+    if (!headOverride) {
+      headOverride = pointAtDistance(pathIndex, traveled);
+    }
+    pathHeadRef.current = camSimShowHeadRef.current ? headOverride : null;
+
     drawCamSimulation(
       camCanvas,
-      stage.clientWidth,
-      stage.clientHeight,
+      boardW + pad * 2,
+      boardH + pad * 2,
       {
         chains,
         viewBox: viewBoxRef.current,
-        boardWidthPx: widthPxRef.current,
-        boardHeightPx: heightPxRef.current,
-        spotDiameterSource: spotSource,
-        toolDiameterSource: camToolDiameterSourceRef.current,
+        boardWidthPx: boardW,
+        boardHeightPx: boardH,
+        spotDiameterSource: spotSource ?? 0,
+        toolDiameterSource: toolSource,
         viewMode: "top" as const,
         flipHorizontal: flipHorizontalRef.current,
-        pan,
-        totalScale,
+        pan: { x: pad, y: pad },
+        totalScale: BOARD_SPACE_SCALE,
+        cssScale,
         drillMode: camDrillModeRef.current,
-        headOverride,
+        headOverride: null,
       },
       pathIndex,
       traveled,
-      camSimShowHeadRef.current,
+      false,
     );
     camCanvas.style.visibility = "visible";
-  }, []);
+    redrawHeadLayer();
+  }, [redrawHeadLayer]);
 
-  const scheduleViewUpdate = useCallback(() => {
+  const scheduleViewUpdate = useCallback((fullRedraw = false) => {
+    if (fullRedraw) {
+      viewPassRef.current = "full";
+    }
     if (viewRafRef.current != null) {
       return;
     }
     viewRafRef.current = requestAnimationFrame(() => {
       viewRafRef.current = null;
+      const pass = viewPassRef.current;
+      viewPassRef.current = "pan";
       try {
-        applyView();
+        if (pass === "full") {
+          applyFullViewRef.current();
+        } else {
+          applyPanViewRef.current();
+        }
       } catch (err) {
-        console.error("BoardViewer applyView failed:", err);
+        console.error("BoardViewer view update failed:", err);
       }
     });
-  }, [applyView]);
+  }, []);
 
   const scheduleStatusUpdate = useCallback((cursor: { x: number; y: number } | null) => {
     pendingCursorRef.current = cursor;
@@ -502,13 +628,23 @@ export function BoardViewer({
       y: (stage.clientHeight - heightPx * nextFit) / 2,
     };
 
-    applyView();
+    applyFullViewRef.current();
     scheduleStatusUpdate(pendingCursorRef.current);
-  }, [widthPx, heightPx, applyView, scheduleStatusUpdate]);
+  }, [widthPx, heightPx, scheduleStatusUpdate]);
+
+  const applyFitRef = useRef(applyFit);
+  applyFitRef.current = applyFit;
 
   useEffect(() => {
-    applyFit();
-  }, [widthPx, heightPx, applyFit]);
+    applyFitRef.current();
+  }, [widthPx, heightPx]);
+
+  useEffect(() => {
+    if (!boardScene) {
+      return;
+    }
+    applyFitRef.current();
+  }, [boardScene]);
 
   const resetCamSim = useCallback(() => {
     camSimProgressRef.current = 0;
@@ -522,11 +658,11 @@ export function BoardViewer({
 
   useEffect(() => {
     onRegisterActions?.({
-      fitView: applyFit,
-      resetView: applyFit,
+      fitView: () => applyFitRef.current(),
+      resetView: () => applyFitRef.current(),
       resetCamSim,
     });
-  }, [applyFit, resetCamSim, onRegisterActions]);
+  }, [resetCamSim, onRegisterActions]);
 
   useEffect(() => {
     if (camSimPlayingRef.current) {
@@ -552,7 +688,7 @@ export function BoardViewer({
         camChainsFingerprintRef.current = "";
       }
       wasLiveExecutionActiveRef.current = false;
-      scheduleViewUpdate();
+      scheduleViewUpdate(true);
       return;
     }
 
@@ -570,7 +706,7 @@ export function BoardViewer({
       resetCamSimulation(camCanvasRef.current);
     }
 
-    scheduleViewUpdate();
+    scheduleViewUpdate(true);
   }, [liveExecutionActive, camChains, scheduleViewUpdate]);
 
   useEffect(() => {
@@ -578,7 +714,7 @@ export function BoardViewer({
       return;
     }
     liveExecutionTickRef.current = () => {
-      scheduleViewUpdate();
+      applyCamFrame();
     };
     return () => {
       liveExecutionTickRef.current = null;
@@ -595,7 +731,7 @@ export function BoardViewer({
     let raf = 0;
     const pump = () => {
       try {
-        applyView();
+        applyCamFrame();
       } catch (err) {
         console.error("BoardViewer live pump failed:", err);
       }
@@ -611,7 +747,7 @@ export function BoardViewer({
 
     raf = requestAnimationFrame(pump);
     return () => cancelAnimationFrame(raf);
-  }, [liveExecutionActive, applyView, readLiveProgress]);
+  }, [liveExecutionActive, applyCamFrame, readLiveProgress]);
 
   useEffect(() => {
     if (camSimActive && camChains && camChains.length > 0) {
@@ -627,29 +763,43 @@ export function BoardViewer({
       camSimProgressRef.current = camSimProgress;
       gcodeSegHintRef.current = 0;
       lastGcodeLineRef.current = -1;
+    } else {
+      pathHeadRef.current = null;
+      redrawHeadLayer();
     }
-  }, [camSimActive]);
+  }, [camSimActive, redrawHeadLayer]);
 
   useEffect(() => {
-    applyView();
+    syncContentTransform();
+    redrawGridLayer();
+  }, [stepMm, gridStyle, syncContentTransform, redrawGridLayer]);
+
+  useEffect(() => {
+    redrawBoardLayer();
+  }, [boardScene, viewMode, flipHorizontal, viewBoxMm, redrawBoardLayer]);
+
+  useEffect(() => {
+    redrawCamLayer();
   }, [
-    boardScene,
-    viewBoxMm,
-    stepMm,
-    gridStyle,
-    flipHorizontal,
     camChains,
     camOverlayVisible,
     camSimActive,
-    liveExecutionActive,
     camSpotDiameterSource,
     camToolDiameterSource,
     camDrillMode,
+    liveExecutionActive,
+    redrawCamLayer,
+  ]);
+
+  useEffect(() => {
+    redrawHeadLayer();
+  }, [
     headMarkerSource,
     workAreaSource,
     workZeroSource,
-    viewMode,
-    applyView,
+    camToolDiameterSource,
+    camDrillMode,
+    redrawHeadLayer,
   ]);
 
   useEffect(() => {
@@ -735,26 +885,28 @@ export function BoardViewer({
     }
 
     const observer = new ResizeObserver(() => {
-      scheduleViewUpdate();
+      scheduleViewUpdate(true);
     });
     observer.observe(stage);
     return () => observer.disconnect();
   }, [scheduleViewUpdate]);
 
-  useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) {
-      return;
-    }
+  const endDrag = useCallback(() => {
+    draggingRef.current = false;
+    stageRef.current?.classList.remove("dragging");
+  }, []);
 
-    function onWheel(event: WheelEvent) {
-      event.preventDefault();
-      event.stopPropagation();
+  const zoomAtScreenPoint = useCallback(
+    (clientX: number, clientY: number, deltaY: number) => {
+      const stage = stageRef.current;
+      if (!stage) {
+        return;
+      }
 
-      const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
-      const rect = stage!.getBoundingClientRect();
-      const localX = event.clientX - rect.left;
-      const localY = event.clientY - rect.top;
+      const factor = deltaY < 0 ? 1.12 : 1 / 1.12;
+      const rect = stage.getBoundingClientRect();
+      const localX = clientX - rect.left;
+      const localY = clientY - rect.top;
       const fit = fitScaleRef.current;
       const prevZoom = zoomRef.current;
       const nextZoom = clampZoom(prevZoom * factor);
@@ -768,13 +920,30 @@ export function BoardViewer({
         y: localY - ((localY - pan.y) * nextTotal) / prevTotal,
       };
 
-      scheduleViewUpdate();
+      syncContentTransform();
+      // Keep the bed/zero locked to the board during zoom (CAM needs a full pass for strokes).
+      redrawHeadLayer();
+      scheduleViewUpdate(true);
       scheduleStatusUpdate(pendingCursorRef.current);
-    };
+    },
+    [scheduleViewUpdate, scheduleStatusUpdate, syncContentTransform, redrawHeadLayer],
+  );
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+
+    function onWheel(event: WheelEvent) {
+      event.preventDefault();
+      event.stopPropagation();
+      zoomAtScreenPoint(event.clientX, event.clientY, event.deltaY);
+    }
 
     stage.addEventListener("wheel", onWheel, { passive: false });
     return () => stage.removeEventListener("wheel", onWheel);
-  }, [scheduleViewUpdate, scheduleStatusUpdate]);
+  }, [zoomAtScreenPoint]);
 
   useEffect(() => {
     return () => {
@@ -788,7 +957,7 @@ export function BoardViewer({
   }, []);
 
   const handlePointerDown = useCallback((event: React.PointerEvent) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 && event.button !== 1) {
       return;
     }
     event.preventDefault();
@@ -831,16 +1000,33 @@ export function BoardViewer({
         x: start.panX + (event.clientX - start.x),
         y: start.panY + (event.clientY - start.y),
       };
+      syncContentTransform();
+      // Redraw bed/zero immediately so they stay locked to the CSS-transformed board.
+      redrawHeadLayer();
       scheduleViewUpdate();
     },
-    [scheduleViewUpdate, scheduleStatusUpdate],
+    [scheduleViewUpdate, scheduleStatusUpdate, syncContentTransform, redrawHeadLayer],
   );
 
-  const handlePointerUp = useCallback((event: React.PointerEvent) => {
-    event.currentTarget.releasePointerCapture(event.pointerId);
-    draggingRef.current = false;
-    stageRef.current?.classList.remove("dragging");
-  }, []);
+  const handlePointerUp = useCallback(
+    (event: React.PointerEvent) => {
+      if (draggingRef.current) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      endDrag();
+    },
+    [endDrag],
+  );
+
+  const handlePointerCancel = useCallback(
+    (event: React.PointerEvent) => {
+      if (draggingRef.current) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      endDrag();
+    },
+    [endDrag],
+  );
 
   const handlePointerLeave = useCallback(() => {
     scheduleStatusUpdate(null);
@@ -850,15 +1036,32 @@ export function BoardViewer({
     <section className="viewer-shell">
       <div
         ref={stageRef}
-        className="viewer-stage"
+        className="viewer-stage viewer-stage--pan"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
         onPointerLeave={handlePointerLeave}
       >
         <canvas ref={gridCanvasRef} className="viewer-stage-grid" aria-hidden />
-        <canvas ref={boardCanvasRef} className="viewer-stage-board" aria-hidden />
-        <canvas ref={camCanvasRef} className="viewer-stage-cam" aria-hidden />
+        <div
+          ref={contentRef}
+          className="viewer-stage-content"
+          style={{ width: widthPx, height: heightPx }}
+        >
+          <canvas ref={boardCanvasRef} className="viewer-stage-board" aria-hidden />
+          <canvas
+            ref={camCanvasRef}
+            className="viewer-stage-cam"
+            style={{
+              left: -CAM_BOARD_PAD_PX,
+              top: -CAM_BOARD_PAD_PX,
+              width: widthPx + CAM_BOARD_PAD_PX * 2,
+              height: heightPx + CAM_BOARD_PAD_PX * 2,
+            }}
+            aria-hidden
+          />
+        </div>
         <canvas ref={headCanvasRef} className="viewer-stage-head" aria-hidden />
       </div>
     </section>

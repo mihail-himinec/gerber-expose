@@ -4,6 +4,7 @@ import { type GcodeJob } from "../lib/cam/gcode";
 import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
 import {
   checkJobBounds,
+  isNotImplementedError,
   useMachineConnection,
   type MachineProfilesData,
   type MachineStreamProgress,
@@ -18,7 +19,7 @@ import type { MachineConsoleHandle } from "./MachineConsole";
 import { MachineJogPad } from "./MachineJogPad";
 import { MachineProfileBar } from "./MachineProfileBar";
 import { MachineProfileEditModal } from "./MachineProfileEditModal";
-import { MachineSettingsPanel } from "./MachineSettingsPanel";
+import { MachineSettingsModal } from "./MachineSettingsModal";
 import type { MachineTerminalBinding } from "./MachineTerminalDock";
 
 function formatAxisPos(pos?: [number, number, number]): string {
@@ -473,6 +474,19 @@ export function MachinePanel({
       )
     : null;
 
+  const handleJogCancel = useCallback(async () => {
+    if (!driver.capabilities.jogCancel || !driver.jogCancel) {
+      return;
+    }
+    try {
+      await driver.jogCancel();
+    } catch (err) {
+      if (!isNotImplementedError(err)) {
+        console.warn("Failed to cancel jog:", err);
+      }
+    }
+  }, [driver]);
+
   return (
     <div className="panel-pane">
       <div className="machine-pane__profiles">
@@ -502,6 +516,9 @@ export function MachinePanel({
           onEditProfile={() => setProfileEditOpen(true)}
           onDeleteProfile={() => void handleDeleteProfile()}
           onConnectClick={() => void handleConnectClick()}
+          settingsAvailable={driver.capabilities.firmwareSettings}
+          settingsDisabled={!connected || commandBusy}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
       </div>
 
@@ -513,6 +530,10 @@ export function MachinePanel({
         ) : null}
 
         {connecting ? <p className="machine-notice">{t("machine.connecting")}</p> : null}
+
+        {activeProfile.firmware === "moonraker" ? (
+          <p className="machine-notice machine-notice--warning">{t("machine.moonrakerNotImplemented")}</p>
+        ) : null}
 
         <div className="machine-actions">
           
@@ -595,15 +616,7 @@ export function MachinePanel({
               }
               await driver.jog({ x: dx, y: dy, z: dz }, feed);
             }}
-          onJogCancel={async () => {
-            if (driver.jogCancel) {
-              try {
-                await driver.jogCancel();
-              } catch (err) {
-                console.warn("Failed to cancel jog:", err);
-              }
-            }
-          }}
+          onJogCancel={handleJogCancel}
             onJogComplete={() => {
               void refreshStatus();
             }}
@@ -611,24 +624,16 @@ export function MachinePanel({
               void handleCommandError(err);
             }}
           />
-
-          {driver.capabilities.firmwareSettings ? (
-            <div className="machine-settings-block">
-              <button
-                type="button"
-                className={`machine-settings-toggle${settingsOpen ? " machine-settings-toggle--open" : ""}`}
-                onClick={() => setSettingsOpen((prev) => !prev)}
-                disabled={!connected || commandBusy}
-                aria-expanded={settingsOpen}
-              >
-                <span>{t("machine.sectionSettings")}</span>
-                <span>{settingsOpen ? t("machine.settingsHide") : t("machine.settingsShow")}</span>
-              </button>
-              {settingsOpen ? <MachineSettingsPanel driver={driver} disabled={machineDisabled} /> : null}
-            </div>
-          ) : null}
         </div>
       </div>
+
+      {settingsOpen ? (
+        <MachineSettingsModal
+          driver={driver}
+          disabled={machineDisabled}
+          onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
 
       <div className="panel-pane__footer">
         {connected && driver.capabilities.emergencyStop ? (
