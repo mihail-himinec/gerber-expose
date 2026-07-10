@@ -17,6 +17,15 @@ export interface EngravePathIndex {
   segments: IndexedEngraveSegment[];
 }
 
+export interface EngraveChainRange {
+  chainIndex: number;
+  kind: EngraveChain["kind"];
+  start: number;
+  end: number;
+  length: number;
+  chain: EngraveChain;
+}
+
 function isClosedRing(points: [number, number][]): boolean {
   if (points.length < 3) {
     return false;
@@ -66,6 +75,31 @@ export function buildEngravePathIndex(chains: EngraveChain[]): EngravePathIndex 
     start += segment.length;
   }
   return { totalLength: start, segments };
+}
+
+/** Per-chain distance ranges along the same index as `buildEngravePathIndex`. */
+export function buildEngraveChainRanges(chains: EngraveChain[]): EngraveChainRange[] {
+  const ranges: EngraveChainRange[] = [];
+  let start = 0;
+  chains.forEach((chain, chainIndex) => {
+    let length = 0;
+    for (const segment of iterEngraveSegments([chain])) {
+      length += segment.length;
+    }
+    if (length <= 1e-12) {
+      return;
+    }
+    ranges.push({
+      chainIndex,
+      kind: chain.kind,
+      start,
+      end: start + length,
+      length,
+      chain,
+    });
+    start += length;
+  });
+  return ranges;
 }
 
 export function engravePathLength(chains: EngraveChain[]): number {

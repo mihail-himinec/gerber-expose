@@ -1,6 +1,8 @@
 import type { EngraveChain } from "../cam/serpentine";
+import { loopPassProgress } from "./jobDisplayMap";
 
 import {
+  buildEngraveChainRanges,
   forEachEngraveRange,
   pointAtDistance,
   type EngravePathIndex,
@@ -17,6 +19,20 @@ const CAM_DRILL_RING_RGBA = "rgba(110, 210, 255, 1)";
 const CAM_MILL_PATH_RGBA = "rgba(86, 210, 255, 0.32)";
 /** Tool-center axis (not a second outline) — kept thin/dashed so the halo reads as the cutter. */
 const CAM_MILL_CENTER_RGBA = "rgba(210, 240, 255, 0.9)";
+
+/** Per Z-pass colors so stacked outline pecks stay distinguishable. */
+const MILL_PASS_PALETTE: { band: string; center: string }[] = [
+  { band: "rgba(86, 210, 255, 0.34)", center: "rgba(200, 240, 255, 0.95)" },
+  { band: "rgba(255, 170, 60, 0.36)", center: "rgba(255, 210, 120, 0.95)" },
+  { band: "rgba(110, 230, 150, 0.34)", center: "rgba(180, 255, 200, 0.95)" },
+  { band: "rgba(255, 120, 190, 0.34)", center: "rgba(255, 190, 220, 0.95)" },
+  { band: "rgba(170, 140, 255, 0.34)", center: "rgba(210, 195, 255, 0.95)" },
+  { band: "rgba(255, 110, 100, 0.34)", center: "rgba(255, 180, 170, 0.95)" },
+];
+
+function millPassStyle(passIndex: number): { band: string; center: string } {
+  return MILL_PASS_PALETTE[((passIndex % MILL_PASS_PALETTE.length) + MILL_PASS_PALETTE.length) % MILL_PASS_PALETTE.length];
+}
 const WORK_AREA_FILL_RGBA = "rgba(120, 180, 255, 0.04)";
 const WORK_AREA_RGBA = "rgba(140, 190, 255, 0.72)";
 const WORK_ZERO_RGBA = "rgba(100, 205, 255, 0.9)";
@@ -42,6 +58,13 @@ export interface CamCanvasDrawOptions {
   drillMode?: boolean;
   /** Override head position in source/display coords (G-code timed sim). */
   headOverride?: [number, number] | null;
+  /**
+   * Multi Z-pass sim: cumulative G1 XY cut (mm) vs one display-loop length.
+   * When set, completed laps stay on canvas in distinct colors.
+   */
+  simCutDistMm?: number;
+  simLoopLengthMm?: number;
+  simTotalCutMm?: number;
 }
 
 interface SimBurnState {
@@ -546,6 +569,10 @@ function strokeMillSegmentScreen(
   options: CamCanvasDrawOptions,
   bandPx: number,
   centerPx: number,
+  colors: { band: string; center: string } = {
+    band: CAM_MILL_PATH_RGBA,
+    center: CAM_MILL_CENTER_RGBA,
+  },
 ): void {
   const [sx0, sy0] = sourceToScreen(
     from[0],
@@ -576,7 +603,7 @@ function strokeMillSegmentScreen(
   ctx.beginPath();
   ctx.moveTo(sx0, sy0);
   ctx.lineTo(sx1, sy1);
-  ctx.strokeStyle = CAM_MILL_PATH_RGBA;
+  ctx.strokeStyle = colors.band;
   ctx.lineWidth = bandPx;
   ctx.setLineDash([]);
   ctx.stroke();
@@ -584,7 +611,7 @@ function strokeMillSegmentScreen(
   ctx.beginPath();
   ctx.moveTo(sx0, sy0);
   ctx.lineTo(sx1, sy1);
-  ctx.strokeStyle = CAM_MILL_CENTER_RGBA;
+  ctx.strokeStyle = colors.center;
   ctx.lineWidth = centerPx;
   ctx.setLineDash([
     screenStablePx(5, options.cssScale),
@@ -615,11 +642,128 @@ function drawMillRangeScreen(
   startDistance: number,
   endDistance: number,
   startHint: number,
+  colors?: { band: string; center: string },
 ): number {
   const { bandPx, centerPx } = millBandWidthScreen(options);
+  const style = colors ?? { band: CAM_MILL_PATH_RGBA, center: CAM_MILL_CENTER_RGBA };
   return forEachEngraveRange(pathIndex, startDistance, endDistance, startHint, (from, to) => {
-    strokeMillSegmentScreen(ctx, from, to, options, bandPx, centerPx);
+    strokeMillSegmentScreen(ctx, from, to, options, bandPx, centerPx, style);
   });
+}
+
+function isHoleJobChains(chains: EngraveChain[]): boolean {
+  const drawable = chains.filter((chain) => chain.points.length >= 2);
+  if (drawable.length === 0) {
+    return false;
+  }
+  if (drawable.some((chain) => chain.kind === "bore")) {
+    return true;
+  }
+  // Several separate closed paths → drill holes, not a board outline.
+  return drawable.length > 3;
+}
+
+/**
+ * Drill sim: advance hole-by-hole. Circle-milled holes may stack colored
+ * perimeter passes; plunge bores appear when that hole is reached.
+ */
+function drawHoleJobSimulation(
+  ctx: CanvasRenderingContext2D,
+  options: CamCanvasDrawOptions,
+  pathIndex: EngravePathIndex,
+  traveled: number,
+): void {
+  const ranges = buildEngraveChainRanges(options.chains);
+  if (ranges.length === 0 || !(pathIndex.totalLength > 0)) {
+    return;
+  }
+
+  const clampedTravel = Math.max(0, Math.min(traveled, pathIndex.totalLength));
+  const totalCut = options.simTotalCutMm ?? 0;
+  const cutDist = options.simCutDistMm ?? 0;
+  const pathLenMm = options.simLoopLengthMm ?? 0;
+
+  const pathRanges = ranges.filter((range) => range.kind !== "bore");
+  const pathLenTotal = pathRanges.reduce((sum, range) => sum + range.length, 0);
+  const useCut = totalCut > 1e-6 && pathLenTotal > 1e-9;
+
+  let pathCutCursor = 0;
+
+  for (const range of ranges) {
+    if (range.kind === "bore") {
+      if (clampedTravel > range.start + 1e-9) {
+        fillHoleScreen(ctx, range.chain, options);
+      }
+      continue;
+    }
+
+    const frac = range.length / pathLenTotal;
+    const holeCutBudget = useCut ? totalCut * frac : 0;
+    const holeLoopMm = pathLenMm > 1e-6 ? pathLenMm * (range.length / pathIndex.totalLength) : range.length;
+
+    let localCut = 0;
+    let active = false;
+    let done = false;
+
+    if (useCut && holeCutBudget > 1e-9) {
+      if (cutDist >= pathCutCursor + holeCutBudget - 1e-9) {
+        done = true;
+        localCut = holeCutBudget;
+      } else if (cutDist > pathCutCursor + 1e-9) {
+        active = true;
+        localCut = cutDist - pathCutCursor;
+      }
+      pathCutCursor += holeCutBudget;
+    } else {
+      if (clampedTravel >= range.end - 1e-9) {
+        done = true;
+      } else if (clampedTravel > range.start + 1e-9) {
+        active = true;
+      }
+    }
+
+    if (!done && !active) {
+      continue;
+    }
+
+    const multiPass = useCut && holeLoopMm > 1e-6 && holeCutBudget > holeLoopMm * 1.02;
+    if (multiPass) {
+      const pass = loopPassProgress(localCut, holeCutBudget, holeLoopMm, range.length);
+      for (let i = 0; i < pass.completedPasses; i += 1) {
+        drawMillRangeScreen(
+          ctx,
+          options,
+          pathIndex,
+          range.start,
+          range.end,
+          0,
+          millPassStyle(i),
+        );
+      }
+      if (pass.traveledInPass > 1e-9) {
+        drawMillRangeScreen(
+          ctx,
+          options,
+          pathIndex,
+          range.start,
+          range.start + pass.traveledInPass,
+          0,
+          millPassStyle(pass.completedPasses),
+        );
+      }
+      continue;
+    }
+
+    const localTravel = done
+      ? range.length
+      : useCut && holeCutBudget > 1e-9
+        ? Math.max(0, Math.min(1, localCut / holeCutBudget)) * range.length
+        : Math.max(0, Math.min(range.length, clampedTravel - range.start));
+
+    if (localTravel > 1e-9) {
+      drawMillRangeScreen(ctx, options, pathIndex, range.start, range.start + localTravel, 0);
+    }
+  }
 }
 
 /** Incremental simulation frame — appends burn in board space, composites with pan/zoom. */
@@ -646,13 +790,53 @@ export function drawCamSimulationFrame(
       return;
     }
 
-    for (const chain of options.chains) {
-      if (chain.kind === "path") {
-        continue;
+    const cutDist = options.simCutDistMm;
+    const loopMm = options.simLoopLengthMm;
+    const totalCut = options.simTotalCutMm;
+    const holeJob = isHoleJobChains(options.chains);
+    const outlineMultiPass =
+      !holeJob &&
+      cutDist != null &&
+      loopMm != null &&
+      totalCut != null &&
+      loopMm > 1e-6 &&
+      totalCut > loopMm * 1.02;
+
+    if (holeJob) {
+      drawHoleJobSimulation(ctx, options, pathIndex, clampedTravel);
+    } else if (outlineMultiPass) {
+      const pass = loopPassProgress(cutDist, totalCut, loopMm, pathIndex.totalLength);
+      for (let i = 0; i < pass.completedPasses; i += 1) {
+        drawMillRangeScreen(
+          ctx,
+          options,
+          pathIndex,
+          0,
+          pathIndex.totalLength,
+          0,
+          millPassStyle(i),
+        );
       }
-      fillHoleScreen(ctx, chain, options);
+      if (pass.traveledInPass > 1e-9) {
+        drawMillRangeScreen(
+          ctx,
+          options,
+          pathIndex,
+          0,
+          pass.traveledInPass,
+          0,
+          millPassStyle(pass.completedPasses),
+        );
+      }
+    } else {
+      for (const chain of options.chains) {
+        if (chain.kind === "path") {
+          continue;
+        }
+        fillHoleScreen(ctx, chain, options);
+      }
+      drawMillRangeScreen(ctx, options, pathIndex, 0, clampedTravel, 0);
     }
-    drawMillRangeScreen(ctx, options, pathIndex, 0, clampedTravel, 0);
 
     if (showLaserHead) {
       const head = options.headOverride ?? pointAtDistance(pathIndex, clampedTravel);

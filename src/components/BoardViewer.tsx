@@ -8,7 +8,7 @@ import { drawCamOverlay, drawMachineOverlay } from "../lib/viewer/camCanvas";
 import type { CamSimUiRefs } from "../lib/viewer/camSimUi";
 import { buildEngravePathIndex, pointAtDistance, type EngravePathIndex } from "../lib/viewer/camEngravePath";
 import { drawCamSimulation, resetCamSimulation } from "../lib/viewer/camSimulation";
-import { gcodeSimCutLengthMm, jobMmToDisplay, traveledOnLoopedPath } from "../lib/viewer/jobDisplayMap";
+import { gcodeSimCutLengthMm, jobMmToDisplay, loopPassProgress } from "../lib/viewer/jobDisplayMap";
 import type { GcodeJob } from "../lib/cam/gcode";
 import type { GcodeSimMap } from "../lib/cam/gcodeSimMap";
 import { sampleGcodeSimMotion, type GcodeSimMotion } from "../lib/cam/gcodeSimTiming";
@@ -329,15 +329,25 @@ export function BoardViewer({
         const cutLenMm = motion ? gcodeSimCutLengthMm(motion) : 0;
         const loopMm = camSimLengthMmRef.current;
         const progress01 = Math.max(0, Math.min(1, readLiveProgress()));
+        const chains = camChainsRef.current;
+        const holeJob =
+          chains.some((chain) => chain.kind === "bore") ||
+          chains.filter((chain) => chain.points.length >= 2).length > 3;
+        const cutDist = cutLenMm > 1e-6 ? progress01 * cutLenMm : 0;
         const traveled =
-          cutLenMm > 1e-6
-            ? traveledOnLoopedPath(progress01 * cutLenMm, cutLenMm, loopMm, pathIndex.totalLength)
-            : progress01 * pathIndex.totalLength;
+          holeJob || !(cutLenMm > 1e-6)
+            ? progress01 * pathIndex.totalLength
+            : loopPassProgress(cutDist, cutLenMm, loopMm, pathIndex.totalLength).traveledInPass;
         drawCamSimulation(
           camCanvas,
           cssW,
           cssH,
-          camOptions,
+          {
+            ...camOptions,
+            simCutDistMm: cutLenMm > 1e-6 ? cutDist : undefined,
+            simLoopLengthMm: cutLenMm > 1e-6 ? loopMm : undefined,
+            simTotalCutMm: cutLenMm > 1e-6 ? cutLenMm : undefined,
+          },
           pathIndex,
           traveled,
           false,
@@ -509,18 +519,32 @@ export function BoardViewer({
 
     let traveled = progress * pathIndex.totalLength;
     let headOverride: [number, number] | null = null;
+    let simCutDistMm: number | undefined;
+    let simLoopLengthMm: number | undefined;
+    let simTotalCutMm: number | undefined;
+
+    const holeJob =
+      chains.some((chain) => chain.kind === "bore") ||
+      chains.filter((chain) => chain.points.length >= 2).length > 3;
 
     if (motion && job && durationSec > 0) {
       const sample = sampleGcodeSimMotion(motion, progress * durationSec);
       const cutLenMm = gcodeSimCutLengthMm(motion);
       const loopMm = camSimLengthMmRef.current;
       if (cutLenMm > 1e-6) {
-        traveled = traveledOnLoopedPath(
-          sample.cutDistMm,
-          cutLenMm,
-          loopMm,
-          pathIndex.totalLength,
-        );
+        if (holeJob) {
+          // Linear through holes; per-hole perimeter passes are stacked in the drawer.
+          traveled = (sample.cutDistMm / cutLenMm) * pathIndex.totalLength;
+        } else {
+          const pass = loopPassProgress(sample.cutDistMm, cutLenMm, loopMm, pathIndex.totalLength);
+          traveled = pass.traveledInPass;
+        }
+        simCutDistMm = sample.cutDistMm;
+        simLoopLengthMm = loopMm;
+        simTotalCutMm = cutLenMm;
+      } else if (holeJob) {
+        // Plunge-only pecks have no XY cut — advance hole-by-hole on time.
+        traveled = progress * pathIndex.totalLength;
       }
       headOverride = jobMmToDisplay(sample.xMm, sample.yMm, job, chains, sourceUnitsRef.current);
     } else {
@@ -528,12 +552,19 @@ export function BoardViewer({
       if (loopMm > 1e-6 && durationSec > 0) {
         const feed = camSimFeedRateRef.current;
         const approxTotalCut = feed > 0 ? (feed / 60) * durationSec : loopMm;
-        traveled = traveledOnLoopedPath(
-          progress * approxTotalCut,
-          approxTotalCut,
-          loopMm,
-          pathIndex.totalLength,
-        );
+        const cutDist = progress * approxTotalCut;
+        if (holeJob) {
+          traveled = progress * pathIndex.totalLength;
+          simCutDistMm = cutDist;
+          simLoopLengthMm = loopMm;
+          simTotalCutMm = approxTotalCut;
+        } else {
+          const pass = loopPassProgress(cutDist, approxTotalCut, loopMm, pathIndex.totalLength);
+          traveled = pass.traveledInPass;
+          simCutDistMm = cutDist;
+          simLoopLengthMm = loopMm;
+          simTotalCutMm = approxTotalCut;
+        }
       }
     }
 
@@ -560,6 +591,9 @@ export function BoardViewer({
         cssScale,
         drillMode: camDrillModeRef.current,
         headOverride: null,
+        simCutDistMm,
+        simLoopLengthMm,
+        simTotalCutMm,
       },
       pathIndex,
       traveled,

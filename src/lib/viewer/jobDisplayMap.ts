@@ -75,38 +75,61 @@ export function gcodeSimCutLengthMm(motion: { keyframes: { cutDistMm: number }[]
   return last?.cutDistMm ?? 0;
 }
 
+export interface LoopPassProgress {
+  /** Fully finished XY laps (0-based count). */
+  completedPasses: number;
+  /** Distance along the display path within the current lap. */
+  traveledInPass: number;
+  /** Estimated total Z/XY pass count. */
+  passCount: number;
+  multiPass: boolean;
+}
+
 /**
- * Map cumulative cut distance onto one display loop.
- * Multi Z-pass jobs re-trace the same XY; preview paints each pass over the contour
- * instead of stretching all passes across a single lap.
+ * Split cumulative cut distance into completed laps + progress on the current lap.
+ * Multi Z-pass jobs re-trace the same XY; preview keeps prior laps and paints the
+ * active one on top (optionally in another color).
  */
-export function traveledOnLoopedPath(
+export function loopPassProgress(
   cutDistMm: number,
   totalCutMm: number,
   loopLengthMm: number,
   pathLength: number,
-): number {
+): LoopPassProgress {
   if (!(pathLength > 0)) {
-    return 0;
+    return { completedPasses: 0, traveledInPass: 0, passCount: 1, multiPass: false };
   }
 
   const multiPass = loopLengthMm > 1e-6 && totalCutMm > loopLengthMm * 1.02;
   if (!multiPass) {
-    if (!(totalCutMm > 1e-6)) {
-      return Math.max(0, Math.min(pathLength, cutDistMm));
-    }
-    return Math.max(0, Math.min(1, cutDistMm / totalCutMm)) * pathLength;
+    const traveled =
+      totalCutMm > 1e-6
+        ? Math.max(0, Math.min(1, cutDistMm / totalCutMm)) * pathLength
+        : Math.max(0, Math.min(pathLength, cutDistMm));
+    return {
+      completedPasses: 0,
+      traveledInPass: traveled,
+      passCount: 1,
+      multiPass: false,
+    };
   }
 
+  const passCount = Math.max(1, Math.round(totalCutMm / loopLengthMm));
   if (cutDistMm >= totalCutMm - 1e-9) {
-    return pathLength;
+    return {
+      completedPasses: passCount - 1,
+      traveledInPass: pathLength,
+      passCount,
+      multiPass: true,
+    };
   }
 
-  const into = cutDistMm % loopLengthMm;
-  // Exact pass boundary: `%` is 0 — treat as end of the completed lap.
-  if (into < 1e-9 && cutDistMm > 1e-9) {
-    return pathLength;
-  }
-
-  return (into / loopLengthMm) * pathLength;
+  const completedPasses = Math.min(passCount - 1, Math.floor(cutDistMm / loopLengthMm + 1e-12));
+  const into = cutDistMm - completedPasses * loopLengthMm;
+  return {
+    completedPasses,
+    traveledInPass: Math.max(0, Math.min(1, into / loopLengthMm)) * pathLength,
+    passCount,
+    multiPass: true,
+  };
 }
