@@ -307,6 +307,8 @@ export const ru = {
     settingsLoadError: "Не удалось прочитать настройки",
     settingsShow: "Показать",
     settingsHide: "Скрыть",
+    sectionTool: "Инструмент и Путь",
+    sectionOutput: "Лазер и Вывод",
     positionMpos: "MPos",
     positionWpos: "WPos",
     commandError: "Ошибка команды контроллера",

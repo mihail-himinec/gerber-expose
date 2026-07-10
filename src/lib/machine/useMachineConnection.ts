@@ -254,6 +254,9 @@ export function useMachineConnection(
             return;
           }
           unlisten = fn;
+        })
+        .catch((err) => {
+          console.warn("Failed to subscribe to machine lines:", err);
         });
     }
 
@@ -348,7 +351,11 @@ export function useMachineConnection(
   }, [driver, log, profile, t]);
 
   const disconnect = useCallback(async () => {
-    await driver.disconnect();
+    try {
+      await driver.disconnect();
+    } catch (err) {
+      console.warn("Failed to disconnect:", err);
+    }
     setConnected(false);
     setStatus(null);
     setProgress(null);
@@ -406,25 +413,47 @@ export function useMachineConnection(
     }
   }, [driver, handleCommandError, log, refreshStatus]);
 
+  const notifyStreamUi = useCallback((progress: MachineStreamProgress | null, streaming: boolean) => {
+    onStreamUiFrameRef.current?.(progress, streaming);
+  }, []);
+
   const frame = useCallback(
     async (job: GcodeJob) => {
       await runCommand(async () => {
         const frameGcode = buildFrameGcode(job.bounds, {
           dialect: dialectForFirmware(profile.firmware),
         });
-        setProgress({ sent: 0, total: countStreamLines(frameGcode), line: "" });
-        await driver.streamGcode(frameGcode, enqueueProgress);
+        const initialProgress: MachineStreamProgress = {
+          sent: 0,
+          total: countStreamLines(frameGcode),
+          line: "",
+        };
+        pendingProgressRef.current = initialProgress;
+        setProgress(initialProgress);
+        notifyStreamUi(initialProgress, true);
+        try {
+          await driver.streamGcode(frameGcode, enqueueProgress);
+        } finally {
+          notifyStreamUi(null, false);
+        }
       });
     },
-    [driver, enqueueProgress, profile.firmware, runCommand],
+    [driver, enqueueProgress, notifyStreamUi, profile.firmware, runCommand],
   );
 
   const runJob = useCallback(
     async (job: GcodeJob) => {
+      const initialProgress: MachineStreamProgress = {
+        sent: 0,
+        total: countStreamLines(job.gcode),
+        line: "",
+      };
       streamingRef.current = true;
       setStreaming(true);
       setPaused(false);
-      setProgress({ sent: 0, total: countStreamLines(job.gcode), line: "" });
+      pendingProgressRef.current = initialProgress;
+      setProgress(initialProgress);
+      notifyStreamUi(initialProgress, true);
       setCommandBusy(true);
       try {
         await driver.streamGcode(job.gcode, enqueueProgress);
@@ -436,10 +465,12 @@ export function useMachineConnection(
         setPaused(false);
         setProgress(null);
         setCommandBusy(false);
+        pendingProgressRef.current = null;
+        notifyStreamUi(null, false);
         flushStreamBuffers();
       }
     },
-    [driver, enqueueProgress, flushStreamBuffers, handleCommandError],
+    [driver, enqueueProgress, flushStreamBuffers, handleCommandError, notifyStreamUi],
   );
 
   const pauseResume = useCallback(async () => {

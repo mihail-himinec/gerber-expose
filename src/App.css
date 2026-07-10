@@ -1020,30 +1020,40 @@ select:focus-visible {
   display: none;
 }
 
-.right-panel {
+.left-panel {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
 }
 
-.right-panel__content {
-  flex: 1;
+.left-panel__layers {
+  flex: 0 0 40%;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-
-.right-panel__content--machine-only {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.right-panel__cam-column {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.left-panel__cam {
+  flex: 1;
   min-height: 0;
-  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+
+.left-panel__content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 
 .operation-mode-picker {
@@ -1094,29 +1104,15 @@ select:focus-visible {
   cursor: not-allowed;
 }
 
-.right-panel__cam {
+.left-panel__workspace {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.right-panel__workspace {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.right-panel__workspace[hidden] {
+.left-panel__workspace[hidden] {
   display: none;
-}
-
-.right-panel__machine-column {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .operation-workspace {
@@ -1146,6 +1142,39 @@ select:focus-visible {
   height: 100%;
   min-height: 0;
   animation: panel-pane-reveal 0.14s ease;
+}
+
+.panel-section {
+  border-top: 1px solid var(--border);
+}
+
+.panel-section__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.panel-section__toggle:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.panel-section__toggle svg {
+  color: var(--text-muted);
+}
+
+.panel-section__content {
+  padding-bottom: 0.5rem;
 }
 
 .panel-pane__body {
@@ -1895,6 +1924,14 @@ select:focus-visible {
 
 .dock-panel__body .layers-panel {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.left-panel__layers .layers-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .form-grid {

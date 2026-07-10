@@ -307,6 +307,8 @@ export const en: Messages = {
     settingsLoadError: "Failed to read settings",
     settingsShow: "Show",
     settingsHide: "Hide",
+    sectionTool: "Tool & Path",
+    sectionOutput: "Laser & Output",
     positionMpos: "MPos",
     positionWpos: "WPos",
     commandError: "Controller command failed",

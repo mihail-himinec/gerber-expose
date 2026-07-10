@@ -305,6 +305,8 @@ export interface Messages {
     settingsLoadError: string;
     settingsShow: string;
     settingsHide: string;
+    sectionTool: string;
+    sectionOutput: string;
     positionMpos: string;
     positionWpos: string;
     commandError: string;

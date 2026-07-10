@@ -177,6 +177,7 @@ function App() {
   const liveExecutionProgressRef = useRef(0);
   const liveExecutionStreamingRef = useRef(false);
   const liveExecutionTickRef = useRef<(() => void) | null>(null);
+  const [liveStreamUi, setLiveStreamUi] = useState(false);
 
   // ── Derived: active operation drives the shared viewer / simulation ─────────
   const activePreview = previews[activeOp];
@@ -214,6 +215,7 @@ function App() {
   const applyLiveExecutionProgress = useCallback(
     (progress: MachineStreamProgress | null, streaming: boolean) => {
       liveExecutionStreamingRef.current = streaming;
+      setLiveStreamUi((prev) => (prev === streaming ? prev : streaming));
       if (streaming && progress && progress.total > 0) {
         const map = gcodeSimMapRef.current;
         liveExecutionProgressRef.current = map
@@ -667,7 +669,8 @@ function App() {
   const camSimActive = simOpen && displayChains.length > 0;
   const liveRunActive =
     displayChains.length > 0 &&
-    (machineStatus.streaming ||
+    (liveStreamUi ||
+      machineStatus.streaming ||
       (machineStatus.progressTotal > 0 &&
         machineStatus.progressSent < machineStatus.progressTotal));
 
@@ -1117,22 +1120,42 @@ function App() {
         <div className="workspace">
           <ResizablePanel
             side="left"
-            title={t("panels.layers")}
-            defaultWidth={300}
+            title={t("panels.cam")}
+            defaultWidth={340}
             collapsed={leftPanelCollapsed}
           >
-            <LayerPanel
-              layers={project.readResult.layers}
-              visibleLayerIds={visibleLayerIds}
-              selectedLayerId={selectedLayerId}
-              exposureLayerId={previews[activeOp]?.layerId ?? null}
-              layerOpacities={layerOpacities}
-              onToggleVisibility={toggleLayerVisibility}
-              onShowAll={showAllLayers}
-              onHideAll={hideAllLayers}
-              onSelectLayer={selectLayer}
-              onOpacityChange={setLayerOpacity}
-            />
+            <div className="left-panel">
+              <div className="left-panel__layers">
+                <LayerPanel
+                  layers={project.readResult.layers}
+                  visibleLayerIds={visibleLayerIds}
+                  selectedLayerId={selectedLayerId}
+                  exposureLayerId={previews[activeOp]?.layerId ?? null}
+                  layerOpacities={layerOpacities}
+                  onToggleVisibility={toggleLayerVisibility}
+                  onShowAll={showAllLayers}
+                  onHideAll={hideAllLayers}
+                  onSelectLayer={selectLayer}
+                  onOpacityChange={setLayerOpacity}
+                />
+              </div>
+
+              <div className="left-panel__cam">
+                <OperationModePicker value={activeOp} onChange={setActiveOp} disabled={machineBusy} />
+                <div className="left-panel__content">
+                  {OPERATION_KINDS.map((op) => (
+                    <div
+                      key={op}
+                      className="left-panel__workspace"
+                      hidden={activeOp !== op}
+                      aria-hidden={activeOp !== op}
+                    >
+                      {renderWorkspace(op)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           </ResizablePanel>
 
           <section className="center-stage">
@@ -1224,48 +1247,26 @@ function App() {
 
           <ResizablePanel
             side="right"
-            title={t("panels.operation")}
-            defaultWidth={820}
-            maxWidth={1400}
+            title={t("panels.machine")}
+            defaultWidth={340}
             collapsed={rightPanelCollapsed}
           >
             <div className="right-panel">
-              <OperationModePicker value={activeOp} onChange={setActiveOp} disabled={machineBusy} />
-              <div className={`right-panel__content${machineBusy ? " right-panel__content--machine-only" : ""}`}>
-                {!machineBusy ? (
-                  <section className="right-panel__cam-column">
-                    <div className="right-panel__cam">
-                      {OPERATION_KINDS.map((op) => (
-                        <div
-                          key={op}
-                          className="right-panel__workspace"
-                          hidden={activeOp !== op}
-                          aria-hidden={activeOp !== op}
-                        >
-                          {renderWorkspace(op)}
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ) : null}
-                <section className="right-panel__machine-column">
-                  <MachinePanel
-                    profilesData={profilesData}
-                    onProfilesChange={persistProfiles}
-                    profileId={profilesData.assignments[activeOp]}
-                    onSelectProfile={(id) => assignProfile(activeOp, id)}
-                    job={previews[activeOp]?.job ?? null}
-                    panelActive
-                    consoleRef={machineConsoleRef}
-                    onTerminalBinding={handleTerminalBinding}
-                    onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
-                    onStreamUiFrame={(progress, streaming) =>
-                      handleStreamUiFrame(activeOp, progress, streaming)
-                    }
-                    sharedWarning={sharedProfileWarning}
-                  />
-                </section>
-              </div>
+              <MachinePanel
+                profilesData={profilesData}
+                onProfilesChange={persistProfiles}
+                profileId={profilesData.assignments[activeOp]}
+                onSelectProfile={(id) => assignProfile(activeOp, id)}
+                job={previews[activeOp]?.job ?? null}
+                panelActive
+                consoleRef={machineConsoleRef}
+                onTerminalBinding={handleTerminalBinding}
+                onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
+                onStreamUiFrame={(progress, streaming) =>
+                  handleStreamUiFrame(activeOp, progress, streaming)
+                }
+                sharedWarning={sharedProfileWarning}
+              />
             </div>
           </ResizablePanel>
         </div>

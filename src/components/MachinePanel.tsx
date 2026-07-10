@@ -595,11 +595,15 @@ export function MachinePanel({
               }
               await driver.jog({ x: dx, y: dy, z: dz }, feed);
             }}
-            onJogCancel={async () => {
-              if (driver.jogCancel) {
+          onJogCancel={async () => {
+            if (driver.jogCancel) {
+              try {
                 await driver.jogCancel();
+              } catch (err) {
+                console.warn("Failed to cancel jog:", err);
               }
-            }}
+            }
+          }}
             onJogComplete={() => {
               void refreshStatus();
             }}

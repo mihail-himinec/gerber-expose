@@ -19,6 +19,17 @@ import type { GridStyle } from "../lib/viewer/gridStyle";
 import { toMm, type DisplayUnit } from "../lib/viewer/units";
 import type { BoardViewMode } from "../lib/viewer/viewMode";
 
+function camChainsFingerprint(chains: EngraveChain[]): string {
+  if (chains.length === 0) {
+    return "";
+  }
+  let pointCount = 0;
+  for (const chain of chains) {
+    pointCount += chain.points.length;
+  }
+  return `${chains.length}:${pointCount}`;
+}
+
 export interface ViewerActions {
   fitView: () => void;
   resetView: () => void;
@@ -216,6 +227,7 @@ export function BoardViewer({
     );
   }, [readLiveProgress]);
   const pathIndexRef = useRef<EngravePathIndex | null>(null);
+  const camChainsFingerprintRef = useRef("");
   const wasLiveExecutionActiveRef = useRef(false);
   const gcodeSegHintRef = useRef(0);
   const lastGcodeLineRef = useRef(-1);
@@ -288,8 +300,10 @@ export function BoardViewer({
         totalScale,
         drillMode: camDrillModeRef.current,
       };
+      const toolSource = camToolDiameterSourceRef.current;
       const showCam =
-        spotSource != null && spotSource > 0 && chains.length > 0;
+        chains.length > 0 &&
+        ((spotSource != null && spotSource > 0) || (toolSource != null && toolSource > 0));
       if (showCam && isLiveBurnActive()) {
         let pathIndex = pathIndexRef.current;
         if (!pathIndex) {
@@ -444,7 +458,11 @@ export function BoardViewer({
     }
     viewRafRef.current = requestAnimationFrame(() => {
       viewRafRef.current = null;
-      applyView();
+      try {
+        applyView();
+      } catch (err) {
+        console.error("BoardViewer applyView failed:", err);
+      }
     });
   }, [applyView]);
 
@@ -531,6 +549,7 @@ export function BoardViewer({
       if (wasLiveExecutionActiveRef.current) {
         resetCamSimulation(camCanvasRef.current);
         pathIndexRef.current = null;
+        camChainsFingerprintRef.current = "";
       }
       wasLiveExecutionActiveRef.current = false;
       scheduleViewUpdate();
@@ -539,8 +558,13 @@ export function BoardViewer({
 
     const starting = !wasLiveExecutionActiveRef.current;
     wasLiveExecutionActiveRef.current = true;
-    pathIndexRef.current =
-      camChains && camChains.length > 0 ? buildEngravePathIndex(camChains) : null;
+
+    const fingerprint = camChainsFingerprint(camChains ?? []);
+    if (fingerprint !== camChainsFingerprintRef.current || !pathIndexRef.current) {
+      camChainsFingerprintRef.current = fingerprint;
+      pathIndexRef.current =
+        camChains && camChains.length > 0 ? buildEngravePathIndex(camChains) : null;
+    }
 
     if (starting && (liveExecutionProgressSourceRef.current?.current ?? 0) <= 0) {
       resetCamSimulation(camCanvasRef.current);
@@ -560,6 +584,34 @@ export function BoardViewer({
       liveExecutionTickRef.current = null;
     };
   }, [liveExecutionTickRef, scheduleViewUpdate]);
+
+  // Imperative live burn — progress lives in refs, so pump the canvas every frame
+  // while a run is active instead of relying on React re-renders alone.
+  useEffect(() => {
+    if (!liveExecutionActive) {
+      return;
+    }
+
+    let raf = 0;
+    const pump = () => {
+      try {
+        applyView();
+      } catch (err) {
+        console.error("BoardViewer live pump failed:", err);
+      }
+
+      if (
+        liveExecutionActiveRef.current ||
+        liveExecutionStreamingSourceRef.current?.current === true ||
+        readLiveProgress() > 0
+      ) {
+        raf = requestAnimationFrame(pump);
+      }
+    };
+
+    raf = requestAnimationFrame(pump);
+    return () => cancelAnimationFrame(raf);
+  }, [liveExecutionActive, applyView, readLiveProgress]);
 
   useEffect(() => {
     if (camSimActive && camChains && camChains.length > 0) {
