@@ -141,6 +141,61 @@ export function engraveProgressAtLineCount(map: GcodeSimMap, completedLines: num
   return startProgress + (endProgress - startProgress) * Math.min(1, Math.max(0, u));
 }
 
+/**
+ * Live job progress from streamed line acks (0–1). Used for laser, drill, and mill —
+ * G-code line order matches the controller, unlike G1-length-weighted sim progress.
+ */
+export function liveProgressAtLineCount(
+  _map: GcodeSimMap,
+  completedLines: number,
+  totalLines: number,
+): number {
+  if (completedLines <= 0 || totalLines <= 0) {
+    return 0;
+  }
+  return Math.min(1, completedLines / totalLines);
+}
+
+/** Work XY (mm) after executing the first `completedStreamLines` streamed lines. */
+export function jobMmAtStreamLine(
+  gcode: string,
+  completedStreamLines: number,
+): { xMm: number; yMm: number } | null {
+  if (completedStreamLines <= 0) {
+    return null;
+  }
+
+  let x = 0;
+  let y = 0;
+  let streamCount = 0;
+
+  for (const raw of gcode.split("\n")) {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0 || trimmed.startsWith(";")) {
+      continue;
+    }
+
+    streamCount += 1;
+    const upper = trimmed.toUpperCase();
+    if (upper.startsWith("G0") || upper.startsWith("G1")) {
+      const nx = parseCoord(upper, "X");
+      const ny = parseCoord(upper, "Y");
+      if (nx != null) {
+        x = nx;
+      }
+      if (ny != null) {
+        y = ny;
+      }
+    }
+
+    if (streamCount >= completedStreamLines) {
+      return { xMm: x, yMm: y };
+    }
+  }
+
+  return streamCount > 0 ? { xMm: x, yMm: y } : null;
+}
+
 export function gcodeLineKind(line: string): "setup" | "travel" | "engrave" | "laser" | "other" {
   const trimmed = line.trim().toUpperCase();
   if (trimmed.startsWith("G1")) {

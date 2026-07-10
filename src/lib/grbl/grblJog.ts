@@ -31,3 +31,6 @@ export function buildJogCommand(
 export const JOG_STEP_OPTIONS = [0.01, 0.1, 1, 10] as const;
 
 export const JOG_FEED_DEFAULT = 1000;
+
+/** Interval between repeated $J commands while a jog button is held. */
+export const JOG_REPEAT_MS = 120;

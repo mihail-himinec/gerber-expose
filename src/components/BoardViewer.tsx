@@ -11,6 +11,7 @@ import { drawCamSimulation, resetCamSimulation } from "../lib/viewer/camSimulati
 import { gcodeSimCutLengthMm, jobMmToDisplay, loopPassProgress } from "../lib/viewer/jobDisplayMap";
 import type { GcodeJob } from "../lib/cam/gcode";
 import type { GcodeSimMap } from "../lib/cam/gcodeSimMap";
+import { jobMmAtStreamLine } from "../lib/cam/gcodeSimMap";
 import { sampleGcodeSimMotion, type GcodeSimMotion } from "../lib/cam/gcodeSimTiming";
 import type { BoardScene } from "../lib/viewer/boardScene";
 import { drawBoard } from "../lib/viewer/boardRenderer";
@@ -49,6 +50,8 @@ interface BoardViewerProps {
   liveExecutionProgressRef?: MutableRefObject<number>;
   /** Set synchronously when GRBL streaming starts/stops (before React machine status). */
   liveExecutionStreamingRef?: MutableRefObject<boolean>;
+  /** Stream line ack count — used for drill/travel-only live head position. */
+  liveExecutionSentRef?: MutableRefObject<number>;
   liveExecutionTickRef?: MutableRefObject<(() => void) | null>;
   camSimPlaying?: boolean;
   camSimProgress?: number;
@@ -107,6 +110,7 @@ export function BoardViewer({
   liveExecutionActive = false,
   liveExecutionProgressRef,
   liveExecutionStreamingRef,
+  liveExecutionSentRef,
   liveExecutionTickRef,
   camSimPlaying = false,
   camSimProgress = 0,
@@ -175,6 +179,7 @@ export function BoardViewer({
   const liveExecutionActiveRef = useRef(liveExecutionActive);
   const liveExecutionProgressSourceRef = useRef(liveExecutionProgressRef);
   const liveExecutionStreamingSourceRef = useRef(liveExecutionStreamingRef);
+  const liveExecutionSentSourceRef = useRef(liveExecutionSentRef);
   const camSimPlayingRef = useRef(camSimPlaying);
   const camSimProgressRef = useRef(camSimProgress);
   const camSimSpeedRef = useRef(camSimSpeed);
@@ -208,6 +213,7 @@ export function BoardViewer({
   liveExecutionActiveRef.current = liveExecutionActive;
   liveExecutionProgressSourceRef.current = liveExecutionProgressRef;
   liveExecutionStreamingSourceRef.current = liveExecutionStreamingRef;
+  liveExecutionSentSourceRef.current = liveExecutionSentRef;
   camSimPlayingRef.current = camSimPlaying;
   camSimSpeedRef.current = camSimSpeed;
   camSimFeedRateRef.current = camSimFeedRate;
@@ -236,6 +242,34 @@ export function BoardViewer({
   const readLiveProgress = useCallback((): number => {
     return liveExecutionProgressSourceRef.current?.current ?? 0;
   }, []);
+
+  const resolveLiveHeadOverride = useCallback(
+    (
+      pathIndex: EngravePathIndex,
+      traveled: number,
+    ): [number, number] | null => {
+      const sent = liveExecutionSentSourceRef.current?.current ?? 0;
+      const job = camJobRef.current;
+      const chains = camChainsRef.current;
+      if (job && sent > 0) {
+        const pos = jobMmAtStreamLine(job.gcode, sent);
+        if (pos) {
+          const mapped = jobMmToDisplay(
+            pos.xMm,
+            pos.yMm,
+            job,
+            chains,
+            sourceUnitsRef.current,
+          );
+          if (mapped) {
+            return mapped;
+          }
+        }
+      }
+      return pointAtDistance(pathIndex, traveled);
+    },
+    [],
+  );
 
   const isLiveBurnActive = useCallback((): boolean => {
     return (
@@ -333,17 +367,22 @@ export function BoardViewer({
         const holeJob =
           chains.some((chain) => chain.kind === "bore") ||
           chains.filter((chain) => chain.points.length >= 2).length > 3;
+        const streamDriven = camDrillModeRef.current || holeJob;
         const cutDist = cutLenMm > 1e-6 ? progress01 * cutLenMm : 0;
-        const traveled =
-          holeJob || !(cutLenMm > 1e-6)
-            ? progress01 * pathIndex.totalLength
-            : loopPassProgress(cutDist, cutLenMm, loopMm, pathIndex.totalLength).traveledInPass;
+        const traveled = streamDriven
+          ? progress01 * pathIndex.totalLength
+          : cutLenMm > 1e-6
+            ? loopPassProgress(cutDist, cutLenMm, loopMm, pathIndex.totalLength).traveledInPass
+            : progress01 * pathIndex.totalLength;
+        const headOverride = resolveLiveHeadOverride(pathIndex, traveled);
+        pathHeadRef.current = camSimShowHeadRef.current ? headOverride : null;
         drawCamSimulation(
           camCanvas,
           cssW,
           cssH,
           {
             ...camOptions,
+            headOverride: headOverride ?? undefined,
             simCutDistMm: cutLenMm > 1e-6 ? cutDist : undefined,
             simLoopLengthMm: cutLenMm > 1e-6 ? loopMm : undefined,
             simTotalCutMm: cutLenMm > 1e-6 ? cutLenMm : undefined,
@@ -353,6 +392,7 @@ export function BoardViewer({
           false,
         );
         camCanvas.style.visibility = "visible";
+        redrawHeadLayerRef.current?.();
       } else {
         const ctx = camCanvas.getContext("2d");
         if (ctx) {
@@ -391,7 +431,12 @@ export function BoardViewer({
       ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
     }
     camCanvas.style.visibility = "hidden";
-  }, [isLiveBurnActive, readLiveProgress]);
+  }, [isLiveBurnActive, readLiveProgress, resolveLiveHeadOverride]);
+
+  const redrawCamLayerRef = useRef(redrawCamLayer);
+  redrawCamLayerRef.current = redrawCamLayer;
+
+  const redrawHeadLayerRef = useRef<(() => void) | null>(null);
 
   const redrawHeadLayer = useCallback(() => {
     const stage = stageRef.current;
@@ -403,7 +448,8 @@ export function BoardViewer({
     const boardW = widthPxRef.current;
     const boardH = heightPxRef.current;
     const marker =
-      headMarkerRef.current ??
+      (isLiveBurnActive() && pathHeadRef.current) ||
+      headMarkerRef.current ||
       (camSimShowHeadRef.current ? pathHeadRef.current : null);
     const area = workAreaRef.current;
     const zero = workZeroRef.current;
@@ -441,6 +487,8 @@ export function BoardViewer({
     }
     headCanvas.style.visibility = "hidden";
   }, []);
+
+  redrawHeadLayerRef.current = redrawHeadLayer;
 
   const redrawBoardLayer = useCallback(() => {
     const boardCanvas = boardCanvasRef.current;
@@ -748,15 +796,14 @@ export function BoardViewer({
       return;
     }
     liveExecutionTickRef.current = () => {
-      applyCamFrame();
+      redrawCamLayerRef.current();
     };
     return () => {
       liveExecutionTickRef.current = null;
     };
-  }, [liveExecutionTickRef, scheduleViewUpdate]);
+  }, [liveExecutionTickRef]);
 
-  // Imperative live burn — progress lives in refs, so pump the canvas every frame
-  // while a run is active instead of relying on React re-renders alone.
+  // Imperative live burn — progress lives in refs, so repaint CAM while streaming.
   useEffect(() => {
     if (!liveExecutionActive) {
       return;
@@ -764,24 +811,17 @@ export function BoardViewer({
 
     let raf = 0;
     const pump = () => {
-      try {
-        applyCamFrame();
-      } catch (err) {
-        console.error("BoardViewer live pump failed:", err);
-      }
-
-      if (
-        liveExecutionActiveRef.current ||
-        liveExecutionStreamingSourceRef.current?.current === true ||
-        readLiveProgress() > 0
-      ) {
+      if (liveExecutionStreamingSourceRef.current?.current === true) {
+        redrawCamLayerRef.current();
         raf = requestAnimationFrame(pump);
       }
     };
 
-    raf = requestAnimationFrame(pump);
+    if (liveExecutionStreamingSourceRef.current?.current === true) {
+      raf = requestAnimationFrame(pump);
+    }
     return () => cancelAnimationFrame(raf);
-  }, [liveExecutionActive, applyCamFrame, readLiveProgress]);
+  }, [liveExecutionActive]);
 
   useEffect(() => {
     if (camSimActive && camChains && camChains.length > 0) {

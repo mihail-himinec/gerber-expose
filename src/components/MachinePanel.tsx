@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { type GcodeJob } from "../lib/cam/gcode";
 import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
 import {
-  checkJobBounds,
   isNotImplementedError,
   useMachineConnection,
   type MachineProfilesData,
@@ -199,7 +198,7 @@ export function MachinePanel({
   onSelectProfile,
   job,
   onStatusChange,
-  sharedWarning,
+  sharedWarning: _sharedWarning,
   panelActive = true,
   consoleRef,
   onTerminalBinding,
@@ -436,31 +435,6 @@ export function MachinePanel({
       onTerminalBinding?.(null);
     };
   }, [panelActive, onTerminalBinding, machineDisabled]);
-
-  const boundsWarning = useMemo(
-    () =>
-      job
-        ? checkJobBounds(job.bounds, {
-            workWidthMm: activeProfile.workWidthMm,
-            workHeightMm: activeProfile.workHeightMm,
-          })
-        : null,
-    [job, activeProfile.workWidthMm, activeProfile.workHeightMm],
-  );
-
-  const boundsWarningText = boundsWarning
-    ? t(
-        boundsWarning.reason === "oversize"
-          ? "machine.boundsWarningOversize"
-          : "machine.boundsWarningOutside",
-        {
-          jobW: Math.round(boundsWarning.jobWidthMm),
-          jobH: Math.round(boundsWarning.jobHeightMm),
-          workW: boundsWarning.workWidthMm,
-          workH: boundsWarning.workHeightMm,
-        },
-      )
-    : null;
 
   const handleJogCancel = useCallback(async () => {
     if (!driver.capabilities.jogCancel || !driver.jogCancel) {

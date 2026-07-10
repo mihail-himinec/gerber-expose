@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
-import { JOG_FEED_DEFAULT, JOG_STEP_OPTIONS } from "../lib/grbl/grblJog";
+import { JOG_FEED_DEFAULT, JOG_REPEAT_MS, JOG_STEP_OPTIONS } from "../lib/grbl/grblJog";
 import { useI18n } from "../i18n";
 import { Field, Input } from "./ui/FormControls";
 

@@ -85,7 +85,7 @@ import {
 } from "./lib/viewer/units";
 import { DEFAULT_GRID_STYLE, type GridStyle } from "./lib/viewer/gridStyle";
 import { translateError, useI18n } from "./i18n";
-import { buildGcodeSimMap, engraveProgressAtLineCount, type GcodeSimMap } from "./lib/cam/gcodeSimMap";
+import { buildGcodeSimMap, liveProgressAtLineCount, type GcodeSimMap } from "./lib/cam/gcodeSimMap";
 import type { CamSimUiRefs } from "./lib/viewer/camSimUi";
 
 const EMPTY_CHAINS: EngraveChain[] = [];
@@ -181,6 +181,7 @@ function App() {
   const machineStatusFlushRef = useRef<number | null>(null);
   const liveExecutionProgressRef = useRef(0);
   const liveExecutionStreamingRef = useRef(false);
+  const liveExecutionSentRef = useRef(0);
   const liveExecutionTickRef = useRef<(() => void) | null>(null);
   const [liveStreamUi, setLiveStreamUi] = useState(false);
 
@@ -228,11 +229,13 @@ function App() {
       liveExecutionStreamingRef.current = streaming;
       setLiveStreamUi((prev) => (prev === streaming ? prev : streaming));
       if (streaming && progress && progress.total > 0) {
+        liveExecutionSentRef.current = progress.sent;
         const map = gcodeSimMapRef.current;
         liveExecutionProgressRef.current = map
-          ? engraveProgressAtLineCount(map, progress.sent)
+          ? liveProgressAtLineCount(map, progress.sent, progress.total)
           : Math.min(1, progress.sent / progress.total);
       } else if (!streaming) {
+        liveExecutionSentRef.current = 0;
         liveExecutionProgressRef.current = 0;
       }
       liveExecutionTickRef.current?.();
@@ -719,7 +722,8 @@ function App() {
 
     let head: [number, number] | null = null;
     if (liveRunActive) {
-      // Head is drawn on the live burn overlay (2D toolpath), not as a separate layer marker.
+      // Toolhead during live run is driven from streamed G-code in BoardViewer
+      // (wpos is not polled while commandBusy / streaming).
     }
     // Idle: only work-zero crosshair — do not park a cutter disc on the board corner.
 
@@ -1164,6 +1168,7 @@ function App() {
               liveExecutionActive={liveRunActive}
               liveExecutionProgressRef={liveExecutionProgressRef}
               liveExecutionStreamingRef={liveExecutionStreamingRef}
+              liveExecutionSentRef={liveExecutionSentRef}
               liveExecutionTickRef={liveExecutionTickRef}
               camSimPlaying={simPlaying}
               camSimProgress={simProgress}
