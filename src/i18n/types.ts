@@ -300,12 +300,18 @@ export interface Messages {
     jogTitle: string;
     jogStep: string;
     jogFeed: string;
+    jogHomeShort: string;
     jogXPlus: string;
     jogXMinus: string;
     jogYPlus: string;
     jogYMinus: string;
+    jogDiagNE: string;
+    jogDiagNW: string;
+    jogDiagSE: string;
+    jogDiagSW: string;
     jogZPlus: string;
     jogZMinus: string;
+    jogZStep: string;
     jogZAxis: string;
     settingsTitle: string;
     settingsLoad: string;

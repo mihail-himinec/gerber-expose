@@ -37,18 +37,6 @@ const ICON_PROPS = {
 } as const;
 
 const machineIcons = {
-  home: (
-    <svg {...ICON_PROPS}>
-      <path
-        d="M3.5 9.5 10 4l6.5 5.5M5.5 8.4V16h3v-3.6h3V16h3V8.4"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  ),
   setZero: (
     <svg {...ICON_PROPS}>
       <circle cx="10" cy="10" r="5.3" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -556,16 +544,7 @@ export function MachinePanel({
             ) : null}
           </div>
 
-          {driver.capabilities.homing || driver.capabilities.workZero ? (
-            <div className="machine-toolbar">
-              {driver.capabilities.homing ? (
-                <ToolButton
-                  label={t("machine.home")}
-                  icon={machineIcons.home}
-                  onClick={() => void handleHome()}
-                  disabled={machineDisabled || !driver.home}
-                />
-              ) : null}
+          <div className="machine-toolbar">
               {driver.capabilities.workZero ? (
                 <>
                   <ToolButton
@@ -580,9 +559,9 @@ export function MachinePanel({
                     onClick={() => void handleGoToZero()}
                     disabled={machineDisabled || !driver.goToZero}
                   />
+                  <span className="machine-toolbar__divider" />
                 </>
               ) : null}
-              <span className="machine-toolbar__divider" />
               {driver.capabilities.softReset ? (
                 <ToolButton
                   label={t("machine.reset")}
@@ -606,17 +585,18 @@ export function MachinePanel({
                 disabled={machineDisabled}
               />
             </div>
-          ) : null}
 
           <MachineJogPad
             disabled={machineDisabled || !driver.capabilities.jog}
+            homeEnabled={driver.capabilities.homing && Boolean(driver.home)}
+            onHome={handleHome}
             onJog={async (dx, dy, dz, feed) => {
               if (!driver.jog) {
                 return;
               }
               await driver.jog({ x: dx, y: dy, z: dz }, feed);
             }}
-          onJogCancel={handleJogCancel}
+            onJogCancel={handleJogCancel}
             onJogComplete={() => {
               void refreshStatus();
             }}
