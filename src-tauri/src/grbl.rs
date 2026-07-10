@@ -1,7 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -123,6 +123,8 @@ struct ConnectionSlot {
     abort_stream: Arc<AtomicBool>,
     pause_stream: Arc<AtomicBool>,
     streaming_active: Arc<AtomicBool>,
+    stream_sent: Arc<AtomicUsize>,
+    stream_total: Arc<AtomicUsize>,
     last_wco: Option<[f64; 3]>,
 }
 
@@ -164,6 +166,30 @@ pub struct StreamProgress {
     response: Option<String>,
 }
 
+/// Snapshot of an in-flight (or just-finished) G-code stream for UI reconnect.
+#[derive(Debug, Clone, Serialize)]
+pub struct StreamState {
+    streaming: bool,
+    paused: bool,
+    sent: usize,
+    total: usize,
+}
+
+#[tauri::command]
+pub fn grbl_get_stream_state(
+    handle: String,
+    state: State<'_, GrblState>,
+) -> Result<StreamState, String> {
+    let slot = state.get_slot(&handle)?;
+    let guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    Ok(StreamState {
+        streaming: guard.streaming_active.load(Ordering::SeqCst),
+        paused: guard.pause_stream.load(Ordering::SeqCst),
+        sent: guard.stream_sent.load(Ordering::SeqCst),
+        total: guard.stream_total.load(Ordering::SeqCst),
+    })
+}
+
 #[tauri::command]
 pub fn list_serial_ports() -> Result<Vec<String>, String> {
     available_ports()
@@ -196,6 +222,8 @@ pub fn grbl_connect(
             abort_stream: Arc::new(AtomicBool::new(false)),
             pause_stream: Arc::new(AtomicBool::new(false)),
             streaming_active: Arc::new(AtomicBool::new(false)),
+            stream_sent: Arc::new(AtomicUsize::new(0)),
+            stream_total: Arc::new(AtomicUsize::new(0)),
             last_wco: None,
         })),
     );
@@ -236,6 +264,8 @@ pub fn grbl_connect_tcp(
             abort_stream: Arc::new(AtomicBool::new(false)),
             pause_stream: Arc::new(AtomicBool::new(false)),
             streaming_active: Arc::new(AtomicBool::new(false)),
+            stream_sent: Arc::new(AtomicUsize::new(0)),
+            stream_total: Arc::new(AtomicUsize::new(0)),
             last_wco: None,
         })),
     );
@@ -319,15 +349,22 @@ pub async fn grbl_stream_gcode(
 ) -> Result<(), String> {
     let slot = state.get_slot(&handle)?;
 
-    let (abort, pause, streaming) = {
+    let (abort, pause, streaming, stream_sent, stream_total) = {
         let guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        if guard.streaming_active.load(Ordering::SeqCst) {
+            return Err("Stream already in progress".into());
+        }
         guard.abort_stream.store(false, Ordering::SeqCst);
         guard.pause_stream.store(false, Ordering::SeqCst);
         guard.streaming_active.store(true, Ordering::SeqCst);
+        guard.stream_sent.store(0, Ordering::SeqCst);
+        guard.stream_total.store(0, Ordering::SeqCst);
         (
             Arc::clone(&guard.abort_stream),
             Arc::clone(&guard.pause_stream),
             Arc::clone(&guard.streaming_active),
+            Arc::clone(&guard.stream_sent),
+            Arc::clone(&guard.stream_total),
         )
     };
 
@@ -339,10 +376,20 @@ pub async fn grbl_stream_gcode(
         .collect();
 
     let total = lines.len();
+    stream_total.store(total, Ordering::SeqCst);
     let handle_clone = handle.clone();
 
     spawn_blocking(move || {
-        let result = stream_lines(lines, total, &handle_clone, app, slot, abort, pause);
+        let result = stream_lines(
+            lines,
+            total,
+            &handle_clone,
+            app,
+            slot,
+            abort,
+            pause,
+            stream_sent,
+        );
         streaming.store(false, Ordering::SeqCst);
         result
     })
@@ -418,6 +465,7 @@ fn stream_lines(
     slot: Arc<Mutex<ConnectionSlot>>,
     abort: Arc<AtomicBool>,
     pause: Arc<AtomicBool>,
+    stream_sent: Arc<AtomicUsize>,
 ) -> Result<(), String> {
     const ACK_TIMEOUT: Duration = Duration::from_secs(10);
     // Cap progress events to ~20 Hz so a fast job cannot flood the IPC bridge.
@@ -486,6 +534,7 @@ fn stream_lines(
             if let Some((bytes, text)) = inflight.pop_front() {
                 buffered = buffered.saturating_sub(bytes);
                 completed += 1;
+                stream_sent.store(completed, Ordering::SeqCst);
                 // Throttle progress to ~20 Hz, but always emit the final line so
                 // the UI settles on 100%. Plain "ok" acks are never emitted as
                 // console lines (they are the bulk of the traffic).

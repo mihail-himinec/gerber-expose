@@ -6,6 +6,7 @@ import {
   grblConnect,
   grblConnectTcp,
   grblDisconnect,
+  grblGetStreamState,
   grblIsConnected,
   grblJogCancel,
   grblPauseStream,
@@ -18,6 +19,7 @@ import {
   grblUnlock,
   listSerialPorts,
   onGrblLine,
+  onGrblStreamProgress,
   type GrblStatus,
 } from "../../grbl/tauriGrbl";
 import type { MachineDriver } from "../driver";
@@ -182,6 +184,16 @@ export function createGrblDriver(handle: string): MachineDriver {
     async resumeStream() {
       assertTauri();
       await grblResumeStream(handle);
+    },
+
+    async getStreamState() {
+      assertTauri();
+      return grblGetStreamState(handle);
+    },
+
+    async subscribeStreamProgress(callback) {
+      assertTauri();
+      return onGrblStreamProgress(handle, callback);
     },
 
     async jog(delta, feedMmMin) {

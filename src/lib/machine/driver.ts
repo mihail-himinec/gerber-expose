@@ -4,6 +4,7 @@ import type {
   MachineJogDelta,
   MachineStatus,
   MachineStreamProgress,
+  MachineStreamState,
 } from "./types";
 
 /** Feature flags — UI hides controls a driver does not support. */
@@ -55,6 +56,12 @@ export interface MachineDriver {
   pauseStream?(): Promise<void>;
   /** Resume a feed-held stream. */
   resumeStream?(): Promise<void>;
+  /** In-flight stream counters — used to reattach the UI after a reload. */
+  getStreamState?(): Promise<MachineStreamState>;
+  /** Progress events for a stream started before this UI session. */
+  subscribeStreamProgress?(
+    callback: (progress: MachineStreamProgress) => void,
+  ): Promise<() => void>;
   jog?(delta: MachineJogDelta, feedMmMin: number): Promise<void>;
   jogCancel?(): Promise<void>;
   softReset?(): Promise<void>;

@@ -14,6 +14,13 @@ export interface StreamProgress {
   response?: string;
 }
 
+export interface StreamState {
+  streaming: boolean;
+  paused: boolean;
+  sent: number;
+  total: number;
+}
+
 export async function listSerialPorts(): Promise<string[]> {
   return invoke<string[]>("list_serial_ports");
 }
@@ -72,17 +79,28 @@ export async function grblQueryStatus(handle: string): Promise<GrblStatus> {
   return invoke<GrblStatus>("grbl_query_status", { handle });
 }
 
+export async function grblGetStreamState(handle: string): Promise<StreamState> {
+  return invoke<StreamState>("grbl_get_stream_state", { handle });
+}
+
+export async function onGrblStreamProgress(
+  handle: string,
+  callback: (progress: StreamProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<StreamProgress>(
+    `grbl-stream-progress:${sanitizeEventHandle(handle)}`,
+    (event) => {
+      callback(event.payload);
+    },
+  );
+}
+
 export async function grblStreamGcode(
   handle: string,
   gcode: string,
   onProgress: (progress: StreamProgress) => void,
 ): Promise<void> {
-  const unlisten = await listen<StreamProgress>(
-    `grbl-stream-progress:${sanitizeEventHandle(handle)}`,
-    (event) => {
-      onProgress(event.payload);
-    },
-  );
+  const unlisten = await onGrblStreamProgress(handle, onProgress);
 
   try {
     await invoke("grbl_stream_gcode", { handle, gcode });

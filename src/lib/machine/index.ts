@@ -37,4 +37,5 @@ export {
   type MachinePosition,
   type MachineStatus,
   type MachineStreamProgress,
+  type MachineStreamState,
 } from "./types";

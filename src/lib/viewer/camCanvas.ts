@@ -4,6 +4,7 @@ import { loopPassProgress } from "./jobDisplayMap";
 import {
   buildEngraveChainRanges,
   forEachEngraveRange,
+  nearestDistanceOnPath,
   pointAtDistance,
   type EngravePathIndex,
 } from "./camEngravePath";
@@ -666,6 +667,7 @@ function isHoleJobChains(chains: EngraveChain[]): boolean {
 /**
  * Drill sim: advance hole-by-hole. Circle-milled holes may stack colored
  * perimeter passes; plunge bores appear when that hole is reached.
+ * Within the active hole, current-pass paint follows the toolhead.
  */
 function drawHoleJobSimulation(
   ctx: CanvasRenderingContext2D,
@@ -682,10 +684,15 @@ function drawHoleJobSimulation(
   const totalCut = options.simTotalCutMm ?? 0;
   const cutDist = options.simCutDistMm ?? 0;
   const pathLenMm = options.simLoopLengthMm ?? 0;
+  const head = options.headOverride ?? null;
 
   const pathRanges = ranges.filter((range) => range.kind !== "bore");
   const pathLenTotal = pathRanges.reduce((sum, range) => sum + range.length, 0);
   const useCut = totalCut > 1e-6 && pathLenTotal > 1e-9;
+  const mmPerUnit =
+    pathLenMm > 1e-6 && pathIndex.totalLength > 1e-9
+      ? pathLenMm / pathIndex.totalLength
+      : 1;
 
   let pathCutCursor = 0;
 
@@ -699,7 +706,7 @@ function drawHoleJobSimulation(
 
     const frac = range.length / pathLenTotal;
     const holeCutBudget = useCut ? totalCut * frac : 0;
-    const holeLoopMm = pathLenMm > 1e-6 ? pathLenMm * (range.length / pathIndex.totalLength) : range.length;
+    const holeLoopMm = range.length * mmPerUnit;
 
     let localCut = 0;
     let active = false;
@@ -740,13 +747,22 @@ function drawHoleJobSimulation(
           millPassStyle(i),
         );
       }
-      if (pass.traveledInPass > 1e-9) {
+      let localTravel = pass.traveledInPass;
+      if (head && active) {
+        const along = nearestDistanceOnPath(pathIndex, head, range.start, range.end);
+        const pt = pointAtDistance(pathIndex, along);
+        if (pt && Math.hypot(head[0] - pt[0], head[1] - pt[1]) <= holeLoopMm * 0.08) {
+          // Exact lock to the tool — cutDist alone runs slightly ahead on helical moves.
+          localTravel = along - range.start;
+        }
+      }
+      if (localTravel > 1e-9) {
         drawMillRangeScreen(
           ctx,
           options,
           pathIndex,
           range.start,
-          range.start + pass.traveledInPass,
+          range.start + Math.min(range.length, localTravel),
           0,
           millPassStyle(pass.completedPasses),
         );
@@ -754,14 +770,29 @@ function drawHoleJobSimulation(
       continue;
     }
 
-    const localTravel = done
+    let localTravel = done
       ? range.length
       : useCut && holeCutBudget > 1e-9
         ? Math.max(0, Math.min(1, localCut / holeCutBudget)) * range.length
         : Math.max(0, Math.min(range.length, clampedTravel - range.start));
 
+    if (head && active) {
+      const along = nearestDistanceOnPath(pathIndex, head, range.start, range.end);
+      const pt = pointAtDistance(pathIndex, along);
+      if (pt && Math.hypot(head[0] - pt[0], head[1] - pt[1]) <= holeLoopMm * 0.08) {
+        localTravel = along - range.start;
+      }
+    }
+
     if (localTravel > 1e-9) {
-      drawMillRangeScreen(ctx, options, pathIndex, range.start, range.start + localTravel, 0);
+      drawMillRangeScreen(
+        ctx,
+        options,
+        pathIndex,
+        range.start,
+        range.start + Math.min(range.length, localTravel),
+        0,
+      );
     }
   }
 }

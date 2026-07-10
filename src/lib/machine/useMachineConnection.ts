@@ -97,6 +97,8 @@ export function useMachineConnection(
   const pendingProgressRef = useRef<MachineStreamProgress | null>(null);
   const flushHandleRef = useRef<number | null>(null);
   const streamingRef = useRef(false);
+  /** True while this session's `runJob` owns the stream (not a post-reload reattach). */
+  const runJobOwnsStreamRef = useRef(false);
   const panelActiveRef = useRef(panelActive);
 
   useEffect(() => {
@@ -106,6 +108,16 @@ export function useMachineConnection(
   useEffect(() => {
     panelActiveRef.current = panelActive;
   }, [panelActive]);
+
+  const clearStreamUi = useCallback(() => {
+    streamingRef.current = false;
+    setStreaming(false);
+    setPaused(false);
+    setProgress(null);
+    setCommandBusy(false);
+    pendingProgressRef.current = null;
+    onStreamUiFrameRef.current?.(null, false);
+  }, []);
 
   const flushStreamBuffers = useCallback(() => {
     flushHandleRef.current = null;
@@ -269,6 +281,109 @@ export function useMachineConnection(
   }, [driver, panelActive, enqueueConsoleLine]);
 
   useEffect(() => {
+    if (!panelActive || !connected || !driver.getStreamState) {
+      return;
+    }
+
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    let pollId: number | undefined;
+
+    const endReattachedStream = () => {
+      if (runJobOwnsStreamRef.current) {
+        return;
+      }
+      clearStreamUi();
+      if (pollId !== undefined) {
+        window.clearInterval(pollId);
+        pollId = undefined;
+      }
+      unlisten?.();
+      unlisten = undefined;
+    };
+
+    const attachIfStreaming = async () => {
+      // This session already drives the stream via `runJob` / `frame`.
+      if (runJobOwnsStreamRef.current) {
+        return;
+      }
+
+      let state;
+      try {
+        state = await driver.getStreamState!();
+      } catch {
+        return;
+      }
+      if (disposed || runJobOwnsStreamRef.current) {
+        return;
+      }
+      if (!state.streaming) {
+        return;
+      }
+
+      const initial: MachineStreamProgress = {
+        sent: state.sent,
+        total: state.total,
+        line: "",
+      };
+      streamingRef.current = true;
+      setStreaming(true);
+      setPaused(state.paused);
+      setCommandBusy(true);
+      pendingProgressRef.current = initial;
+      setProgress(initial);
+      onStreamUiFrameRef.current?.(initial, true);
+      log("stream: UI reconnected");
+
+      if (driver.subscribeStreamProgress) {
+        try {
+          unlisten = await driver.subscribeStreamProgress((next) => {
+            if (!disposed && !runJobOwnsStreamRef.current) {
+              enqueueProgress(next);
+            }
+          });
+        } catch (err) {
+          console.warn("Failed to subscribe to stream progress:", err);
+        }
+      }
+
+      pollId = window.setInterval(() => {
+        void (async () => {
+          if (disposed || runJobOwnsStreamRef.current) {
+            return;
+          }
+          try {
+            const snap = await driver.getStreamState!();
+            if (disposed || runJobOwnsStreamRef.current) {
+              return;
+            }
+            if (!snap.streaming) {
+              endReattachedStream();
+              return;
+            }
+            setPaused(snap.paused);
+            if (snap.total > 0) {
+              enqueueProgress({ sent: snap.sent, total: snap.total, line: "" });
+            }
+          } catch {
+            endReattachedStream();
+          }
+        })();
+      }, 500);
+    };
+
+    void attachIfStreaming();
+
+    return () => {
+      disposed = true;
+      if (pollId !== undefined) {
+        window.clearInterval(pollId);
+      }
+      unlisten?.();
+    };
+  }, [panelActive, connected, driver, clearStreamUi, enqueueProgress, log]);
+
+  useEffect(() => {
     if (profile.port) {
       setSelectedPort((current) => current || profile.port);
     }
@@ -407,13 +522,11 @@ export function useMachineConnection(
     } catch (err) {
       await handleCommandError(err);
     } finally {
-      streamingRef.current = false;
-      setStreaming(false);
-      setPaused(false);
-      setProgress(null);
+      runJobOwnsStreamRef.current = false;
+      clearStreamUi();
       await refreshStatus();
     }
-  }, [driver, handleCommandError, log, refreshStatus]);
+  }, [clearStreamUi, driver, handleCommandError, log, refreshStatus]);
 
   const notifyStreamUi = useCallback((progress: MachineStreamProgress | null, streaming: boolean) => {
     onStreamUiFrameRef.current?.(progress, streaming);
@@ -450,6 +563,7 @@ export function useMachineConnection(
         total: countStreamLines(job.gcode),
         line: "",
       };
+      runJobOwnsStreamRef.current = true;
       streamingRef.current = true;
       setStreaming(true);
       setPaused(false);
@@ -462,6 +576,7 @@ export function useMachineConnection(
       } catch (err) {
         await handleCommandError(err);
       } finally {
+        runJobOwnsStreamRef.current = false;
         streamingRef.current = false;
         setStreaming(false);
         setPaused(false);

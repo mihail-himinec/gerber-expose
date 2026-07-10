@@ -28,6 +28,14 @@ export interface MachineStreamProgress {
   response?: string;
 }
 
+/** Snapshot of an in-flight G-code stream (for UI reconnect after reload). */
+export interface MachineStreamState {
+  streaming: boolean;
+  paused: boolean;
+  sent: number;
+  total: number;
+}
+
 export interface MachineConnectOptions {
   /** USB / Bluetooth serial port name. */
   port?: string;

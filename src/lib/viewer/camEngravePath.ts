@@ -151,6 +151,55 @@ export function pointAtDistance(
   return lerpPoint(segment.from, segment.to, t);
 }
 
+/**
+ * Distance along the path (optionally within [rangeStart, rangeEnd]) of the
+ * closest point to `point` — keeps the burn trail locked to the toolhead.
+ */
+export function nearestDistanceOnPath(
+  index: EngravePathIndex,
+  point: [number, number],
+  rangeStart = 0,
+  rangeEnd = index.totalLength,
+): number {
+  if (index.segments.length === 0) {
+    return rangeStart;
+  }
+
+  const lo = Math.max(0, rangeStart);
+  const hi = Math.min(index.totalLength, rangeEnd);
+  let bestDist = Infinity;
+  let bestAlong = lo;
+
+  for (const segment of index.segments) {
+    if (segment.end < lo - 1e-12 || segment.start > hi + 1e-12) {
+      continue;
+    }
+    const [ax, ay] = segment.from;
+    const [bx, by] = segment.to;
+    const abx = bx - ax;
+    const aby = by - ay;
+    const lenSq = abx * abx + aby * aby;
+    let t = 0;
+    if (lenSq > 1e-24) {
+      t = ((point[0] - ax) * abx + (point[1] - ay) * aby) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+    }
+    const px = ax + abx * t;
+    const py = ay + aby * t;
+    const d = Math.hypot(point[0] - px, point[1] - py);
+    const along = segment.start + t * segment.length;
+    if (along < lo - 1e-9 || along > hi + 1e-9) {
+      continue;
+    }
+    if (d < bestDist) {
+      bestDist = d;
+      bestAlong = Math.max(lo, Math.min(hi, along));
+    }
+  }
+
+  return bestAlong;
+}
+
 export function forEachEngraveRange(
   index: EngravePathIndex,
   startDistance: number,

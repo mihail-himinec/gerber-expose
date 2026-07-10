@@ -19,6 +19,7 @@ pub fn run() {
             grbl::grbl_soft_reset,
             grbl::grbl_query_status,
             grbl::grbl_stream_gcode,
+            grbl::grbl_get_stream_state,
             grbl::grbl_abort_stream,
             grbl::grbl_pause_stream,
             grbl::grbl_resume_stream,

@@ -590,7 +590,7 @@ export function BoardViewer({
         totalScale: BOARD_SPACE_SCALE,
         cssScale,
         drillMode: camDrillModeRef.current,
-        headOverride: null,
+        headOverride,
         simCutDistMm,
         simLoopLengthMm,
         simTotalCutMm,
