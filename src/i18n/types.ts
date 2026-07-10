@@ -411,6 +411,7 @@ export interface Messages {
     categoryLaser: string;
     pcbFeatures: string;
     laserCalibration: string;
+    laserTraceCoupon: string;
   };
   errors: {
     loadGerber: string;

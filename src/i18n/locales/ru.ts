@@ -423,6 +423,7 @@ export const ru = {
     categoryLaser: "Лазер",
     pcbFeatures: "Геометрия PCB (дорожки, полигоны, отверстия)",
     laserCalibration: "Калибровка лазера (сетка, фокус, мощность)",
+    laserTraceCoupon: "Купон: ширина и зазор дорожек (28×34 мм)",
   },
   errors: {
     loadGerber: "Не удалось загрузить Gerber",

@@ -423,6 +423,7 @@ export const en: Messages = {
     categoryLaser: "Laser",
     pcbFeatures: "PCB geometry (traces, polygons, drills)",
     laserCalibration: "Laser calibration (grid, focus, power)",
+    laserTraceCoupon: "Trace width & gap coupon (28×34 mm)",
   },
   errors: {
     loadGerber: "Failed to load Gerber",

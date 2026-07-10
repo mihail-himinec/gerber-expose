@@ -1,4 +1,5 @@
 import { generateLaserTestPatternFiles } from "./laserTestPattern";
+import { generateLaserTraceCouponFiles } from "./laserTraceCoupon";
 import { generatePcbTestPatternFiles } from "./pcbTestPattern";
 
 export type PatternCategory = "pcb" | "laser";
@@ -23,6 +24,12 @@ export const BUILT_IN_PATTERNS: BuiltInPattern[] = [
     titleKey: "patterns.laserCalibration",
     category: "laser",
     generate: generateLaserTestPatternFiles,
+  },
+  {
+    id: "pattern:laser-trace-coupon",
+    titleKey: "patterns.laserTraceCoupon",
+    category: "laser",
+    generate: generateLaserTraceCouponFiles,
   },
 ];
 
