@@ -1029,6 +1029,7 @@ function App() {
         active={activeOp === op}
         simOpen={simOpen}
         camDisabled={machineBusy}
+        panelLayerId={selectedLayerId}
         onStartSim={handleStartSim}
         onPreview={handlePreview}
         onError={setError}

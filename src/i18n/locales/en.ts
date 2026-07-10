@@ -44,8 +44,10 @@ export const en: Messages = {
     recentTitle: "Recent projects",
     recentEmpty: "No recent projects yet",
     recentEmptyHint: "Projects you open will appear here",
+    sideTabs: "Recent and samples",
     layers: "{{count}} layers",
     sampleBadge: "Sample",
+    patternBadge: "Pattern",
     removeRecent: "Remove from list",
   },
   samples: {

@@ -82,6 +82,8 @@ interface OperationWorkspaceProps {
   active: boolean;
   simOpen: boolean;
   camDisabled?: boolean;
+  /** Layer highlighted in the layers panel — sync into the CAM select when compatible. */
+  panelLayerId?: string | null;
   onStartSim: () => void;
   onPreview: (snap: OperationPreviewSnapshot) => void;
   onError: (message: string | null) => void;
@@ -97,6 +99,7 @@ export function OperationWorkspace({
   active,
   simOpen,
   camDisabled = false,
+  panelLayerId = null,
   onStartSim,
   onPreview,
   onError,
@@ -247,6 +250,23 @@ export function OperationWorkspace({
       pickExposureLayerForViewChange(project.readResult.layers, current, viewMode),
     );
   }, [isMillOp, project, viewMode]);
+
+  // Layers panel click → CAM layer select (outline/drill/copper), when valid for this op.
+  // Only react to panelLayerId changes — not to viewMode-driven layerOptions churn.
+  const prevPanelLayerRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (prevPanelLayerRef.current === panelLayerId) {
+      return;
+    }
+    prevPanelLayerRef.current = panelLayerId;
+    if (!panelLayerId) {
+      return;
+    }
+    if (!layerOptions.some((layer) => layer.id === panelLayerId)) {
+      return;
+    }
+    setLayerId(panelLayerId);
+  }, [panelLayerId, layerOptions]);
 
   // Clear stale results when the selected layer changes.
   useEffect(() => {

@@ -48,8 +48,10 @@ export interface Messages {
     recentTitle: string;
     recentEmpty: string;
     recentEmptyHint: string;
+    sideTabs: string;
     layers: string;
     sampleBadge: string;
+    patternBadge: string;
     removeRecent: string;
   };
   samples: {

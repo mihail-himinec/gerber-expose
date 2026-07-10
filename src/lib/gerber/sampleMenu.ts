@@ -3,11 +3,15 @@ import type { MenuItem } from "../../components/ui/Menu";
 import { listBuiltInPatterns } from "../patterns";
 import type { SampleProject } from "./loadSamples";
 
-function sampleLabel(sample: SampleProject, t: TranslateFn): string {
+export function sampleDisplayName(sample: SampleProject, t: TranslateFn): string {
   if (sample.kind === "pattern") {
     return t(sample.title);
   }
   return sample.title;
+}
+
+function sampleLabel(sample: SampleProject, t: TranslateFn): string {
+  return sampleDisplayName(sample, t);
 }
 
 function patternMenuItems(

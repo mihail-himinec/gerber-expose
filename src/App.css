@@ -22,6 +22,7 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
   --font: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   color: var(--text);
   background: var(--bg-app);
   font-family: var(--font);
@@ -365,7 +366,7 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
   pointer-events: none;
@@ -1209,7 +1210,7 @@ select:focus-visible {
 }
 
 .cam-field__label {
-  font-size: 0.72rem;
+  font-size: 0.64rem;
   font-weight: 500;
   color: var(--text-muted);
   line-height: 1.2;
@@ -1217,7 +1218,7 @@ select:focus-visible {
 
 .cam-field__hint {
   margin: 0.35rem 0 0;
-  font-size: 0.72rem;
+  font-size: 0.64rem;
   line-height: 1.35;
   color: var(--text-muted);
 }
@@ -1292,7 +1293,7 @@ select:focus-visible {
   flex-direction: column;
   gap: 0.3rem;
   min-width: 0;
-  font-size: 0.72rem;
+  font-size: 0.64rem;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -1944,7 +1945,7 @@ select:focus-visible {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0.4rem 0.45rem 0.55rem;
+  padding: 0 0.45rem 0.55rem;
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
@@ -1965,13 +1966,10 @@ select:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  margin: 0 -0.1rem;
-  padding: 0.3rem 0.45rem;
-  background: linear-gradient(
-    to bottom,
-    var(--bg-panel) 65%,
-    rgba(20, 24, 32, 0.85) 100%
-  );
+  margin: 0 -0.45rem;
+  padding: 0.35rem 0.55rem 0.3rem;
+  background: var(--bg-panel);
+  box-shadow: 0 1px 0 var(--border);
 }
 
 .layer-group__label {
@@ -2316,7 +2314,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  font-size: 0.76rem;
+  font-size: 0.64rem;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -3525,7 +3523,7 @@ select:focus-visible {
 .machine-settings-modal__param {
   width: 4.5rem;
   color: var(--text-dim);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -3552,7 +3550,7 @@ select:focus-visible {
   background: var(--bg-input);
   color: var(--text);
   font: inherit;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
 }
@@ -3694,7 +3692,7 @@ select:focus-visible {
   padding: 0.75rem 1rem;
   max-height: 150px;
   overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   line-height: 1.5;
   color: #a8b4c8;
@@ -3853,7 +3851,7 @@ select:focus-visible {
   border-top: 1px solid var(--border);
   background: #e8eaef;
   color: #1a2030;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.2;
@@ -4056,18 +4054,57 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  padding: 1.25rem;
+  height: 24.5rem;
+  max-height: min(24.5rem, 70vh);
+  padding: 1rem 1.25rem 1.25rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-lg);
   background: rgba(0, 0, 0, 0.25);
   overflow: hidden;
 }
 
-.start-recents__title {
-  margin: 0;
-  font-size: 0.95rem;
+.start-side-tabs {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.2rem;
+  flex-shrink: 0;
+  padding: 0.15rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.start-side-tabs__btn {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.75rem;
+  border: none;
+  border-radius: calc(var(--radius-sm) - 1px);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.start-side-tabs__btn:hover {
+  color: var(--text);
+}
+
+.start-side-tabs__btn--active {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.start-side-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .start-recents__empty {
@@ -4091,6 +4128,106 @@ select:focus-visible {
   color: var(--text-dim);
 }
 
+.start-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 0.15rem;
+}
+
+.start-samples__group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.start-samples__group-label {
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.start-samples__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  gap: 0.55rem;
+}
+
+.sample-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.sample-card:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.sample-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sample-card__thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  overflow: hidden;
+}
+
+.sample-card__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sample-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.sample-card__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sample-card__meta {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
 .start-recents__grid {
   list-style: none;
   margin: 0;
@@ -4098,7 +4235,10 @@ select:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 0.85rem;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  align-content: start;
 }
 
 .start-recents__grid li {
@@ -4228,7 +4368,9 @@ select:focus-visible {
   }
 
   .start-recents {
-    min-height: 260px;
+    height: auto;
+    max-height: none;
+    min-height: 16rem;
   }
 }
 
@@ -4294,14 +4436,14 @@ select:focus-visible {
 }
 
 .ui-field__label {
-  font-size: 0.76rem;
+  font-size: 0.64rem;
   font-weight: 500;
   color: var(--text-muted);
 }
 
 .ui-field__hint {
   margin: 4px 0 0;
-  font-size: 0.72rem;
+  font-size: 0.64rem;
   line-height: 1.35;
   color: var(--text-muted);
 }
@@ -4325,6 +4467,7 @@ select:focus-visible {
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text);
+  font-family: var(--font-mono);
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -4341,7 +4484,6 @@ select:focus-visible {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.03);
   box-shadow: var(--shadow-sm);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -4517,12 +4659,6 @@ select:focus-visible {
   transform: none;
 }
 
-.start-link.ui-menu__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
 .ui-dropdown__option {
   display: block;
   width: 100%;
@@ -4531,7 +4667,7 @@ select:focus-visible {
   border-radius: 6px;
   background: transparent;
   color: var(--text);
-  font: inherit;
+  font-family: var(--font-mono);
   font-size: 0.84rem;
   text-align: left;
   cursor: pointer;
@@ -4541,7 +4677,6 @@ select:focus-visible {
 }
 
 .ui-dropdown--picker .ui-dropdown__option {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.75rem;
 }
 
