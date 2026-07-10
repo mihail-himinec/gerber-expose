@@ -9,8 +9,8 @@ import type { MachineTool } from "../machine/types";
 
 import type { DrillFitInfo, ExposurePlan } from "./exposure";
 import { jobOriginBoundsMm } from "./exposure";
-import { extractDrillHits, type DrillHit } from "./drillExtract";
-import { buildDrillGcodeFromHits, drillHitToCircleChain } from "./drillGcode";
+import { extractDrillHits, extractDrillHitsFromTrees, drillHitCenter, isDrillSlot, type DrillHit } from "./drillExtract";
+import { buildDrillGcodeFromHits, drillHitToCircleChain, drillHitToSlotChain } from "./drillGcode";
 import { buildMillDrillGcodeFromHits } from "./millDrillGcode";
 import type { ExposureGcodeSettings } from "./gcode";
 import type { HatchSegment } from "./hatch";
@@ -40,6 +40,8 @@ function hitsToMm(hits: DrillHit[], units: SourceUnits): DrillHit[] {
     x: sourceUnitsToMm(hit.x, units),
     y: sourceUnitsToMm(hit.y, units),
     r: sourceUnitsToMm(hit.r, units),
+    x2: hit.x2 != null ? sourceUnitsToMm(hit.x2, units) : undefined,
+    y2: hit.y2 != null ? sourceUnitsToMm(hit.y2, units) : undefined,
   }));
 }
 
@@ -64,12 +66,14 @@ function orderHitsNearestNeighbor(hits: DrillHit[]): {
 
   while (remaining.length > 0) {
     const last = ordered[ordered.length - 1];
+    const lastC = drillHitCenter(last);
     let bestIndex = 0;
     let bestDistance = Infinity;
 
     for (let i = 0; i < remaining.length; i += 1) {
       const hit = remaining[i];
-      const distance = Math.hypot(hit.x - last.x, hit.y - last.y);
+      const c = drillHitCenter(hit);
+      const distance = Math.hypot(c.x - lastC.x, c.y - lastC.y);
       if (distance < bestDistance) {
         bestDistance = distance;
         bestIndex = i;
@@ -77,12 +81,13 @@ function orderHitsNearestNeighbor(hits: DrillHit[]): {
     }
 
     const next = remaining.splice(bestIndex, 1)[0];
-    if (Math.hypot(next.x - last.x, next.y - last.y) >= 1e-6) {
+    const nextC = drillHitCenter(next);
+    if (Math.hypot(nextC.x - lastC.x, nextC.y - lastC.y) >= 1e-6) {
       travelSegments.push({
-        x1: last.x,
-        y1: last.y,
-        x2: next.x,
-        y2: next.y,
+        x1: lastC.x,
+        y1: lastC.y,
+        x2: nextC.x,
+        y2: nextC.y,
       });
     }
     ordered.push(next);
@@ -94,6 +99,9 @@ function orderHitsNearestNeighbor(hits: DrillHit[]): {
 /** Laser drill preview: a burned disc at each hole (kind=bore). */
 function laserPreviewChains(hits: DrillHit[], spotRadius: number): EngraveChain[] {
   return hits.map((hit) => {
+    if (isDrillSlot(hit)) {
+      return drillHitToSlotChain(hit);
+    }
     const chain =
       hit.r * 2 > spotRadius * 2.2
         ? drillHitToCircleChain(hit, 24)
@@ -108,9 +116,13 @@ function laserPreviewChains(hits: DrillHit[], spotRadius: number): EngraveChain[
  * - hole > tool → helical circle-milling: the tool-center circle of radius
  *   `holeR − toolR` (kind=path), stroked with the tool diameter so the swept
  *   ring reaches the hole edge.
+ * - slot (G85) → tool-center line along the slot (kind=path).
  */
 function millPreviewChains(hits: DrillHit[], toolRadius: number): EngraveChain[] {
   return hits.map((hit) => {
+    if (isDrillSlot(hit)) {
+      return { ...drillHitToSlotChain(hit), kind: "path" as const };
+    }
     if (hit.r > toolRadius + 1e-6) {
       const chain = drillHitToCircleChain({ ...hit, r: hit.r - toolRadius }, 32);
       return { ...chain, kind: "path" };
@@ -129,6 +141,9 @@ function computeDrillFit(hitsMm: DrillHit[], toolDiameterMm: number): DrillFitIn
   let milledCount = 0;
 
   for (const hit of hitsMm) {
+    if (isDrillSlot(hit)) {
+      continue;
+    }
     minR = Math.min(minR, hit.r);
     maxR = Math.max(maxR, hit.r);
     if (hit.r <= toolR + 1e-3) {
@@ -142,6 +157,9 @@ function computeDrillFit(hitsMm: DrillHit[], toolDiameterMm: number): DrillFitIn
 
   if (!Number.isFinite(minR)) {
     minR = 0;
+  }
+  if (!Number.isFinite(maxR)) {
+    maxR = 0;
   }
 
   return {
@@ -175,9 +193,19 @@ export function planDrillFromLayer(
     throw new Error("Слой не найден в plotResult");
   }
 
-  const rawHits = extractDrillHits(tree);
+  // Prefer the selected file; if it's empty (common for EasyEDA *Via*.DRL), use every
+  // drill layer — those purple holes on the board usually live in PTH_Through.
+  let rawHits = extractDrillHits(tree);
   if (rawHits.length === 0) {
-    throw new Error("Нет отверстий в drill-слое");
+    const drillTrees = layers
+      .filter((layer) => layer.type === "drill")
+      .map((layer) => plotResult.plotTreesById[layer.id]);
+    rawHits = extractDrillHitsFromTrees(drillTrees);
+  }
+  if (rawHits.length === 0) {
+    throw new Error(
+      "Нет отверстий в этом drill-слое (часто Via пустой — слоты/отверстия в PTH_Through)",
+    );
   }
 
   const spotMm = settings.spotDiameterMm ?? 0.1;

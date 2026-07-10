@@ -1,4 +1,5 @@
 import type { DrillHit } from "./drillExtract";
+import { isDrillSlot } from "./drillExtract";
 import type { ExposureGcodeSettings, GcodeJob, JobOrigin } from "./gcode";
 
 /** Spindle + Z peck-drill parameters for a mill/router profile. */
@@ -112,6 +113,36 @@ function helicalHole(
   return lines;
 }
 
+/** Slot (G85): pecked Z passes along the centerline. */
+function slotMill(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  safeZ: number,
+  depth: number,
+  peck: number,
+  plungeFeed: number,
+): string[] {
+  const lines: string[] = [];
+  const step = peck > 0 && peck < depth ? peck : depth;
+  let cut = 0;
+
+  lines.push(`G0 X${fmt(x1)} Y${fmt(y1)}`);
+  while (cut < depth - 1e-6) {
+    const next = Math.min(cut + step, depth);
+    if (cut > 0) {
+      lines.push(`G0 Z${fmt(-cut + 0.2)}`);
+      lines.push(`G0 X${fmt(x1)} Y${fmt(y1)}`);
+    }
+    lines.push(`G1 Z${fmt(-next)} F${plungeFeed}`);
+    lines.push(`G1 X${fmt(x2)} Y${fmt(y2)} F${plungeFeed}`);
+    lines.push(`G0 Z${fmt(safeZ)}`);
+    cut = next;
+  }
+  return lines;
+}
+
 /**
  * Mill/router drill job: spindle on, then per hole either a straight peck plunge
  * (hole ≤ tool) or a helical circle-mill (hole > tool). Rapids at safe height.
@@ -136,10 +167,17 @@ export function buildMillDrillGcodeFromHits(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const hit of hits) {
-    minX = Math.min(minX, hit.x - hit.r);
-    minY = Math.min(minY, hit.y - hit.r);
-    maxX = Math.max(maxX, hit.x + hit.r);
-    maxY = Math.max(maxY, hit.y + hit.r);
+    if (isDrillSlot(hit) && hit.x2 != null && hit.y2 != null) {
+      minX = Math.min(minX, hit.x - hit.r, hit.x2 - hit.r);
+      minY = Math.min(minY, hit.y - hit.r, hit.y2 - hit.r);
+      maxX = Math.max(maxX, hit.x + hit.r, hit.x2 + hit.r);
+      maxY = Math.max(maxY, hit.y + hit.r, hit.y2 + hit.r);
+    } else {
+      minX = Math.min(minX, hit.x - hit.r);
+      minY = Math.min(minY, hit.y - hit.r);
+      maxX = Math.max(maxX, hit.x + hit.r);
+      maxY = Math.max(maxY, hit.y + hit.r);
+    }
   }
   if (!Number.isFinite(minX)) {
     minX = minY = maxX = maxY = 0;
@@ -161,6 +199,22 @@ export function buildMillDrillGcodeFromHits(
   ];
 
   for (const hit of hits) {
+    if (isDrillSlot(hit) && hit.x2 != null && hit.y2 != null) {
+      lines.push(
+        ...slotMill(
+          hit.x + offsetX,
+          hit.y + offsetY,
+          hit.x2 + offsetX,
+          hit.y2 + offsetY,
+          safeZ,
+          depth,
+          peck,
+          plungeFeed,
+        ),
+      );
+      continue;
+    }
+
     const x = hit.x + offsetX;
     const y = hit.y + offsetY;
     // Hole fits the bit → straight peck drill. Wider → helical circle-mill to size.

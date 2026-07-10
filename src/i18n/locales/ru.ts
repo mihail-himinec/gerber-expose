@@ -426,7 +426,8 @@ export const ru = {
     samplesNotFound: "Примеры Gerber не найдены в samples/",
     layerNotFound: "Слой не найден в plotResult",
     noExposureLines: "Нет линий экспонирования — проверьте слой и параметры пятна/шага",
-    noDrillHits: "Нет отверстий в drill-слое",
+    noDrillHits:
+      "Нет отверстий в этом drill-слое (часто Via пустой — слоты/отверстия в PTH_Through)",
     noOutlineLoops: "Нет контура в outline-слое",
     outlineToolpathFailed: "Не удалось построить траекторию контура",
     downloadGcode: "Не удалось сохранить G-code",

@@ -40,7 +40,11 @@ const ERROR_MESSAGE_KEYS: Record<string, string> = {
     "errors.noExposureLines",
   "No exposure lines — check layer and spot/pitch settings": "errors.noExposureLines",
   "Нет отверстий в drill-слое": "errors.noDrillHits",
+  "Нет отверстий в этом drill-слое (часто Via пустой — слоты/отверстия в PTH_Through)":
+    "errors.noDrillHits",
   "No holes in drill layer": "errors.noDrillHits",
+  "No holes in this drill layer (Via files are often empty — slots/holes are in PTH_Through)":
+    "errors.noDrillHits",
   "Нет контура в outline-слое": "errors.noOutlineLoops",
   "No outline loops in outline layer": "errors.noOutlineLoops",
   "Не удалось построить траекторию контура": "errors.outlineToolpathFailed",

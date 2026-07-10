@@ -109,7 +109,9 @@ export function OperationWorkspace({
 
   const layerOptions = useMemo(
     () =>
-      isMillOp ? millLayers(project.readResult.layers) : exposableLayers(project.readResult.layers),
+      isMillOp
+        ? millLayers(project.readResult.layers, project.plotResult)
+        : exposableLayers(project.readResult.layers),
     [project, isMillOp],
   );
 

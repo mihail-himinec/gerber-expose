@@ -1,5 +1,8 @@
+import type { PlotResult } from "@tracespace/core";
+
 import type { BoardViewMode } from "../viewer/viewMode";
 import type { TranslateFn } from "../../i18n/types";
+import { extractDrillHits } from "../cam/drillExtract";
 import type { Layer } from "./types";
 
 /** Layers that can be hatched and sent to the laser (same CAM pipeline). */
@@ -18,6 +21,12 @@ export function isDrillLayer(layer: Layer): boolean {
   return layer.type === "drill";
 }
 
+/** True when the drill plot has at least one round hole or G85 slot. */
+export function drillLayerHasHits(plotResult: PlotResult, layerId: string): boolean {
+  const tree = plotResult.plotTreesById[layerId];
+  return tree != null && extractDrillHits(tree).length > 0;
+}
+
 export function isOutlineLayer(layer: Layer): boolean {
   return layer.type === "outline";
 }
@@ -31,11 +40,17 @@ export function outlineLayers(layers: Layer[]): Layer[] {
   return layers.filter(isOutlineLayer);
 }
 
-/** Drill + outline layers for the unified mill operation. */
-export function millLayers(layers: Layer[]): Layer[] {
+/** Drill + outline layers for the unified mill operation. Skips empty Via-style drills. */
+export function millLayers(layers: Layer[], plotResult?: PlotResult): Layer[] {
   const drills = layers.filter(isDrillLayer);
   const outlines = layers.filter(isOutlineLayer);
-  return [...drills, ...outlines];
+  const usableDrills =
+    plotResult != null
+      ? drills.filter((layer) => drillLayerHasHits(plotResult, layer.id))
+      : drills;
+  // If every drill file is empty, keep them listed so the user still sees the error context.
+  const drillOptions = usableDrills.length > 0 ? usableDrills : drills;
+  return [...drillOptions, ...outlines];
 }
 
 export function exposableLayers(layers: Layer[]): Layer[] {

@@ -4,6 +4,7 @@ import {
 } from "./gcode";
 import type { Point } from "./extractGeometry";
 import type { DrillHit } from "./drillExtract";
+import { isDrillSlot } from "./drillExtract";
 import { createLaserDialect } from "./laserDialect";
 import type { EngraveChain } from "./serpentine";
 
@@ -42,6 +43,37 @@ export function drillHitToCircleChain(hit: DrillHit, segments = 12): EngraveChai
   return { points };
 }
 
+/** Slot centerline (G85) for preview / routing. */
+export function drillHitToSlotChain(hit: DrillHit): EngraveChain {
+  if (!isDrillSlot(hit) || hit.x2 == null || hit.y2 == null) {
+    return drillHitToCircleChain(hit);
+  }
+  return {
+    points: [
+      [hit.x, hit.y],
+      [hit.x2, hit.y2],
+    ],
+    kind: "path",
+  };
+}
+
+function hitBounds(hit: DrillHit): { minX: number; minY: number; maxX: number; maxY: number } {
+  if (isDrillSlot(hit) && hit.x2 != null && hit.y2 != null) {
+    return {
+      minX: Math.min(hit.x, hit.x2) - hit.r,
+      minY: Math.min(hit.y, hit.y2) - hit.r,
+      maxX: Math.max(hit.x, hit.x2) + hit.r,
+      maxY: Math.max(hit.y, hit.y2) + hit.r,
+    };
+  }
+  return {
+    minX: hit.x - hit.r,
+    minY: hit.y - hit.r,
+    maxX: hit.x + hit.r,
+    maxY: hit.y + hit.r,
+  };
+}
+
 /**
  * Drill job G-code: rapid to each hit, dwell or small circle when hole > spot.
  * Hits must already be in mm and visit-ordered.
@@ -65,10 +97,11 @@ export function buildDrillGcodeFromHits(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const hit of hits) {
-    minX = Math.min(minX, hit.x - hit.r);
-    minY = Math.min(minY, hit.y - hit.r);
-    maxX = Math.max(maxX, hit.x + hit.r);
-    maxY = Math.max(maxY, hit.y + hit.r);
+    const b = hitBounds(hit);
+    minX = Math.min(minX, b.minX);
+    minY = Math.min(minY, b.minY);
+    maxX = Math.max(maxX, b.maxX);
+    maxY = Math.max(maxY, b.maxY);
   }
   if (!Number.isFinite(minX)) {
     minX = minY = maxX = maxY = 0;
@@ -98,6 +131,19 @@ export function buildDrillGcodeFromHits(
   };
 
   for (const hit of hits) {
+    if (isDrillSlot(hit) && hit.x2 != null && hit.y2 != null) {
+      const x1 = hit.x + offsetX;
+      const y1 = hit.y + offsetY;
+      const x2 = hit.x2 + offsetX;
+      const y2 = hit.y2 + offsetY;
+      lines.push(dialect.travel(x1, y1, feedWord(cfg.travelFeed)));
+      lines.push(...dialect.laserOn(power01));
+      segmentCount += 1;
+      lines.push(dialect.engrave(x2, y2, feedWord(cfg.feedRate), null));
+      lines.push(...dialect.laserOff());
+      continue;
+    }
+
     const x = hit.x + offsetX;
     const y = hit.y + offsetY;
     lines.push(dialect.travel(x, y, feedWord(cfg.travelFeed)));

@@ -426,7 +426,8 @@ export const en: Messages = {
     samplesNotFound: "Gerber samples not found in samples/",
     layerNotFound: "Layer not found in plotResult",
     noExposureLines: "No exposure lines — check layer and spot/pitch settings",
-    noDrillHits: "No holes in drill layer",
+    noDrillHits:
+      "No holes in this drill layer (Via files are often empty — slots/holes are in PTH_Through)",
     noOutlineLoops: "No outline loops in outline layer",
     outlineToolpathFailed: "Failed to build outline toolpath",
     downloadGcode: "Failed to save G-code",
