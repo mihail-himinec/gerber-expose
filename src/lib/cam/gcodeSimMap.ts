@@ -2,6 +2,11 @@ export interface GcodeSimMap {
   lines: string[];
   /** Raw `lines` index for each streamed line (matches GRBL stream filter). */
   streamLineSourceIndices: number[];
+  /**
+   * Work XY after each streamed line (1-based index = array index + 1).
+   * Built once with the map so live head lookup is O(1).
+   */
+  streamLinePositions: ReadonlyArray<{ xMm: number; yMm: number }>;
   engraveLineIndices: ReadonlySet<number>;
   firstEngraveLine: number;
   lastEngraveLine: number;
@@ -19,40 +24,39 @@ function parseCoord(line: string, axis: "X" | "Y"): number | null {
 export function buildGcodeSimMap(gcode: string): GcodeSimMap {
   const lines = gcode.split("\n");
   const streamLineSourceIndices: number[] = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const trimmed = lines[i].trim();
-    if (trimmed.length > 0 && !trimmed.startsWith(";")) {
-      streamLineSourceIndices.push(i);
-    }
-  }
+  const streamLinePositions: { xMm: number; yMm: number }[] = [];
+  const engraveSegments: Array<{ lineIndex: number; length: number }> = [];
 
   let x = 0;
   let y = 0;
   let totalEngrave = 0;
-  const engraveSegments: Array<{ lineIndex: number; length: number }> = [];
 
   for (let i = 0; i < lines.length; i += 1) {
-    const trimmed = lines[i].trim().toUpperCase();
-    if (!trimmed.startsWith("G0") && !trimmed.startsWith("G1")) {
+    const trimmed = lines[i].trim();
+    if (trimmed.length === 0 || trimmed.startsWith(";")) {
       continue;
     }
 
-    const nx = parseCoord(trimmed, "X");
-    const ny = parseCoord(trimmed, "Y");
-    if (nx == null || ny == null) {
-      continue;
-    }
+    streamLineSourceIndices.push(i);
+    const upper = trimmed.toUpperCase();
+    if (upper.startsWith("G0") || upper.startsWith("G1")) {
+      const nx = parseCoord(upper, "X");
+      const ny = parseCoord(upper, "Y");
+      const nextX = nx ?? x;
+      const nextY = ny ?? y;
 
-    if (trimmed.startsWith("G1")) {
-      const length = Math.hypot(nx - x, ny - y);
-      if (length > 0) {
-        engraveSegments.push({ lineIndex: i, length });
-        totalEngrave += length;
+      if (upper.startsWith("G1")) {
+        const length = Math.hypot(nextX - x, nextY - y);
+        if (length > 0) {
+          engraveSegments.push({ lineIndex: i, length });
+          totalEngrave += length;
+        }
       }
-    }
 
-    x = nx;
-    y = ny;
+      x = nextX;
+      y = nextY;
+    }
+    streamLinePositions.push({ xMm: x, yMm: y });
   }
 
   const engraveLineIndices = new Set(engraveSegments.map((segment) => segment.lineIndex));
@@ -94,6 +98,7 @@ export function buildGcodeSimMap(gcode: string): GcodeSimMap {
   return {
     lines,
     streamLineSourceIndices,
+    streamLinePositions,
     engraveLineIndices,
     firstEngraveLine,
     lastEngraveLine,
@@ -103,7 +108,13 @@ export function buildGcodeSimMap(gcode: string): GcodeSimMap {
   };
 }
 
-/** Burn-trail progress (0–1) once `completedLines` G-code lines have been acknowledged. */
+/**
+ * Burn-trail progress (0–1) once `completedLines` stream lines have been acknowledged.
+ *
+ * Credits each G1 fully as soon as that line (or any later line before the next G1)
+ * is acked. Hatch jobs insert M3/G0 between scanlines — diluting progress across
+ * those lines made the red trail lag behind the toolhead at the end of each G1.
+ */
 export function engraveProgressAtLineCount(map: GcodeSimMap, completedLines: number): number {
   if (completedLines <= 0 || map.segmentLineIndices.length === 0) {
     return 0;
@@ -121,29 +132,22 @@ export function engraveProgressAtLineCount(map: GcodeSimMap, completedLines: num
     return 1;
   }
 
-  let seg = 0;
+  let seg = -1;
   for (let i = map.segmentLineIndices.length - 1; i >= 0; i -= 1) {
     if (map.segmentLineIndices[i] <= lineIndex) {
       seg = i;
       break;
     }
   }
-
-  const segLine = map.segmentLineIndices[seg];
-  const endProgress = map.segmentProgressEnds[seg];
-  const startProgress = seg > 0 ? map.segmentProgressEnds[seg - 1] : 0;
-  const nextLine =
-    seg + 1 < map.segmentLineIndices.length
-      ? map.segmentLineIndices[seg + 1]
-      : map.lastEngraveLine + 1;
-  const span = Math.max(1, nextLine - segLine);
-  const u = (lineIndex - segLine + 1) / span;
-  return startProgress + (endProgress - startProgress) * Math.min(1, Math.max(0, u));
+  if (seg < 0) {
+    return 0;
+  }
+  return map.segmentProgressEnds[seg];
 }
 
 /**
- * Live job progress from streamed line acks (0–1). Used for laser, drill, and mill —
- * G-code line order matches the controller, unlike G1-length-weighted sim progress.
+ * Live job progress from streamed line acks (0–1). Used for drill/mill where G0
+ * travels matter. Laser hatch should use `engraveProgressAtLineCount` instead.
  */
 export function liveProgressAtLineCount(
   _map: GcodeSimMap,
@@ -156,44 +160,16 @@ export function liveProgressAtLineCount(
   return Math.min(1, completedLines / totalLines);
 }
 
-/** Work XY (mm) after executing the first `completedStreamLines` streamed lines. */
+/** O(1) work XY after `completedStreamLines` acks — uses precomputed map positions. */
 export function jobMmAtStreamLine(
-  gcode: string,
+  map: GcodeSimMap | null | undefined,
   completedStreamLines: number,
 ): { xMm: number; yMm: number } | null {
-  if (completedStreamLines <= 0) {
+  if (!map || completedStreamLines <= 0 || map.streamLinePositions.length === 0) {
     return null;
   }
-
-  let x = 0;
-  let y = 0;
-  let streamCount = 0;
-
-  for (const raw of gcode.split("\n")) {
-    const trimmed = raw.trim();
-    if (trimmed.length === 0 || trimmed.startsWith(";")) {
-      continue;
-    }
-
-    streamCount += 1;
-    const upper = trimmed.toUpperCase();
-    if (upper.startsWith("G0") || upper.startsWith("G1")) {
-      const nx = parseCoord(upper, "X");
-      const ny = parseCoord(upper, "Y");
-      if (nx != null) {
-        x = nx;
-      }
-      if (ny != null) {
-        y = ny;
-      }
-    }
-
-    if (streamCount >= completedStreamLines) {
-      return { xMm: x, yMm: y };
-    }
-  }
-
-  return streamCount > 0 ? { xMm: x, yMm: y } : null;
+  const index = Math.min(completedStreamLines, map.streamLinePositions.length) - 1;
+  return map.streamLinePositions[index] ?? null;
 }
 
 export function gcodeLineKind(line: string): "setup" | "travel" | "engrave" | "laser" | "other" {

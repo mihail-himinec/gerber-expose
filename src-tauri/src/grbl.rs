@@ -498,9 +498,9 @@ fn stream_lines(
                     let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
                     write_stream_line(guard.transport.as_mut(), &lines[next])?;
                 }
-                // Echo sent lines for the console. The frontend appends imperatively
-                // (no React state) so this does not freeze the UI like before.
-                let _ = app.emit(&line_event, format!("> {}", lines[next]));
+                // Do NOT emit every line to the UI during streaming — thousands of
+                // IPC events + console canvas paints freeze the webview. Progress
+                // events (throttled below) carry the latest line for the status bar.
                 buffered += bytes;
                 inflight.push_back((bytes, lines[next].clone()));
                 next += 1;

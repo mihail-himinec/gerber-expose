@@ -22,24 +22,32 @@ const FG = "#a8b4c8";
 const MUTED = "#6b7788";
 
 function fitLine(ctx: CanvasRenderingContext2D, line: string, maxWidth: number): string {
-  if (ctx.measureText(line).width <= maxWidth) {
+  if (line.length <= 8 || ctx.measureText(line).width <= maxWidth) {
     return line;
   }
-  let trimmed = line;
-  while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
-    trimmed = trimmed.slice(0, -1);
+  // Binary search — avoid O(n) measureText per character on long G-code lines.
+  let lo = 1;
+  let hi = line.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(`${line.slice(0, mid)}…`).width <= maxWidth) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
   }
-  return `${trimmed}…`;
+  return lo < line.length ? `${line.slice(0, lo)}…` : line;
 }
 
 /**
  * Canvas G-code / GRBL log — imperative append, rAF batching, ring buffer.
- * Avoids React re-renders and DOM text reflow during high-rate streaming.
+ * Only paints the visible viewport (not the full scroll height as a giant bitmap).
  */
 export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsoleProps>(
-  function MachineConsole({ emptyLabel, maxLines = 500, visible = true }, ref) {
+  function MachineConsole({ emptyLabel, maxLines = 200, visible = true }, ref) {
     const wrapRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const spacerRef = useRef<HTMLDivElement>(null);
     const linesRef = useRef<string[]>([]);
     const pendingRef = useRef<string[]>([]);
     const flushRafRef = useRef<number | null>(null);
@@ -50,6 +58,7 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
     const paint = useRef(() => {
       const wrap = wrapRef.current;
       const canvas = canvasRef.current;
+      const spacer = spacerRef.current;
       if (!wrap || !canvas) {
         return;
       }
@@ -65,12 +74,19 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
         viewportHeight,
         lines.length > 0 ? PAD_Y * 2 + lines.length * LINE_HEIGHT : viewportHeight,
       );
+      if (spacer) {
+        spacer.style.height = `${contentHeight}px`;
+      }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(cssWidth * dpr);
-      canvas.height = Math.round(contentHeight * dpr);
-      canvas.style.width = `${cssWidth}px`;
-      canvas.style.height = `${contentHeight}px`;
+      const pixelWidth = Math.round(cssWidth * dpr);
+      const pixelHeight = Math.round(viewportHeight * dpr);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${viewportHeight}px`;
+      }
 
       const ctx = canvas.getContext("2d");
       if (!ctx) {
@@ -79,24 +95,29 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = BG;
-      ctx.fillRect(0, 0, cssWidth, contentHeight);
+      ctx.fillRect(0, 0, cssWidth, viewportHeight);
       ctx.font = FONT;
       ctx.textBaseline = "top";
 
       const maxTextWidth = cssWidth - PAD_X * 2;
+      const scrollTop = wrap.scrollTop;
 
       if (lines.length === 0) {
         ctx.fillStyle = MUTED;
         ctx.fillText(emptyLabelRef.current, PAD_X, PAD_Y);
       } else {
+        const first = Math.max(0, Math.floor((scrollTop - PAD_Y) / LINE_HEIGHT));
+        const visible = Math.ceil(viewportHeight / LINE_HEIGHT) + 2;
+        const last = Math.min(lines.length, first + visible);
         ctx.fillStyle = FG;
-        for (let i = 0; i < lines.length; i += 1) {
-          ctx.fillText(fitLine(ctx, lines[i], maxTextWidth), PAD_X, PAD_Y + i * LINE_HEIGHT);
+        for (let i = first; i < last; i += 1) {
+          const y = PAD_Y + i * LINE_HEIGHT - scrollTop;
+          ctx.fillText(fitLine(ctx, lines[i], maxTextWidth), PAD_X, y);
         }
       }
 
       if (stickBottomRef.current) {
-        wrap.scrollTop = wrap.scrollHeight;
+        wrap.scrollTop = contentHeight;
       }
     });
 
@@ -155,6 +176,7 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
       const onScroll = () => {
         const nearBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < LINE_HEIGHT * 2;
         stickBottomRef.current = nearBottom;
+        paint.current();
       };
 
       wrap.addEventListener("scroll", onScroll, { passive: true });
@@ -189,6 +211,7 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
         aria-live="polite"
         aria-label={emptyLabel}
       >
+        <div ref={spacerRef} className="machine-console__spacer" aria-hidden />
         <canvas ref={canvasRef} className="machine-console__canvas" aria-hidden />
       </div>
     );

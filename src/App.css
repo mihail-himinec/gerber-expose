@@ -3093,11 +3093,21 @@ select:focus-visible {
   border: none;
   border-radius: 0;
   background: #0a0d12;
+  position: relative;
+}
+
+.machine-console__spacer {
+  width: 1px;
+  pointer-events: none;
 }
 
 .machine-console__canvas {
   display: block;
+  position: sticky;
+  top: 0;
+  left: 0;
   vertical-align: top;
+  pointer-events: none;
 }
 
 .machine-position {

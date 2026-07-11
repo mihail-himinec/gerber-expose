@@ -96,6 +96,8 @@ export function useMachineConnection(
   const consoleBufferRef = useRef<string[]>([]);
   const pendingProgressRef = useRef<MachineStreamProgress | null>(null);
   const flushHandleRef = useRef<number | null>(null);
+  const lastProgressUiAtRef = useRef(0);
+  const lastProgressUiSentRef = useRef(-1);
   const streamingRef = useRef(false);
   /** True while this session's `runJob` owns the stream (not a post-reload reattach). */
   const runJobOwnsStreamRef = useRef(false);
@@ -116,6 +118,8 @@ export function useMachineConnection(
     setProgress(null);
     setCommandBusy(false);
     pendingProgressRef.current = null;
+    lastProgressUiSentRef.current = -1;
+    lastProgressUiAtRef.current = 0;
     onStreamUiFrameRef.current?.(null, false);
   }, []);
 
@@ -135,10 +139,21 @@ export function useMachineConnection(
         });
       }
     }
-    if (pendingProgressRef.current) {
-      setProgress(pendingProgressRef.current);
+    const progress = pendingProgressRef.current;
+    // Live burn uses onStreamUiFrame (refs). React progress state only drives the
+    // terminal % — throttle hard (~4 Hz) so MachinePanel/App stay idle during jobs.
+    if (progress) {
+      const now = performance.now();
+      const sentChanged = progress.sent !== lastProgressUiSentRef.current;
+      const due = now - lastProgressUiAtRef.current >= 250;
+      const finished = progress.total > 0 && progress.sent >= progress.total;
+      if (sentChanged && (due || finished || lastProgressUiSentRef.current < 0)) {
+        lastProgressUiAtRef.current = now;
+        lastProgressUiSentRef.current = progress.sent;
+        setProgress(progress);
+      }
     }
-    onStreamUiFrameRef.current?.(pendingProgressRef.current, streamingRef.current);
+    onStreamUiFrameRef.current?.(progress, streamingRef.current);
     pendingProgressRef.current = null;
   }, []);
 
@@ -254,7 +269,15 @@ export function useMachineConnection(
           if (disposed || !panelActiveRef.current) {
             return;
           }
-          if (appendConsoleRef.current && !streamingRef.current) {
+          // During a job stream, ignore per-line console traffic (Rust no longer
+          // echoes every G1 either). Only surface errors/alarms.
+          if (streamingRef.current) {
+            const upper = line.toUpperCase();
+            if (!upper.startsWith("ERROR") && !upper.startsWith("ALARM") && !line.startsWith("error:")) {
+              return;
+            }
+          }
+          if (appendConsoleRef.current) {
             appendConsoleRef.current(line);
             return;
           }

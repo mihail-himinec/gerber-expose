@@ -195,21 +195,38 @@ export function OperationWorkspace({
     return sourceUnitsToMm(engravePathLength(displayChains), project.sourceUnits);
   }, [displayChains, project.sourceUnits]);
 
-  const simMotion = useMemo(() => {
+  // Defer motion model off the generate critical path — large G-code freezes the UI
+  // if built synchronously in the same turn as setJob.
+  const [simMotion, setSimMotion] = useState<GcodeSimMotion | null>(null);
+  useEffect(() => {
     if (!job) {
-      return null;
+      setSimMotion(null);
+      return;
     }
+    let cancelled = false;
     const cutFeed =
       isOutlineLayerSelected
         ? settings.feedRate
         : isDrillLayerSelected && camTool === "mill"
           ? (settings.plungeFeedMm ?? 120)
           : settings.feedRate;
-    return buildGcodeSimMotion(job.gcode, {
-      travelFeed: settings.travelFeed,
-      cutFeed,
-      plungeFeed: settings.plungeFeedMm ?? 120,
-    });
+    const timer = window.setTimeout(() => {
+      if (cancelled) {
+        return;
+      }
+      const motion = buildGcodeSimMotion(job.gcode, {
+        travelFeed: settings.travelFeed,
+        cutFeed,
+        plungeFeed: settings.plungeFeedMm ?? 120,
+      });
+      if (!cancelled) {
+        setSimMotion(motion);
+      }
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     job,
     settings.travelFeed,
@@ -309,33 +326,44 @@ export function OperationWorkspace({
         project.readResult,
         project.viewBox,
       );
-      const plan = isOutlineLayer(layer)
-        ? planOutlineFromLayer(
-            project.plotResult,
-            layerId,
-            project.readResult.layers,
-            sourceUnits,
-            settings,
-          )
-        : isDrillLayer(layer)
-          ? planDrillFromLayer(
-              project.plotResult,
-              layerId,
-              project.readResult.layers,
-              sourceUnits,
-              { ...settings, tool: camTool },
-            )
-          : planExposureFromLayer(
-            project.plotResult,
-            project.renderLayersResult,
-            layerId,
-            project.viewBox,
-            sourceUnits,
-            settings,
-            project.readResult.layers,
-            project.readResult,
-            viewMode === "bottom",
-          );
+      // Yield once more so the generating spinner can paint before Clipper/hatch work.
+      const plan = await new Promise<ReturnType<typeof planExposureFromLayer>>((resolve, reject) => {
+        window.setTimeout(() => {
+          try {
+            resolve(
+              isOutlineLayer(layer)
+                ? planOutlineFromLayer(
+                    project.plotResult,
+                    layerId,
+                    project.readResult.layers,
+                    sourceUnits,
+                    settings,
+                  )
+                : isDrillLayer(layer)
+                  ? planDrillFromLayer(
+                      project.plotResult,
+                      layerId,
+                      project.readResult.layers,
+                      sourceUnits,
+                      { ...settings, tool: camTool },
+                    )
+                  : planExposureFromLayer(
+                      project.plotResult,
+                      project.renderLayersResult,
+                      layerId,
+                      project.viewBox,
+                      sourceUnits,
+                      settings,
+                      project.readResult.layers,
+                      project.readResult,
+                      viewMode === "bottom",
+                    ),
+            );
+          } catch (err) {
+            reject(err);
+          }
+        }, 0);
+      });
       if (generateRequestRef.current !== requestId) {
         return;
       }

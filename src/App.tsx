@@ -85,7 +85,12 @@ import {
 } from "./lib/viewer/units";
 import { DEFAULT_GRID_STYLE, type GridStyle } from "./lib/viewer/gridStyle";
 import { translateError, useI18n } from "./i18n";
-import { buildGcodeSimMap, liveProgressAtLineCount, type GcodeSimMap } from "./lib/cam/gcodeSimMap";
+import {
+  buildGcodeSimMap,
+  engraveProgressAtLineCount,
+  liveProgressAtLineCount,
+  type GcodeSimMap,
+} from "./lib/cam/gcodeSimMap";
 import type { CamSimUiRefs } from "./lib/viewer/camSimUi";
 
 const EMPTY_CHAINS: EngraveChain[] = [];
@@ -224,6 +229,9 @@ function App() {
     [persistProfiles, profilesData],
   );
 
+  const camDrillModeRef = useRef(camDrillMode);
+  camDrillModeRef.current = camDrillMode;
+
   const applyLiveExecutionProgress = useCallback(
     (progress: MachineStreamProgress | null, streaming: boolean) => {
       liveExecutionStreamingRef.current = streaming;
@@ -231,13 +239,26 @@ function App() {
       if (streaming && progress && progress.total > 0) {
         liveExecutionSentRef.current = progress.sent;
         const map = gcodeSimMapRef.current;
+        // Laser hatch: progress by completed G1 length so the burn trail keeps up
+        // with the toolhead. Drill/mill: raw stream line ratio (includes G0 travels).
         liveExecutionProgressRef.current = map
-          ? liveProgressAtLineCount(map, progress.sent, progress.total)
+          ? camDrillModeRef.current
+            ? liveProgressAtLineCount(map, progress.sent, progress.total)
+            : engraveProgressAtLineCount(map, progress.sent)
           : Math.min(1, progress.sent / progress.total);
+        // Same G-code view as the simulator: highlight the last acknowledged line
+        // in the minimap (data already in memory — no per-line IPC console dump).
+        if (map && progress.sent > 0) {
+          const streamIdx = Math.min(progress.sent, map.streamLineSourceIndices.length) - 1;
+          if (streamIdx >= 0) {
+            gcodeMinimapRef.current?.setActiveLine(map.streamLineSourceIndices[streamIdx]);
+          }
+        }
       } else if (!streaming) {
         liveExecutionSentRef.current = 0;
         liveExecutionProgressRef.current = 0;
       }
+      // Coalesce paints — GRBL progress can arrive faster than the display needs.
       liveExecutionTickRef.current?.();
     },
     [],
@@ -737,7 +758,22 @@ function App() {
   ]);
 
   useEffect(() => {
-    if (!camSimActive || !showGcodeMinimap || !simMap) {
+    if (!simMap) {
+      return;
+    }
+    if (liveRunActive) {
+      const sent = liveExecutionSentRef.current;
+      if (sent <= 0) {
+        gcodeMinimapRef.current?.reset();
+        return;
+      }
+      const streamIdx = Math.min(sent, simMap.streamLineSourceIndices.length) - 1;
+      if (streamIdx >= 0) {
+        gcodeMinimapRef.current?.setActiveLine(simMap.streamLineSourceIndices[streamIdx]);
+      }
+      return;
+    }
+    if (!camSimActive || !showGcodeMinimap) {
       return;
     }
     requestAnimationFrame(() => {
@@ -745,7 +781,7 @@ function App() {
       gcodeMinimapRef.current?.reset();
       gcodeMinimapRef.current?.setActiveLine(simMap.lineIndexAtProgress(progress).line);
     });
-  }, [camSimActive, showGcodeMinimap, simMap, simProgress]);
+  }, [liveRunActive, camSimActive, showGcodeMinimap, simMap, simProgress]);
 
   // Close the simulation when the active operation or its job changes.
   useEffect(() => {
@@ -1199,8 +1235,8 @@ function App() {
               onStatusChange={handleViewerStatus}
               onRegisterActions={handleViewerActions}
             />
-            {camSimActive && job && showGcodeMinimap ? (
-              <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
+            {(camSimActive && showGcodeMinimap) || liveRunActive ? (
+              job ? <GcodeSimMinimap ref={gcodeMinimapRef} job={job} /> : null
             ) : null}
             <div className="viewer-islands-bar">
               <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />

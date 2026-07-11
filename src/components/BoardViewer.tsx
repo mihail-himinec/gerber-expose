@@ -11,7 +11,7 @@ import { drawCamSimulation, resetCamSimulation } from "../lib/viewer/camSimulati
 import { gcodeSimCutLengthMm, jobMmToDisplay, loopPassProgress } from "../lib/viewer/jobDisplayMap";
 import type { GcodeJob } from "../lib/cam/gcode";
 import type { GcodeSimMap } from "../lib/cam/gcodeSimMap";
-import { jobMmAtStreamLine } from "../lib/cam/gcodeSimMap";
+import { engraveProgressAtLineCount, jobMmAtStreamLine } from "../lib/cam/gcodeSimMap";
 import { sampleGcodeSimMotion, type GcodeSimMotion } from "../lib/cam/gcodeSimTiming";
 import type { BoardScene } from "../lib/viewer/boardScene";
 import { drawBoard } from "../lib/viewer/boardRenderer";
@@ -30,6 +30,20 @@ function camChainsFingerprint(chains: EngraveChain[]): string {
     pointCount += chain.points.length;
   }
   return `${chains.length}:${pointCount}`;
+}
+
+function isHoleJobChains(chains: EngraveChain[]): boolean {
+  const drawable = chains.filter((chain) => chain.points.length >= 2);
+  if (drawable.length === 0) {
+    return false;
+  }
+  // Only explicit bore/path kinds — never treat hatch scanlines as a hole job
+  // (exposure fills have thousands of short chains and would false-positive).
+  if (drawable.some((chain) => chain.kind === "bore")) {
+    return true;
+  }
+  const pathOnly = drawable.every((chain) => chain.kind === "path" || chain.kind === "bore");
+  return pathOnly && drawable.length > 0;
 }
 
 export interface ViewerActions {
@@ -243,16 +257,24 @@ export function BoardViewer({
     return liveExecutionProgressSourceRef.current?.current ?? 0;
   }, []);
 
+  const lastLivePaintRef = useRef({ sent: -1, progress: -1 });
+  const holeJobRef = useRef(false);
+
   const resolveLiveHeadOverride = useCallback(
-    (
-      pathIndex: EngravePathIndex,
-      traveled: number,
-    ): [number, number] | null => {
+    (pathIndex: EngravePathIndex, traveled: number): [number, number] | null => {
+      // Laser exposure: keep the head on the burn trail (same as the simulator).
+      if (!camDrillModeRef.current) {
+        return pointAtDistance(pathIndex, traveled);
+      }
+
+      // Drill / mill: G0 travels between holes are not in the engrave path —
+      // take XY from acknowledged G-code lines.
       const sent = liveExecutionSentSourceRef.current?.current ?? 0;
       const job = camJobRef.current;
       const chains = camChainsRef.current;
+      const map = gcodeSimMapRefProp.current?.current;
       if (job && sent > 0) {
-        const pos = jobMmAtStreamLine(job.gcode, sent);
+        const pos = jobMmAtStreamLine(map, sent);
         if (pos) {
           const mapped = jobMmToDisplay(
             pos.xMm,
@@ -357,25 +379,33 @@ export function BoardViewer({
       if (!pathIndex) {
         pathIndex = buildEngravePathIndex(chains);
         pathIndexRef.current = pathIndex;
+        holeJobRef.current = isHoleJobChains(chains);
       }
       if (pathIndex) {
-        const motion = camSimMotionRef.current;
-        const cutLenMm = motion ? gcodeSimCutLengthMm(motion) : 0;
-        const loopMm = camSimLengthMmRef.current;
-        const progress01 = Math.max(0, Math.min(1, readLiveProgress()));
-        const chains = camChainsRef.current;
-        const holeJob =
-          chains.some((chain) => chain.kind === "bore") ||
-          chains.filter((chain) => chain.points.length >= 2).length > 3;
-        const streamDriven = camDrillModeRef.current || holeJob;
-        const cutDist = cutLenMm > 1e-6 ? progress01 * cutLenMm : 0;
-        const traveled = streamDriven
-          ? progress01 * pathIndex.totalLength
-          : cutLenMm > 1e-6
-            ? loopPassProgress(cutDist, cutLenMm, loopMm, pathIndex.totalLength).traveledInPass
-            : progress01 * pathIndex.totalLength;
+        const sent = liveExecutionSentSourceRef.current?.current ?? 0;
+        const map = gcodeSimMapRefProp.current?.current;
+        // Laser: G1-length progress (keeps hatch on the toolhead). Drill: line ratio.
+        const progress01 = Math.max(
+          0,
+          Math.min(
+            1,
+            map && !camDrillModeRef.current
+              ? engraveProgressAtLineCount(map, sent)
+              : readLiveProgress(),
+          ),
+        );
+        const last = lastLivePaintRef.current;
+        // Skip identical frames — GRBL may flush the same ack multiple times per RAF.
+        if (last.sent === sent && Math.abs(last.progress - progress01) < 1e-9) {
+          return;
+        }
+        lastLivePaintRef.current = { sent, progress: progress01 };
+
+        const traveled = progress01 * pathIndex.totalLength;
         const headOverride = resolveLiveHeadOverride(pathIndex, traveled);
-        pathHeadRef.current = camSimShowHeadRef.current ? headOverride : null;
+        // Draw the head on the CAM canvas (same transform as the burn trail).
+        // The stage head layer uses a different pan/pad path and was sitting above the line.
+        pathHeadRef.current = null;
         drawCamSimulation(
           camCanvas,
           cssW,
@@ -383,13 +413,10 @@ export function BoardViewer({
           {
             ...camOptions,
             headOverride: headOverride ?? undefined,
-            simCutDistMm: cutLenMm > 1e-6 ? cutDist : undefined,
-            simLoopLengthMm: cutLenMm > 1e-6 ? loopMm : undefined,
-            simTotalCutMm: cutLenMm > 1e-6 ? cutLenMm : undefined,
           },
           pathIndex,
           traveled,
-          false,
+          Boolean(camSimShowHeadRef.current && headOverride),
         );
         camCanvas.style.visibility = "visible";
         redrawHeadLayerRef.current?.();
@@ -571,9 +598,7 @@ export function BoardViewer({
     let simLoopLengthMm: number | undefined;
     let simTotalCutMm: number | undefined;
 
-    const holeJob =
-      chains.some((chain) => chain.kind === "bore") ||
-      chains.filter((chain) => chain.points.length >= 2).length > 3;
+    const holeJob = holeJobRef.current;
 
     if (motion && job && durationSec > 0) {
       const sample = sampleGcodeSimMotion(motion, progress * durationSec);
@@ -619,7 +644,8 @@ export function BoardViewer({
     if (!headOverride) {
       headOverride = pointAtDistance(pathIndex, traveled);
     }
-    pathHeadRef.current = camSimShowHeadRef.current ? headOverride : null;
+    // Same as live: head on CAM canvas so it shares the burn-trail transform.
+    pathHeadRef.current = null;
 
     drawCamSimulation(
       camCanvas,
@@ -645,7 +671,7 @@ export function BoardViewer({
       },
       pathIndex,
       traveled,
-      false,
+      Boolean(camSimShowHeadRef.current && headOverride),
     );
     camCanvas.style.visibility = "visible";
     redrawHeadLayer();
@@ -780,12 +806,18 @@ export function BoardViewer({
     const fingerprint = camChainsFingerprint(camChains ?? []);
     if (fingerprint !== camChainsFingerprintRef.current || !pathIndexRef.current) {
       camChainsFingerprintRef.current = fingerprint;
-      pathIndexRef.current =
-        camChains && camChains.length > 0 ? buildEngravePathIndex(camChains) : null;
+      if (camChains && camChains.length > 0) {
+        pathIndexRef.current = buildEngravePathIndex(camChains);
+        holeJobRef.current = isHoleJobChains(camChains);
+      } else {
+        pathIndexRef.current = null;
+        holeJobRef.current = false;
+      }
     }
 
     if (starting && (liveExecutionProgressSourceRef.current?.current ?? 0) <= 0) {
       resetCamSimulation(camCanvasRef.current);
+      lastLivePaintRef.current = { sent: -1, progress: -1 };
     }
 
     scheduleViewUpdate(true);
@@ -795,39 +827,47 @@ export function BoardViewer({
     if (!liveExecutionTickRef) {
       return;
     }
+    let raf = 0;
+    let pending = false;
+    // Cap live paints to ~20 fps — same ballpark as sim, independent of ack rate.
+    const MIN_FRAME_MS = 50;
+    let lastPaintAt = 0;
+
     liveExecutionTickRef.current = () => {
-      redrawCamLayerRef.current();
+      if (pending) {
+        return;
+      }
+      pending = true;
+      const run = (now: number) => {
+        pending = false;
+        raf = 0;
+        if (now - lastPaintAt < MIN_FRAME_MS) {
+          pending = true;
+          raf = requestAnimationFrame(run);
+          return;
+        }
+        lastPaintAt = now;
+        redrawCamLayerRef.current();
+      };
+      raf = requestAnimationFrame(run);
     };
     return () => {
       liveExecutionTickRef.current = null;
+      if (raf) {
+        cancelAnimationFrame(raf);
+      }
     };
   }, [liveExecutionTickRef]);
 
-  // Imperative live burn — progress lives in refs, so repaint CAM while streaming.
   useEffect(() => {
-    if (!liveExecutionActive) {
-      return;
-    }
-
-    let raf = 0;
-    const pump = () => {
-      if (liveExecutionStreamingSourceRef.current?.current === true) {
-        redrawCamLayerRef.current();
-        raf = requestAnimationFrame(pump);
-      }
-    };
-
-    if (liveExecutionStreamingSourceRef.current?.current === true) {
-      raf = requestAnimationFrame(pump);
-    }
-    return () => cancelAnimationFrame(raf);
-  }, [liveExecutionActive]);
-
-  useEffect(() => {
-    if (camSimActive && camChains && camChains.length > 0) {
+    if (camChains && camChains.length > 0) {
       pathIndexRef.current = buildEngravePathIndex(camChains);
+      holeJobRef.current = isHoleJobChains(camChains);
       gcodeSegHintRef.current = 0;
       lastGcodeLineRef.current = -1;
+    } else {
+      pathIndexRef.current = null;
+      holeJobRef.current = false;
     }
   }, [camSimActive, camChains]);
 
