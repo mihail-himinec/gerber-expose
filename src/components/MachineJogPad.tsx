@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
-import { JOG_FEED_DEFAULT, JOG_REPEAT_MS, JOG_STEP_OPTIONS } from "../lib/grbl/grblJog";
+import {
+  JOG_FEED_DEFAULT,
+  JOG_HOLD_DELAY_MS,
+  JOG_HOLD_DISTANCE_MM,
+  JOG_STEP_OPTIONS,
+} from "../lib/grbl/grblJog";
 import { useI18n } from "../i18n";
 import { Field, Input } from "./ui/FormControls";
 
@@ -109,6 +114,11 @@ function labelPoint(deg: number, radius: number): [number, number] {
   return ellipsePoint(radius, radius * (RY / RX), deg);
 }
 
+function unitDirection(dx: number, dy: number, dz: number): { dx: number; dy: number; dz: number } {
+  const scale = Math.hypot(dx, dy, dz) || 1;
+  return { dx: dx / scale, dy: dy / scale, dz: dz / scale };
+}
+
 /** Text sits closer to home; arrow further out — same wedge, no overlap. */
 const LABEL_TEXT_R = INNER_R + 8.5;
 const LABEL_ARROW_R = INNER_R + 15.5;
@@ -138,8 +148,27 @@ export function MachineJogPad({
   const { t } = useI18n();
   const [step, setStep] = useState<number>(JOG_STEP_OPTIONS[2]);
   const [feed, setFeed] = useState(JOG_FEED_DEFAULT);
-  const intervalRef = useRef<number | null>(null);
+
+  const holdDelayRef = useRef<number | null>(null);
   const activeJogRef = useRef<string | null>(null);
+  /** True once continuous hold jog started — release must cancel immediately. */
+  const repeatingRef = useRef(false);
+  const holdAxisRef = useRef<{ dx: number; dy: number; dz: number } | null>(null);
+  /** Bumped on every stop so in-flight $J sends are ignored after release. */
+  const sessionRef = useRef(0);
+
+  const disabledRef = useRef(disabled);
+  const feedRef = useRef(feed);
+  const onJogRef = useRef(onJog);
+  const onJogCancelRef = useRef(onJogCancel);
+  const onJogCompleteRef = useRef(onJogComplete);
+  const onJogErrorRef = useRef(onJogError);
+  disabledRef.current = disabled;
+  feedRef.current = feed;
+  onJogRef.current = onJog;
+  onJogCancelRef.current = onJogCancel;
+  onJogCompleteRef.current = onJogComplete;
+  onJogErrorRef.current = onJogError;
 
   const segmentPaths = useMemo(
     () =>
@@ -153,61 +182,112 @@ export function MachineJogPad({
     [],
   );
 
-  const clearRepeat = useCallback(() => {
-    if (intervalRef.current !== null) {
-      window.clearInterval(intervalRef.current);
-      intervalRef.current = null;
+  const clearHoldDelay = useCallback(() => {
+    if (holdDelayRef.current !== null) {
+      window.clearTimeout(holdDelayRef.current);
+      holdDelayRef.current = null;
     }
   }, []);
 
-  const stopJog = useCallback(async () => {
+  const sendJog = useCallback(async (dx: number, dy: number, dz: number, session: number) => {
+    if (disabledRef.current || session !== sessionRef.current) {
+      return;
+    }
+    try {
+      await onJogRef.current(dx, dy, dz, feedRef.current);
+    } catch (err) {
+      if (session !== sessionRef.current) {
+        return;
+      }
+      onJogErrorRef.current?.(err);
+      throw err;
+    }
+  }, []);
+
+  const stopJog = useCallback(() => {
     if (!activeJogRef.current) {
       return;
     }
+    const shouldCancel = repeatingRef.current;
+    // Invalidate any in-flight sends before/while cancel runs.
+    sessionRef.current += 1;
     activeJogRef.current = null;
-    clearRepeat();
-    try {
-      await onJogCancel();
-    } catch {
-      // ignore cancel errors when already idle
-    }
-    onJogComplete?.();
-  }, [clearRepeat, onJogCancel, onJogComplete]);
+    repeatingRef.current = false;
+    holdAxisRef.current = null;
+    clearHoldDelay();
 
-  const sendJog = useCallback(
-    async (dx: number, dy: number, dz: number) => {
-      if (disabled) {
+    if (shouldCancel) {
+      // Realtime 0x85 — fire immediately, do not await UI/status refresh.
+      void onJogCancelRef.current().catch(() => {
+        // ignore cancel errors when already idle
+      });
+    }
+    // Defer status poll so cancel is not blocked behind React work.
+    window.setTimeout(() => {
+      onJogCompleteRef.current?.();
+    }, 0);
+  }, [clearHoldDelay]);
+
+  const startHoldContinuous = useCallback(() => {
+    const axis = holdAxisRef.current;
+    if (!axis || !activeJogRef.current) {
+      return;
+    }
+    const session = sessionRef.current;
+    repeatingRef.current = true;
+    const dir = unitDirection(axis.dx, axis.dy, axis.dz);
+
+    void (async () => {
+      // Drop the discrete step jog, then one long move until release cancels.
+      try {
+        await onJogCancelRef.current();
+      } catch {
+        // ignore — machine may already be idle
+      }
+      if (session !== sessionRef.current || !activeJogRef.current) {
         return;
       }
       try {
-        await onJog(dx, dy, dz, feed);
-      } catch (err) {
-        onJogError?.(err);
-        throw err;
+        await sendJog(
+          dir.dx * JOG_HOLD_DISTANCE_MM,
+          dir.dy * JOG_HOLD_DISTANCE_MM,
+          dir.dz * JOG_HOLD_DISTANCE_MM,
+          session,
+        );
+      } catch {
+        if (session === sessionRef.current) {
+          stopJog();
+        }
       }
-    },
-    [disabled, feed, onJog, onJogError],
-  );
+    })();
+  }, [sendJog, stopJog]);
 
-const startJogMm = useCallback(
+  const startJogMm = useCallback(
     (dxMm: number, dyMm: number, dzMm: number) => {
-      if (disabled) {
+      if (disabledRef.current) {
         return;
       }
       const key = `${dxMm}:${dyMm}:${dzMm}`;
       if (activeJogRef.current === key) {
         return;
       }
+      sessionRef.current += 1;
+      const session = sessionRef.current;
       activeJogRef.current = key;
-      void sendJog(dxMm, dyMm, dzMm);
-      clearRepeat();
-      intervalRef.current = window.setInterval(() => {
-        void sendJog(dxMm, dyMm, dzMm).catch(() => {
-          void stopJog();
-        });
-      }, JOG_REPEAT_MS);
+      repeatingRef.current = false;
+      holdAxisRef.current = { dx: dxMm, dy: dyMm, dz: dzMm };
+      clearHoldDelay();
+      void sendJog(dxMm, dyMm, dzMm, session).catch(() => {
+        if (session === sessionRef.current) {
+          stopJog();
+        }
+      });
+      holdDelayRef.current = window.setTimeout(() => {
+        holdDelayRef.current = null;
+        startHoldContinuous();
+      }, JOG_HOLD_DELAY_MS);
     },
-    [clearRepeat, disabled, sendJog, stopJog],
+    [clearHoldDelay, sendJog, startHoldContinuous, stopJog],
   );
 
   const startJog = useCallback(
@@ -219,9 +299,13 @@ const startJogMm = useCallback(
 
   useEffect(() => {
     return () => {
-      void stopJog();
+      clearHoldDelay();
+      sessionRef.current += 1;
+      activeJogRef.current = null;
+      repeatingRef.current = false;
+      holdAxisRef.current = null;
     };
-  }, [stopJog]);
+  }, [clearHoldDelay]);
 
   function bindJogMm(dxMm: number, dyMm: number, dzMm: number) {
     return {
@@ -231,17 +315,13 @@ const startJogMm = useCallback(
         startJogMm(dxMm, dyMm, dzMm);
       },
       onPointerUp: () => {
-        void stopJog();
+        stopJog();
       },
       onPointerCancel: () => {
-        void stopJog();
+        stopJog();
       },
-      onPointerLeave: (event: PointerEvent<Element>) => {
-        const target = event.currentTarget as Element & { hasPointerCapture?: (id: number) => boolean };
-        if (target.hasPointerCapture && !target.hasPointerCapture(event.pointerId)) {
-          return;
-        }
-        void stopJog();
+      onLostPointerCapture: () => {
+        stopJog();
       },
       onContextMenu: (event: MouseEvent) => {
         event.preventDefault();
@@ -256,21 +336,22 @@ const startJogMm = useCallback(
   return (
     <div className="machine-jog">
       <div className="machine-jog__controls">
-        <Field label={t("machine.jogStep")}>
+        <div className="ui-field">
+          <span className="ui-field__label">{t("machine.jogStep")}</span>
           <div className="machine-jog__step-row">
             {JOG_STEP_OPTIONS.map((option) => (
               <button
                 key={option}
                 type="button"
-                className={`machine-jog__step${step === option ? " machine-jog__step--active" : ""}`}
+                className={`machine-tool${step === option ? " machine-tool--active" : ""}`}
                 disabled={disabled}
                 onClick={() => setStep(option)}
               >
-                {option} mm
+                {option}
               </button>
             ))}
           </div>
-        </Field>
+        </div>
 
         <Field label={t("machine.jogFeed")}>
           <Input
@@ -320,7 +401,7 @@ const startJogMm = useCallback(
                     }}
                     onKeyUp={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
-                        void stopJog();
+                        stopJog();
                       }
                     }}
                   />

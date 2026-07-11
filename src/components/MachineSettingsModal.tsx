@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
 import {
+  grblSettingHint,
   grblSettingLabel,
   parseGrblBuildInfo,
   parseGrblSettings,
@@ -101,10 +102,12 @@ export function MachineSettingsModal({
     }
     return rows.filter((row) => {
       const label = grblSettingLabel(row.id, locale).toLowerCase();
+      const hint = grblSettingHint(row.id, locale)?.toLowerCase() ?? "";
       return (
         String(row.id).includes(q) ||
         row.draft.toLowerCase().includes(q) ||
-        label.includes(q)
+        label.includes(q) ||
+        hint.includes(q)
       );
     });
   }, [rows, filter, locale]);
@@ -207,11 +210,20 @@ export function MachineSettingsModal({
               <span className="gcode-modal__meta">{buildInfo.join(" · ")}</span>
             ) : null}
           </div>
-          <div className="gcode-modal__actions">
-            <button type="button" onClick={() => void reload()} disabled={disabled || loading}>
+          <div className="gcode-modal__actions machine-settings-modal__actions">
+            <button
+              type="button"
+              className="machine-settings-modal__btn"
+              onClick={() => void reload()}
+              disabled={disabled || loading}
+            >
               {loading ? t("machine.settingsLoading") : t("machine.settingsReload")}
             </button>
-            <button type="button" className="gcode-modal__close" onClick={onClose}>
+            <button
+              type="button"
+              className="machine-settings-modal__btn machine-settings-modal__btn--ghost"
+              onClick={onClose}
+            >
               {t("machine.settingsClose")}
             </button>
           </div>
@@ -248,6 +260,9 @@ export function MachineSettingsModal({
               <tbody>
                 {visibleRows.map((row) => {
                   const dirty = row.draft.trim() !== row.original;
+                  const hint = grblSettingHint(row.id, locale);
+                  const label = grblSettingLabel(row.id, locale);
+                  const hasNamedLabel = label !== `$${row.id}`;
                   return (
                     <tr
                       key={row.id}
@@ -261,7 +276,20 @@ export function MachineSettingsModal({
                     >
                       <td className="machine-settings-modal__param">${row.id}</td>
                       <td className="machine-settings-modal__name">
-                        {grblSettingLabel(row.id, locale)}
+                        {hasNamedLabel ? (
+                          <span className="machine-settings-modal__label">{label}</span>
+                        ) : (
+                          <span className="machine-settings-modal__label machine-settings-modal__label--unknown">
+                            {t("machine.settingsUnknownParam")}
+                          </span>
+                        )}
+                        {hint ? (
+                          <span className="machine-settings-modal__hint">{hint}</span>
+                        ) : !hasNamedLabel ? (
+                          <span className="machine-settings-modal__hint">
+                            {t("machine.settingsUnknownHint", { id: row.id })}
+                          </span>
+                        ) : null}
                         {row.error ? (
                           <span className="machine-settings-modal__row-error">{row.error}</span>
                         ) : null}
@@ -284,7 +312,9 @@ export function MachineSettingsModal({
                       <td className="machine-settings-modal__action">
                         <button
                           type="button"
-                          className="machine-settings-modal__apply"
+                          className={`machine-settings-modal__btn machine-settings-modal__btn--apply${
+                            dirty ? " machine-settings-modal__btn--accent" : ""
+                          }${row.status === "saved" ? " machine-settings-modal__btn--ok" : ""}`}
                           disabled={disabled || !dirty || row.status === "saving"}
                           onClick={() => void applyRow(row.id)}
                         >

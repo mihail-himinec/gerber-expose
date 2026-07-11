@@ -4,13 +4,14 @@ import { isTauri } from "@tauri-apps/api/core";
 import { buildFrameGcode, countStreamLines, type GcodeJob } from "../cam/gcode";
 import { dialectForFirmware } from "../cam/laserDialect";
 import { mapGrblConnectError } from "../grbl/connectErrors";
+import { parseGrblStatusLine } from "../grbl/parseStatusLine";
 import { pickDefaultSerialPort } from "../grbl/serialPorts";
 import { useI18n } from "../../i18n";
 import type { MachineDriver } from "./driver";
 import { getDriver } from "./driverRegistry";
 import type { MachineProfile } from "./profile";
 import { syncMachineConnection } from "./syncConnection";
-import { isNotImplementedError, type MachineStatus, type MachineStreamProgress } from "./types";
+import { isNotImplementedError, type MachineStreamProgress } from "./types";
 
 export interface MachineConnection {
   driver: MachineDriver;
@@ -140,18 +141,13 @@ export function useMachineConnection(
       }
     }
     const progress = pendingProgressRef.current;
-    // Live burn uses onStreamUiFrame (refs). React progress state only drives the
-    // terminal % — throttle hard (~4 Hz) so MachinePanel/App stay idle during jobs.
-    if (progress) {
-      const now = performance.now();
-      const sentChanged = progress.sent !== lastProgressUiSentRef.current;
-      const due = now - lastProgressUiAtRef.current >= 250;
-      const finished = progress.total > 0 && progress.sent >= progress.total;
-      if (sentChanged && (due || finished || lastProgressUiSentRef.current < 0)) {
-        lastProgressUiAtRef.current = now;
-        lastProgressUiSentRef.current = progress.sent;
-        setProgress(progress);
-      }
+    // Publish progress to React whenever `sent` advances. Rust already throttles
+    // emits (~20 Hz); a second time-gate here dropped updates and left the
+    // footer stuck at 0% while the viewer still moved via onStreamUiFrame.
+    if (progress && progress.sent !== lastProgressUiSentRef.current) {
+      lastProgressUiSentRef.current = progress.sent;
+      lastProgressUiAtRef.current = performance.now();
+      setProgress(progress);
     }
     onStreamUiFrameRef.current?.(progress, streamingRef.current);
     pendingProgressRef.current = null;
@@ -214,10 +210,26 @@ export function useMachineConnection(
   );
 
   const refreshStatus = useCallback(async () => {
-    const snapshot = await syncMachineConnection(driverRef.current);
-    setConnected(snapshot.connected);
-    setStatus(snapshot.status);
-    return snapshot.connected;
+    const active = driverRef.current;
+    try {
+      if (!(await active.isConnected())) {
+        setConnected(false);
+        setStatus(null);
+        return false;
+      }
+      // Routine polls must not use verifyConnection — that disconnects on any
+      // transient timeout and freezes MPos/WPos on the last good reading.
+      const next = await active.queryStatus();
+      setConnected(true);
+      setStatus(next);
+      return true;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (/skipped during stream/i.test(message)) {
+        return true;
+      }
+      return true;
+    }
   }, []);
 
   const refreshPorts = useCallback(async () => {
@@ -255,6 +267,8 @@ export function useMachineConnection(
     }
   }, [driver, refreshPorts, refreshStatus, panelActive]);
 
+  const wcoCacheRef = useRef<[number, number, number] | null>(null);
+
   useEffect(() => {
     if (!panelActive) {
       return;
@@ -267,6 +281,22 @@ export function useMachineConnection(
       void driver
         .subscribeLines((line) => {
           if (disposed || !panelActiveRef.current) {
+            return;
+          }
+          if (line.includes("<") && line.includes(">")) {
+            const parsed = parseGrblStatusLine(line, wcoCacheRef.current);
+            if (parsed) {
+              const wcoMatch = /WCO:([-\d.]+),([-\d.]+),([-\d.]+)/.exec(line);
+              if (wcoMatch) {
+                wcoCacheRef.current = [
+                  Number(wcoMatch[1]),
+                  Number(wcoMatch[2]),
+                  Number(wcoMatch[3]),
+                ];
+              }
+              setStatus(parsed);
+            }
+            // Status reports drive the position UI; keep them out of the console.
             return;
           }
           // During a job stream, ignore per-line console traffic (Rust no longer
@@ -413,16 +443,22 @@ export function useMachineConnection(
   }, [profile.id, profile.port]);
 
   useEffect(() => {
-    if (!panelActive || !connected || commandBusy) {
+    if (!panelActive || !connected) {
       return;
     }
-    const intervalId = window.setInterval(() => {
+    // While streaming, Rust injects `?` and status arrives via line events.
+    if (streaming) {
+      return;
+    }
+    const poll = () => {
       void refreshStatus();
-    }, 4000);
+    };
+    poll();
+    const intervalId = window.setInterval(poll, 500);
     return () => {
       window.clearInterval(intervalId);
     };
-  }, [panelActive, connected, commandBusy, refreshStatus]);
+  }, [panelActive, connected, streaming, refreshStatus]);
 
   const handleCommandError = useCallback(
     async (err: unknown) => {
@@ -590,6 +626,8 @@ export function useMachineConnection(
       streamingRef.current = true;
       setStreaming(true);
       setPaused(false);
+      lastProgressUiSentRef.current = -1;
+      lastProgressUiAtRef.current = 0;
       pendingProgressRef.current = initialProgress;
       setProgress(initialProgress);
       notifyStreamUi(initialProgress, true);
@@ -608,9 +646,10 @@ export function useMachineConnection(
         pendingProgressRef.current = null;
         notifyStreamUi(null, false);
         flushStreamBuffers();
+        void refreshStatus();
       }
     },
-    [driver, enqueueProgress, flushStreamBuffers, handleCommandError, notifyStreamUi],
+    [driver, enqueueProgress, flushStreamBuffers, handleCommandError, notifyStreamUi, refreshStatus],
   );
 
   const pauseResume = useCallback(async () => {

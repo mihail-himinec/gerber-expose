@@ -29,6 +29,7 @@ import type { BoardViewMode } from "./lib/viewer/viewMode";
 import { DEFAULT_EXPOSURE_SETTINGS } from "./lib/cam/defaultSettings";
 import type { EngraveChain } from "./lib/cam/serpentine";
 import { formatCount } from "./lib/formatCount";
+import { formatGrblState, type GrblStateKey } from "./lib/grbl/grblState";
 import {
   DEFAULT_MACHINE_STATUS,
   type MachineStatusSnapshot,
@@ -184,6 +185,8 @@ function App() {
   const gcodeSimMapRef = useRef<GcodeSimMap | null>(null);
   const pendingMachineStatusRef = useRef<Partial<Record<OperationKind, MachineStatusSnapshot>>>({});
   const machineStatusFlushRef = useRef<number | null>(null);
+  const footerProgressAtRef = useRef(0);
+  const footerProgressSentRef = useRef(-1);
   const liveExecutionProgressRef = useRef(0);
   const liveExecutionStreamingRef = useRef(false);
   const liveExecutionSentRef = useRef(0);
@@ -270,6 +273,43 @@ function App() {
         return;
       }
       applyLiveExecutionProgress(progress, streaming);
+
+      // Footer progress — same ticks as the live burn trail (not the MachinePanel
+      // status pipeline, which could stay at 0% while refs kept advancing).
+      if (streaming && progress && progress.total > 0) {
+        const now = performance.now();
+        const sentChanged = progress.sent !== footerProgressSentRef.current;
+        const due = now - footerProgressAtRef.current >= 200;
+        const finished = progress.sent >= progress.total;
+        if (sentChanged && (due || finished || footerProgressSentRef.current < 0)) {
+          footerProgressAtRef.current = now;
+          footerProgressSentRef.current = progress.sent;
+          const sent = progress.sent;
+          const total = progress.total;
+          setMachineStatuses((prev) => {
+            const cur = prev[op];
+            if (
+              cur.streaming === true &&
+              cur.progressSent === sent &&
+              cur.progressTotal === total
+            ) {
+              return prev;
+            }
+            return {
+              ...prev,
+              [op]: {
+                ...cur,
+                streaming: true,
+                progressSent: sent,
+                progressTotal: total,
+              },
+            };
+          });
+        }
+      } else if (!streaming) {
+        footerProgressSentRef.current = -1;
+        footerProgressAtRef.current = 0;
+      }
     },
     [activeOp, applyLiveExecutionProgress],
   );
@@ -1037,7 +1077,9 @@ function App() {
     ];
 
     if (machineStatus.grblState) {
-      parts.push(machineStatus.grblState);
+      parts.push(
+        formatGrblState(machineStatus.grblState, (key: GrblStateKey) => t(`machine.states.${key}`)),
+      );
     }
 
     if (machineStatus.streaming && machineStatus.progressTotal > 0) {
@@ -1188,14 +1230,21 @@ function App() {
 
           <section className="center-stage">
             <div className="center-stage__viewer">
-              <ViewerToolsIsland
-                activeTool={viewerTool}
-                onToolChange={setViewerTool}
-                onFitView={() => viewerActionsRef.current?.fitView()}
-                onResetView={() => viewerActionsRef.current?.resetView()}
-                flipHorizontal={flipHorizontal}
-                onFlipHorizontalChange={setFlipHorizontal}
-              />
+              <div className="viewer-islands-bar viewer-islands-bar--top">
+                <ViewerToolsIsland
+                  activeTool={viewerTool}
+                  onToolChange={setViewerTool}
+                  onFitView={() => viewerActionsRef.current?.fitView()}
+                  onResetView={() => viewerActionsRef.current?.resetView()}
+                  flipHorizontal={flipHorizontal}
+                  onFlipHorizontalChange={setFlipHorizontal}
+                />
+                {(camSimActive && showGcodeMinimap) || liveRunActive
+                  ? job
+                    ? <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
+                    : null
+                  : null}
+              </div>
               <BoardViewer
               boardScene={boardScene}
               camChains={displayChains}
@@ -1235,9 +1284,6 @@ function App() {
               onStatusChange={handleViewerStatus}
               onRegisterActions={handleViewerActions}
             />
-            {(camSimActive && showGcodeMinimap) || liveRunActive ? (
-              job ? <GcodeSimMinimap ref={gcodeMinimapRef} job={job} /> : null
-            ) : null}
             <div className="viewer-islands-bar">
               <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
               {camSimActive ? (
@@ -1266,9 +1312,6 @@ function App() {
             <MachineTerminalDock
               consoleRef={machineConsoleRef}
               binding={terminalBinding}
-              streaming={machineStatus.streaming}
-              progressSent={machineStatus.progressSent}
-              progressTotal={machineStatus.progressTotal}
               collapsed={terminalCollapsed}
               height={terminalHeight}
               onHeightChange={setTerminalHeight}

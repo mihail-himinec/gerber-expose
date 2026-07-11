@@ -41,7 +41,7 @@ function fitLine(ctx: CanvasRenderingContext2D, line: string, maxWidth: number):
 
 /**
  * Canvas G-code / GRBL log — imperative append, rAF batching, ring buffer.
- * Only paints the visible viewport (not the full scroll height as a giant bitmap).
+ * Spacer defines scroll height; sticky canvas paints only the visible viewport.
  */
 export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsoleProps>(
   function MachineConsole({ emptyLabel, maxLines = 200, visible = true }, ref) {
@@ -54,6 +54,8 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
     const stickBottomRef = useRef(true);
     const emptyLabelRef = useRef(emptyLabel);
     emptyLabelRef.current = emptyLabel;
+    const maxLinesRef = useRef(maxLines);
+    maxLinesRef.current = maxLines;
 
     const paint = useRef(() => {
       const wrap = wrapRef.current;
@@ -107,8 +109,8 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
         ctx.fillText(emptyLabelRef.current, PAD_X, PAD_Y);
       } else {
         const first = Math.max(0, Math.floor((scrollTop - PAD_Y) / LINE_HEIGHT));
-        const visible = Math.ceil(viewportHeight / LINE_HEIGHT) + 2;
-        const last = Math.min(lines.length, first + visible);
+        const visibleCount = Math.ceil(viewportHeight / LINE_HEIGHT) + 2;
+        const last = Math.min(lines.length, first + visibleCount);
         ctx.fillStyle = FG;
         for (let i = first; i < last; i += 1) {
           const y = PAD_Y + i * LINE_HEIGHT - scrollTop;
@@ -117,7 +119,7 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
       }
 
       if (stickBottomRef.current) {
-        wrap.scrollTop = contentHeight;
+        wrap.scrollTop = Math.max(0, contentHeight - viewportHeight);
       }
     });
 
@@ -136,8 +138,9 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
           lines.push(text);
         }
       }
-      if (lines.length > maxLines) {
-        linesRef.current = lines.slice(-maxLines);
+      const limit = maxLinesRef.current;
+      if (lines.length > limit) {
+        linesRef.current = lines.slice(-limit);
       }
 
       paint.current();
@@ -195,7 +198,7 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
           cancelAnimationFrame(flushRafRef.current);
         }
       };
-    }, [maxLines]);
+    }, []);
 
     useEffect(() => {
       if (visible) {
@@ -211,8 +214,9 @@ export const MachineConsole = forwardRef<MachineConsoleHandle, MachineConsolePro
         aria-live="polite"
         aria-label={emptyLabel}
       >
-        <div ref={spacerRef} className="machine-console__spacer" aria-hidden />
-        <canvas ref={canvasRef} className="machine-console__canvas" aria-hidden />
+        <div ref={spacerRef} className="machine-console__spacer" aria-hidden>
+          <canvas ref={canvasRef} className="machine-console__canvas" aria-hidden />
+        </div>
       </div>
     );
   },

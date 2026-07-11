@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 
 import { type GcodeJob } from "../lib/cam/gcode";
 import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
+import { formatGrblState, type GrblStateKey } from "../lib/grbl/grblState";
 import {
   isNotImplementedError,
   useMachineConnection,
@@ -130,19 +131,12 @@ const machineIcons = {
   status: (
     <svg {...ICON_PROPS}>
       <path
-        d="M15.6 6.6A6 6 0 1 0 16.4 10.4"
+        d="M2.5 10h3.2l1.6-4.2 2.4 8.4 2-4.2H17.5"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
         strokeLinecap="round"
-      />
-      <path
-        d="M16.4 3.8v3.2h-3.2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
         strokeLinejoin="round"
-        strokeLinecap="round"
       />
     </svg>
   ),
@@ -513,7 +507,10 @@ export function MachinePanel({
             </div>
             {connected && status?.state ? (
               <div className="machine-position__row machine-position__row--state">
-                <span>{t("machine.state", { state: status.state })}</span>
+                <span>{t("machine.state")}</span>
+                <span>
+                  {formatGrblState(status.state, (key: GrblStateKey) => t(`machine.states.${key}`))}
+                </span>
               </div>
             ) : null}
           </div>
@@ -573,6 +570,9 @@ export function MachinePanel({
             onJogCancel={handleJogCancel}
             onJogComplete={() => {
               void refreshStatus();
+              window.setTimeout(() => {
+                void refreshStatus();
+              }, 350);
             }}
             onJogError={(err) => {
               void handleCommandError(err);

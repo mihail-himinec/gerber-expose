@@ -310,12 +310,17 @@ pub async fn grbl_send(
 }
 
 #[tauri::command]
-pub fn grbl_soft_reset(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+pub fn grbl_soft_reset(
+    handle: String,
+    app: AppHandle,
+    state: State<'_, GrblState>,
+) -> Result<(), String> {
     let slot = state.get_slot(&handle)?;
+    let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
     let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
     write_realtime(guard.transport.as_mut(), 0x18)?;
-    thread::sleep(Duration::from_millis(500));
-    Ok(())
+    // Soft reset leaves FluidNC/GRBL in Alarm; unlock so the next job is not error:9.
+    recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &event_name)
 }
 
 #[tauri::command]
@@ -401,9 +406,15 @@ pub async fn grbl_stream_gcode(
 pub fn grbl_abort_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
     let slot = state.get_slot(&handle)?;
     let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    let was_streaming = guard.streaming_active.load(Ordering::SeqCst);
     guard.abort_stream.store(true, Ordering::SeqCst);
     guard.pause_stream.store(false, Ordering::SeqCst);
     write_realtime(guard.transport.as_mut(), 0x18)?;
+    // If no stream thread will run recovery, unlock here so the next job works.
+    if !was_streaming {
+        let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
+        let _ = recover_after_soft_reset(guard.transport.as_mut(), None, &event_name);
+    }
     Ok(())
 }
 
@@ -480,12 +491,39 @@ fn stream_lines(
     let mut buffered = 0usize;
     let mut last_data = Instant::now();
     let mut last_progress = Instant::now() - PROGRESS_INTERVAL;
+    let mut last_status_ask = Instant::now() - Duration::from_millis(500);
+
+    // Soft-reset stop leaves FluidNC in Alarm; unlock before the next job or
+    // every line fails with error:9 (G-code locked out during alarm).
+    {
+        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        if let Ok(status) = query_status_blocking(&mut guard) {
+            if status.state.eq_ignore_ascii_case("Alarm") {
+                let _ = app.emit(
+                    &line_event,
+                    "Alarm after previous stop — unlocking ($X)".to_string(),
+                );
+                recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &line_event)?;
+            }
+        }
+    }
 
     while completed < total {
         if abort.load(Ordering::SeqCst) {
             let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
             let _ = write_realtime(guard.transport.as_mut(), 0x18);
+            // FluidNC stays in Alarm after soft reset; unlock so the next start
+            // does not fail with error:9.
+            let _ = recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &line_event);
             return Err("Stream aborted".into());
+        }
+
+        // Realtime `?` — response is a `<...>` line handled below (not an `ok`).
+        if last_status_ask.elapsed() >= Duration::from_millis(400) {
+            if let Ok(mut guard) = slot.lock() {
+                let _ = write_realtime(guard.transport.as_mut(), b'?');
+                last_status_ask = Instant::now();
+            }
         }
 
         if !pause.load(Ordering::SeqCst) {
@@ -523,10 +561,17 @@ fn stream_lines(
 
         last_data = Instant::now();
 
+        // Status reports from realtime `?` — forward to the UI, do not treat as acks.
+        if line.contains('<') && line.contains('>') {
+            let _ = app.emit(&line_event, line.clone());
+            continue;
+        }
+
         if line.starts_with("error:") {
             let _ = app.emit(&line_event, line.clone());
             let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
             let _ = write_realtime(guard.transport.as_mut(), 0x18);
+            let _ = recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &line_event);
             return Err(line);
         }
 
@@ -588,6 +633,50 @@ fn write_stream_line(transport: &mut dyn Transport, line: &str) -> Result<(), St
 fn write_realtime(transport: &mut dyn Transport, byte: u8) -> Result<(), String> {
     transport.write_all(&[byte]).map_err(|err| err.to_string())?;
     transport.flush().map_err(|err| err.to_string())
+}
+
+/// After a soft reset (0x18), FluidNC/GRBL enters Alarm and rejects G-code with
+/// error:9 until unlocked. Wait for the welcome banner, then send `$X`.
+fn recover_after_soft_reset(
+    transport: &mut dyn Transport,
+    app: Option<&AppHandle>,
+    line_event: &str,
+) -> Result<(), String> {
+    thread::sleep(Duration::from_millis(300));
+    drain_input(transport, 900);
+
+    if let Some(app) = app {
+        let _ = app.emit(line_event, "> $X".to_string());
+    }
+    write_line(transport, "$X")?;
+    match app {
+        Some(app) => match read_until_ok_or_error(transport, app, line_event) {
+            Ok(_) => Ok(()),
+            Err(err) => {
+                // Already unlocked / idle is fine; do not fail abort/reset paths —
+                // the next stream start also checks Alarm.
+                let _ = app.emit(line_event, format!("unlock after reset: {err}"));
+                Ok(())
+            }
+        },
+        None => {
+            // Drain until ok/error without UI events.
+            let mut empty_reads = 0u32;
+            loop {
+                let line = read_line(transport, LINE_READ_TIMEOUT)?;
+                if line.is_empty() {
+                    empty_reads += 1;
+                    if empty_reads >= MAX_EMPTY_READS {
+                        return Ok(());
+                    }
+                    continue;
+                }
+                if line.starts_with("ok") || line.starts_with("error:") {
+                    return Ok(());
+                }
+            }
+        }
+    }
 }
 
 fn drain_input(transport: &mut dyn Transport, max_ms: u64) {

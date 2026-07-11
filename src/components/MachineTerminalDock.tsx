@@ -12,9 +12,6 @@ export interface MachineTerminalBinding {
 interface MachineTerminalDockProps {
   consoleRef: RefObject<MachineConsoleHandle | null>;
   binding: MachineTerminalBinding | null;
-  streaming: boolean;
-  progressSent: number;
-  progressTotal: number;
   collapsed: boolean;
   height: number;
   onHeightChange: (height: number) => void;
@@ -27,9 +24,6 @@ const DEFAULT_MAX_HEIGHT_RATIO = 0.55;
 export function MachineTerminalDock({
   consoleRef,
   binding,
-  streaming,
-  progressSent,
-  progressTotal,
   collapsed,
   height,
   onHeightChange,
@@ -114,15 +108,6 @@ export function MachineTerminalDock({
 
           <header className="machine-terminal__header">
             <span className="machine-terminal__title">{t("machine.sectionConsole")}</span>
-            {streaming && progressTotal > 0 ? (
-              <span className="machine-terminal__progress">
-                {t("machine.progress", {
-                  sent: progressSent,
-                  total: progressTotal,
-                  percent: Math.min(100, Math.round((progressSent / progressTotal) * 100)),
-                })}
-              </span>
-            ) : null}
           </header>
         </>
       ) : null}

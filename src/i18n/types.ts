@@ -288,6 +288,17 @@ export interface Messages {
     resume: string;
     send: string;
     state: string;
+    states: {
+      idle: string;
+      run: string;
+      hold: string;
+      jog: string;
+      alarm: string;
+      door: string;
+      check: string;
+      home: string;
+      sleep: string;
+    };
     mpos: string;
     mposLabel: string;
     progress: string;
@@ -326,6 +337,8 @@ export interface Messages {
     settingsColParam: string;
     settingsColName: string;
     settingsColValue: string;
+    settingsUnknownParam: string;
+    settingsUnknownHint: string;
     settingsApply: string;
     settingsApplying: string;
     settingsSaved: string;
