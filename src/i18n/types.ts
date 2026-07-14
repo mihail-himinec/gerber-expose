@@ -82,6 +82,8 @@ export interface Messages {
     properties: string;
     operation: string;
     mode: string;
+    cam: string;
+    machine: string;
     layersCount: string;
     resize: string;
     resizeWidth: string;
@@ -93,6 +95,11 @@ export interface Messages {
     showTerminal: string;
     hideTerminal: string;
     layout: string;
+  };
+  tabs: {
+    prepare: string;
+    machine: string;
+    switcher: string;
   };
   viewMode: {
     top: string;
@@ -208,6 +215,7 @@ export interface Messages {
     viewGcode: string;
     download: string;
     downloadSaved: string;
+    goToMachine: string;
     generatingPath: string;
     generatingGcode: string;
     exposureLines: string;

@@ -492,10 +492,6 @@ export function MachinePanel({
         ) : null}
 
         <div className="machine-actions">
-          
-
-          
-
           <div className={`machine-position${connected ? "" : " machine-position--offline"}`}>
             <div className="machine-position__row">
               <span>{t("machine.positionMpos")}</span>
@@ -600,8 +596,6 @@ export function MachinePanel({
             {t("machine.emergencyStop")}
           </button>
         ) : null}
-
-        
 
         <div className="machine-run-row">
           <button

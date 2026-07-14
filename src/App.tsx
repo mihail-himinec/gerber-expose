@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import "./App.css";
 import { AppStatusBar } from "./components/AppStatusBar";
-import { AppToolbar } from "./components/AppToolbar";
+import { AppToolbar, type AppTab } from "./components/AppToolbar";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposureSimIsland, type ExposureSimIslandHandle } from "./components/ExposureSimIsland";
 import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
@@ -168,6 +168,7 @@ function App() {
   const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false);
   const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
   const [terminalCollapsed, setTerminalCollapsed] = useState(false);
+  const [appTab, setAppTab] = useState<AppTab>("prepare");
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
 
@@ -1032,6 +1033,7 @@ function App() {
     setSelectedLayerId(null);
     setLayerOpacities({});
     setActiveOp("exposure");
+    setAppTab("prepare");
     setInitialOps({ exposure: undefined, mill: undefined });
     setWorkspaceEpoch((n) => n + 1);
     resetSharedSession();
@@ -1113,6 +1115,7 @@ function App() {
         camDisabled={machineBusy}
         panelLayerId={selectedLayerId}
         onStartSim={handleStartSim}
+        onGoToMachine={() => setAppTab("machine")}
         onPreview={handlePreview}
         onError={setError}
         initial={initialOps[op]}
@@ -1139,6 +1142,8 @@ function App() {
         onGridStepChange={setGridStep}
         onGridStyleChange={setGridStyle}
         onUnitChange={handleUnitChange}
+        appTab={appTab}
+        onAppTabChange={setAppTab}
         leftPanelCollapsed={leftPanelCollapsed}
         rightPanelCollapsed={rightPanelCollapsed}
         terminalCollapsed={terminalCollapsed}
@@ -1187,162 +1192,174 @@ function App() {
           onOpenProject={() => void handleOpenProject()}
         />
       ) : project ? (
-        <div className="workspace">
-          <ResizablePanel
-            side="left"
-            title={t("panels.cam")}
-            defaultWidth={340}
-            collapsed={leftPanelCollapsed}
+        <>
+          <div
+            className="workspace"
+            hidden={appTab !== "prepare"}
+            aria-hidden={appTab !== "prepare"}
           >
-            <div className="left-panel">
-              <div className="left-panel__layers">
-                <LayerPanel
-                  layers={project.readResult.layers}
-                  visibleLayerIds={visibleLayerIds}
-                  selectedLayerId={selectedLayerId}
-                  exposureLayerId={previews[activeOp]?.layerId ?? null}
-                  layerOpacities={layerOpacities}
-                  onToggleVisibility={toggleLayerVisibility}
-                  onShowAll={showAllLayers}
-                  onHideAll={hideAllLayers}
-                  onSelectLayer={selectLayer}
-                  onOpacityChange={setLayerOpacity}
-                />
-              </div>
+            <ResizablePanel
+              side="left"
+              title={t("panels.layers")}
+              defaultWidth={300}
+              collapsed={leftPanelCollapsed}
+            >
+              <LayerPanel
+                layers={project.readResult.layers}
+                visibleLayerIds={visibleLayerIds}
+                selectedLayerId={selectedLayerId}
+                exposureLayerId={previews[activeOp]?.layerId ?? null}
+                layerOpacities={layerOpacities}
+                onToggleVisibility={toggleLayerVisibility}
+                onShowAll={showAllLayers}
+                onHideAll={hideAllLayers}
+                onSelectLayer={selectLayer}
+                onOpacityChange={setLayerOpacity}
+              />
+            </ResizablePanel>
 
-              <div className="left-panel__cam">
-                <OperationModePicker value={activeOp} onChange={setActiveOp} disabled={machineBusy} />
-                <div className="left-panel__content">
-                  {OPERATION_KINDS.map((op) => (
-                    <div
-                      key={op}
-                      className="left-panel__workspace"
-                      hidden={activeOp !== op}
-                      aria-hidden={activeOp !== op}
-                    >
-                      {renderWorkspace(op)}
-                    </div>
-                  ))}
+            <section className="center-stage">
+              <div className="center-stage__viewer">
+                <div className="viewer-islands-bar viewer-islands-bar--top">
+                  <ViewerToolsIsland
+                    activeTool={viewerTool}
+                    onToolChange={setViewerTool}
+                    onFitView={() => viewerActionsRef.current?.fitView()}
+                    onResetView={() => viewerActionsRef.current?.resetView()}
+                    flipHorizontal={flipHorizontal}
+                    onFlipHorizontalChange={setFlipHorizontal}
+                  />
+                  {(camSimActive && showGcodeMinimap) || liveRunActive
+                    ? job
+                      ? <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
+                      : null
+                    : null}
+                </div>
+                <BoardViewer
+                  boardScene={boardScene}
+                  camChains={displayChains}
+                  camOverlayVisible={camOverlayVisible}
+                  camSimActive={camSimActive}
+                  liveExecutionActive={liveRunActive}
+                  liveExecutionProgressRef={liveExecutionProgressRef}
+                  liveExecutionStreamingRef={liveExecutionStreamingRef}
+                  liveExecutionSentRef={liveExecutionSentRef}
+                  liveExecutionTickRef={liveExecutionTickRef}
+                  camSimPlaying={simPlaying}
+                  camSimProgress={simProgress}
+                  camSimSpeed={simSpeed}
+                  camSimFeedRate={feedRate}
+                  camSimLengthMm={engraveLengthMm}
+                  camSimDurationSec={simDurationSec}
+                  camSimMotion={simMotion}
+                  camJob={job}
+                  camSimUiRef={camSimUiRef}
+                  gcodeSimMapRef={gcodeSimMapRef}
+                  onCamSimComplete={handleCamSimComplete}
+                  camSpotDiameterSource={camSpotDiameterSource}
+                  camToolDiameterSource={camToolDiameterSource}
+                  camDrillMode={camDrillMode}
+                  headMarkerSource={machineOverlay.head}
+                  workAreaSource={machineOverlay.area}
+                  workZeroSource={machineOverlay.zero}
+                  camSimShowHead
+                  viewMode={viewMode}
+                  viewBox={project.viewBox}
+                  sourceUnits={project.sourceUnits}
+                  unit={displayUnit}
+                  gridStep={gridStep}
+                  gridStyle={gridStyle}
+                  flipHorizontal={flipHorizontal}
+                  viewerTool={viewerTool}
+                  onStatusChange={handleViewerStatus}
+                  onRegisterActions={handleViewerActions}
+                />
+                <div className="viewer-islands-bar">
+                  <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
+                  {camSimActive ? (
+                    <ExposureSimIsland
+                      ref={exposureSimRef}
+                      playing={simPlaying}
+                      progress={simProgress}
+                      speed={simSpeed}
+                      engraveLengthMm={engraveLengthMm}
+                      feedRate={feedRate}
+                      simDurationSec={simDurationSec}
+                      isDrillMode={activeOp === "mill" && millLayerType === "drill"}
+                      isOutlineMode={activeOp === "mill" && millLayerType === "outline"}
+                      disabled={previewStale || generatingExposure}
+                      onPlayPause={handleSimPlayPause}
+                      onReset={handleSimReset}
+                      onProgressChange={handleSimProgressChange}
+                      onSpeedChange={setSimSpeed}
+                      onClose={handleCloseSim}
+                      showMinimap={showGcodeMinimap}
+                      onToggleMinimap={() => setShowGcodeMinimap((prev) => !prev)}
+                    />
+                  ) : null}
                 </div>
               </div>
-            </div>
-          </ResizablePanel>
+            </section>
 
-          <section className="center-stage">
-            <div className="center-stage__viewer">
-              <div className="viewer-islands-bar viewer-islands-bar--top">
-                <ViewerToolsIsland
-                  activeTool={viewerTool}
-                  onToolChange={setViewerTool}
-                  onFitView={() => viewerActionsRef.current?.fitView()}
-                  onResetView={() => viewerActionsRef.current?.resetView()}
-                  flipHorizontal={flipHorizontal}
-                  onFlipHorizontalChange={setFlipHorizontal}
-                />
-                {(camSimActive && showGcodeMinimap) || liveRunActive
-                  ? job
-                    ? <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
-                    : null
-                  : null}
+            <ResizablePanel
+              side="right"
+              title={t("panels.operation")}
+              defaultWidth={340}
+              collapsed={rightPanelCollapsed}
+            >
+              <div className="right-panel">
+                <OperationModePicker value={activeOp} onChange={setActiveOp} disabled={machineBusy} />
+                <div className="right-panel__content">
+                  <div className="right-panel__cam">
+                    {OPERATION_KINDS.map((op) => (
+                      <div
+                        key={op}
+                        className="right-panel__workspace"
+                        hidden={activeOp !== op}
+                        aria-hidden={activeOp !== op}
+                      >
+                        {renderWorkspace(op)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-              <BoardViewer
-              boardScene={boardScene}
-              camChains={displayChains}
-              camOverlayVisible={camOverlayVisible}
-              camSimActive={camSimActive}
-              liveExecutionActive={liveRunActive}
-              liveExecutionProgressRef={liveExecutionProgressRef}
-              liveExecutionStreamingRef={liveExecutionStreamingRef}
-              liveExecutionSentRef={liveExecutionSentRef}
-              liveExecutionTickRef={liveExecutionTickRef}
-              camSimPlaying={simPlaying}
-              camSimProgress={simProgress}
-              camSimSpeed={simSpeed}
-              camSimFeedRate={feedRate}
-              camSimLengthMm={engraveLengthMm}
-              camSimDurationSec={simDurationSec}
-              camSimMotion={simMotion}
-              camJob={job}
-              camSimUiRef={camSimUiRef}
-              gcodeSimMapRef={gcodeSimMapRef}
-              onCamSimComplete={handleCamSimComplete}
-              camSpotDiameterSource={camSpotDiameterSource}
-              camToolDiameterSource={camToolDiameterSource}
-              camDrillMode={camDrillMode}
-              headMarkerSource={machineOverlay.head}
-              workAreaSource={machineOverlay.area}
-              workZeroSource={machineOverlay.zero}
-              camSimShowHead
-              viewMode={viewMode}
-              viewBox={project.viewBox}
-              sourceUnits={project.sourceUnits}
-              unit={displayUnit}
-              gridStep={gridStep}
-              gridStyle={gridStyle}
-              flipHorizontal={flipHorizontal}
-              viewerTool={viewerTool}
-              onStatusChange={handleViewerStatus}
-              onRegisterActions={handleViewerActions}
-            />
-            <div className="viewer-islands-bar">
-              <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
-              {camSimActive ? (
-                <ExposureSimIsland
-                  ref={exposureSimRef}
-                  playing={simPlaying}
-                  progress={simProgress}
-                  speed={simSpeed}
-                  engraveLengthMm={engraveLengthMm}
-                  feedRate={feedRate}
-                  simDurationSec={simDurationSec}
-                  isDrillMode={activeOp === "mill" && millLayerType === "drill"}
-                  isOutlineMode={activeOp === "mill" && millLayerType === "outline"}
-                  disabled={previewStale || generatingExposure}
-                  onPlayPause={handleSimPlayPause}
-                  onReset={handleSimReset}
-                  onProgressChange={handleSimProgressChange}
-                  onSpeedChange={setSimSpeed}
-                  onClose={handleCloseSim}
-                  showMinimap={showGcodeMinimap}
-                  onToggleMinimap={() => setShowGcodeMinimap((prev) => !prev)}
-                />
-              ) : null}
-            </div>
-            </div>
-            <MachineTerminalDock
-              consoleRef={machineConsoleRef}
-              binding={terminalBinding}
-              collapsed={terminalCollapsed}
-              height={terminalHeight}
-              onHeightChange={setTerminalHeight}
-            />
-          </section>
+            </ResizablePanel>
+          </div>
 
-          <ResizablePanel
-            side="right"
-            title={t("panels.machine")}
-            defaultWidth={340}
-            collapsed={rightPanelCollapsed}
+          <div
+            className="workspace workspace--machine"
+            hidden={appTab !== "machine"}
+            aria-hidden={appTab !== "machine"}
           >
-            <div className="right-panel">
-              <MachinePanel
-                profilesData={profilesData}
-                onProfilesChange={persistProfiles}
-                profileId={profilesData.assignments[activeOp]}
-                onSelectProfile={(id) => assignProfile(activeOp, id)}
-                job={previews[activeOp]?.job ?? null}
-                panelActive
+            <section className="machine-stage">
+              <div className="machine-stage__panel">
+                <MachinePanel
+                  profilesData={profilesData}
+                  onProfilesChange={persistProfiles}
+                  profileId={profilesData.assignments[activeOp]}
+                  onSelectProfile={(id) => assignProfile(activeOp, id)}
+                  job={previews[activeOp]?.job ?? null}
+                  panelActive={appTab === "machine"}
+                  consoleRef={machineConsoleRef}
+                  onTerminalBinding={handleTerminalBinding}
+                  onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
+                  onStreamUiFrame={(progress, streaming) =>
+                    handleStreamUiFrame(activeOp, progress, streaming)
+                  }
+                  sharedWarning={sharedProfileWarning}
+                />
+              </div>
+              <MachineTerminalDock
                 consoleRef={machineConsoleRef}
-                onTerminalBinding={handleTerminalBinding}
-                onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
-                onStreamUiFrame={(progress, streaming) =>
-                  handleStreamUiFrame(activeOp, progress, streaming)
-                }
-                sharedWarning={sharedProfileWarning}
+                binding={terminalBinding}
+                collapsed={terminalCollapsed}
+                height={terminalHeight}
+                onHeightChange={setTerminalHeight}
               />
-            </div>
-          </ResizablePanel>
-        </div>
+            </section>
+          </div>
+        </>
       ) : null}
 
       <AppStatusBar

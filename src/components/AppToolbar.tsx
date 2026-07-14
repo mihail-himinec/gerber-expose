@@ -15,6 +15,8 @@ import { useI18n } from "../i18n";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
 
+export type AppTab = "prepare" | "machine";
+
 interface AppToolbarProps {
   loading: boolean;
   hasProject: boolean;
@@ -23,6 +25,8 @@ interface AppToolbarProps {
   gridStep: number;
   gridStyle: GridStyle;
   displayUnit: DisplayUnit;
+  appTab?: AppTab;
+  onAppTabChange?: (tab: AppTab) => void;
   onOpen: () => void;
   onGoHome: () => void;
   onLoadSample: (sampleId: string) => void;
@@ -49,6 +53,8 @@ export function AppToolbar({
   gridStep,
   gridStyle,
   displayUnit,
+  appTab = "prepare",
+  onAppTabChange,
   onOpen,
   onGoHome,
   onLoadSample,
@@ -96,6 +102,29 @@ export function AppToolbar({
           <span className="toolbar-brand__title">Gerber Expose</span>
         </button>
 
+        {hasProject && onAppTabChange ? (
+          <div className="toolbar-app-tabs" role="tablist" aria-label={t("tabs.switcher")}>
+            <button
+              type="button"
+              role="tab"
+              className={`toolbar-app-tab${appTab === "prepare" ? " toolbar-app-tab--active" : ""}`}
+              aria-selected={appTab === "prepare"}
+              onClick={() => onAppTabChange("prepare")}
+            >
+              {t("tabs.prepare")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={`toolbar-app-tab${appTab === "machine" ? " toolbar-app-tab--active" : ""}`}
+              aria-selected={appTab === "machine"}
+              onClick={() => onAppTabChange("machine")}
+            >
+              {t("tabs.machine")}
+            </button>
+          </div>
+        ) : null}
+
         <div className="toolbar-left__actions">
           <button type="button" className="toolbar-text-btn" onClick={onOpen} disabled={loading}>
             <IconFolderOpen />
@@ -136,58 +165,62 @@ export function AppToolbar({
       </div>
 
       <div className="toolbar-right">
-        <div className="toolbar-grid-group" role="group" aria-label={t("toolbar.gridStyle")}>
-          {GRID_STYLES.map((style) => (
-            <button
-              key={style}
-              type="button"
-              className={`toolbar-grid-style-btn${
-                gridStyle === style ? " toolbar-grid-style-btn--active" : ""
-              }`}
-              title={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
-              aria-label={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
-              aria-pressed={gridStyle === style}
-              onClick={() => onGridStyleChange(style)}
-            >
-              {style === "lines" ? <IconGridLines /> : <IconGridPlus />}
-            </button>
-          ))}
-        </div>
+        {appTab !== "machine" ? (
+          <>
+            <div className="toolbar-grid-group" role="group" aria-label={t("toolbar.gridStyle")}>
+              {GRID_STYLES.map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  className={`toolbar-grid-style-btn${
+                    gridStyle === style ? " toolbar-grid-style-btn--active" : ""
+                  }`}
+                  title={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
+                  aria-label={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
+                  aria-pressed={gridStyle === style}
+                  onClick={() => onGridStyleChange(style)}
+                >
+                  {style === "lines" ? <IconGridLines /> : <IconGridPlus />}
+                </button>
+              ))}
+            </div>
 
-        <Picker
-          className="ui-dropdown--toolbar"
-          face={
-            <>
-              {t("toolbar.grid", { step: gridStep, unit: unitSuffix })}
-            </>
-          }
-          value={gridStep}
-          options={GRID_STEP_OPTIONS[displayUnit].map((step) => ({
-            value: step,
-            label: `${step} ${unitSuffix}`,
-          }))}
-          onChange={(value) => onGridStepChange(Number(value))}
-          ariaLabel={t("toolbar.gridStep")}
-        />
+            <Picker
+              className="ui-dropdown--toolbar"
+              face={
+                <>
+                  {t("toolbar.grid", { step: gridStep, unit: unitSuffix })}
+                </>
+              }
+              value={gridStep}
+              options={GRID_STEP_OPTIONS[displayUnit].map((step) => ({
+                value: step,
+                label: `${step} ${unitSuffix}`,
+              }))}
+              onChange={(value) => onGridStepChange(Number(value))}
+              ariaLabel={t("toolbar.gridStep")}
+            />
 
-        <Picker
-          className="ui-dropdown--toolbar ui-dropdown--accent"
-          face={
-            <>
-              <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
-              <span className="ui-dropdown__value">{unitDisplayName(displayUnit)}</span>
-            </>
-          }
-          value={displayUnit}
-          options={[
-            { value: "mm", label: "MM" },
-            { value: "mil", label: "MIL" },
-            { value: "inch", label: "INCH" },
-          ]}
-          onChange={(value) => onUnitChange(value as DisplayUnit)}
-          accent
-          ariaLabel={t("toolbar.unitPicker")}
-        />
+            <Picker
+              className="ui-dropdown--toolbar ui-dropdown--accent"
+              face={
+                <>
+                  <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
+                  <span className="ui-dropdown__value">{unitDisplayName(displayUnit)}</span>
+                </>
+              }
+              value={displayUnit}
+              options={[
+                { value: "mm", label: "MM" },
+                { value: "mil", label: "MIL" },
+                { value: "inch", label: "INCH" },
+              ]}
+              onChange={(value) => onUnitChange(value as DisplayUnit)}
+              accent
+              ariaLabel={t("toolbar.unitPicker")}
+            />
+          </>
+        ) : null}
 
         <Picker
           className="ui-dropdown--toolbar"
@@ -201,31 +234,37 @@ export function AppToolbar({
           ariaLabel={t("lang.label")}
         />
 
-        {hasProject && onLeftPanelToggle && onRightPanelToggle && onTerminalToggle ? (
+        {hasProject && (onLeftPanelToggle || onRightPanelToggle || onTerminalToggle) ? (
           <>
             <div className="toolbar-divider" aria-hidden />
             <div className="toolbar-panel-toggles" role="group" aria-label={t("panels.layout")}>
-              <ToolbarPanelToggle
-                active={!leftPanelCollapsed}
-                label={leftPanelCollapsed ? t("panels.showLayers") : t("panels.hideLayers")}
-                onClick={onLeftPanelToggle}
-              >
-                <IconLayoutSidebarLeft />
-              </ToolbarPanelToggle>
-              <ToolbarPanelToggle
-                active={!rightPanelCollapsed}
-                label={rightPanelCollapsed ? t("panels.showProperties") : t("panels.hideProperties")}
-                onClick={onRightPanelToggle}
-              >
-                <IconLayoutSidebarRight />
-              </ToolbarPanelToggle>
-              <ToolbarPanelToggle
-                active={!terminalCollapsed}
-                label={terminalCollapsed ? t("panels.showTerminal") : t("panels.hideTerminal")}
-                onClick={onTerminalToggle}
-              >
-                <IconLayoutPanel />
-              </ToolbarPanelToggle>
+              {appTab === "prepare" && onLeftPanelToggle ? (
+                <ToolbarPanelToggle
+                  active={!leftPanelCollapsed}
+                  label={leftPanelCollapsed ? t("panels.showLayers") : t("panels.hideLayers")}
+                  onClick={onLeftPanelToggle}
+                >
+                  <IconLayoutSidebarLeft />
+                </ToolbarPanelToggle>
+              ) : null}
+              {appTab === "prepare" && onRightPanelToggle ? (
+                <ToolbarPanelToggle
+                  active={!rightPanelCollapsed}
+                  label={rightPanelCollapsed ? t("panels.showProperties") : t("panels.hideProperties")}
+                  onClick={onRightPanelToggle}
+                >
+                  <IconLayoutSidebarRight />
+                </ToolbarPanelToggle>
+              ) : null}
+              {appTab === "machine" && onTerminalToggle ? (
+                <ToolbarPanelToggle
+                  active={!terminalCollapsed}
+                  label={terminalCollapsed ? t("panels.showTerminal") : t("panels.hideTerminal")}
+                  onClick={onTerminalToggle}
+                >
+                  <IconLayoutPanel />
+                </ToolbarPanelToggle>
+              ) : null}
             </div>
           </>
         ) : null}

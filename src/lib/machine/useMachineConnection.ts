@@ -11,7 +11,7 @@ import type { MachineDriver } from "./driver";
 import { getDriver } from "./driverRegistry";
 import type { MachineProfile } from "./profile";
 import { syncMachineConnection } from "./syncConnection";
-import { isNotImplementedError, type MachineStreamProgress } from "./types";
+import { isNotImplementedError, type MachineStatus, type MachineStreamProgress } from "./types";
 
 export interface MachineConnection {
   driver: MachineDriver;

@@ -78,6 +78,8 @@ export const en: Messages = {
     properties: "Properties",
     operation: "Operation",
     mode: "Operation mode",
+    cam: "CAM",
+    machine: "Machine",
     layersCount: "Layers ({{count}})",
     resize: "Drag to resize width",
     resizeWidth: "Panel width «{{title}}»",
@@ -89,6 +91,11 @@ export const en: Messages = {
     showTerminal: "Show terminal",
     hideTerminal: "Hide terminal",
     layout: "Panel layout",
+  },
+  tabs: {
+    prepare: "Prepare",
+    machine: "Machine",
+    switcher: "App section",
   },
   viewMode: {
     top: "Top",
@@ -210,6 +217,7 @@ export const en: Messages = {
     viewGcode: "View G-code",
     download: "Download .nc",
     downloadSaved: "Saved {{filename}}",
+    goToMachine: "Send to machine",
     generatingPath: "Generating toolpath…",
     generatingGcode: "Generating G-code…",
     exposureLines: "Exposure: {{count}} lines",

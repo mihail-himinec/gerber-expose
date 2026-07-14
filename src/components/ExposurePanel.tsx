@@ -38,6 +38,7 @@ interface ExposurePanelProps {
   onChange: (settings: Partial<ExposurePlanSettings>) => void;
   onGenerate: () => void;
   onDownload: () => void;
+  onGoToMachine?: () => void;
   onShowHatch: () => void;
   onStartSim: () => void;
   showHatch: boolean;
@@ -103,6 +104,7 @@ export function ExposurePanel({
   onChange,
   onGenerate,
   onDownload,
+  onGoToMachine,
   onShowHatch,
   onStartSim,
   showHatch,
@@ -610,6 +612,16 @@ export function ExposurePanel({
                   >
                     <IconDownload />
                   </button>
+                  {onGoToMachine ? (
+                    <button
+                      type="button"
+                      className="machine-run-primary machine-run-primary--goto"
+                      onClick={onGoToMachine}
+                      disabled={disabled || previewStale || generateBusy}
+                    >
+                      <span>{t("exposure.goToMachine")}</span>
+                    </button>
+                  ) : null}
                 </>
               ) : null}
             </>

@@ -85,6 +85,7 @@ interface OperationWorkspaceProps {
   /** Layer highlighted in the layers panel — sync into the CAM select when compatible. */
   panelLayerId?: string | null;
   onStartSim: () => void;
+  onGoToMachine?: () => void;
   onPreview: (snap: OperationPreviewSnapshot) => void;
   onError: (message: string | null) => void;
   initial?: OperationInitialState;
@@ -101,6 +102,7 @@ export function OperationWorkspace({
   camDisabled = false,
   panelLayerId = null,
   onStartSim,
+  onGoToMachine,
   onPreview,
   onError,
   initial,
@@ -505,6 +507,7 @@ export function OperationWorkspace({
         onChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
         onGenerate={() => void generate()}
         onDownload={() => void handleDownload()}
+        onGoToMachine={onGoToMachine}
         onShowHatch={handleShowHatch}
         onStartSim={onStartSim}
         showHatch={showHatch}

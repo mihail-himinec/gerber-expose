@@ -78,6 +78,8 @@ export const ru = {
     properties: "Свойства",
     operation: "Операция",
     mode: "Режим обработки",
+    cam: "CAM",
+    machine: "Станок",
     layersCount: "Слои ({{count}})",
     resize: "Потяните для изменения ширины",
     resizeWidth: "Ширина панели «{{title}}»",
@@ -89,6 +91,11 @@ export const ru = {
     showTerminal: "Показать терминал",
     hideTerminal: "Скрыть терминал",
     layout: "Панели",
+  },
+  tabs: {
+    prepare: "Подготовка",
+    machine: "Станок",
+    switcher: "Раздел приложения",
   },
   viewMode: {
     top: "Верх",
@@ -210,6 +217,7 @@ export const ru = {
     viewGcode: "Просмотр G-кода",
     download: "Скачать .nc",
     downloadSaved: "Файл {{filename}} сохранён",
+    goToMachine: "На станок",
     generatingPath: "Генерация траектории…",
     generatingGcode: "Генерация G-кода…",
     exposureLines: "Экспонирование: {{count}} линий",
