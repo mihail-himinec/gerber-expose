@@ -1,10 +1,11 @@
 const DB_NAME = "gerber-expose";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 export const SESSIONS_STORE = "sessions";
 export const RECENTS_STORE = "recents";
+export const GCODE_FILES_STORE = "gcode-files";
 
-/** Shared IndexedDB handle. v1 had only `sessions`; v2 adds `recents` (keyed by id). */
+/** Shared IndexedDB handle. v1 sessions; v2 recents; v3 gcode-files. */
 export function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -15,6 +16,9 @@ export function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(RECENTS_STORE)) {
         db.createObjectStore(RECENTS_STORE, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(GCODE_FILES_STORE)) {
+        db.createObjectStore(GCODE_FILES_STORE, { keyPath: "id" });
       }
     };
     request.onsuccess = () => resolve(request.result);

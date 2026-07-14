@@ -16,6 +16,7 @@ import {
 } from "../lib/machine/profileStore";
 import { useI18n } from "../i18n";
 import type { MachineConsoleHandle } from "./MachineConsole";
+import type { MachineJobBinding } from "./MachineFilesPanel";
 import { MachineJogPad } from "./MachineJogPad";
 import { MachineProfileBar } from "./MachineProfileBar";
 import { MachineProfileEditModal } from "./MachineProfileEditModal";
@@ -59,42 +60,6 @@ const machineIcons = {
         strokeLinecap="round"
       />
       <path d="M4 16h3M4 16v-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  ),
-  frame: (
-    <svg {...ICON_PROPS}>
-      <rect
-        x="3.5"
-        y="4.5"
-        width="13"
-        height="11"
-        rx="1"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeDasharray="2.6 2"
-      />
-    </svg>
-  ),
-  play: (
-    <svg {...ICON_PROPS}>
-      <path d="M6 4.5 15.5 10 6 15.5Z" fill="currentColor" />
-    </svg>
-  ),
-  stop: (
-    <svg {...ICON_PROPS}>
-      <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor" />
-    </svg>
-  ),
-  pause: (
-    <svg {...ICON_PROPS}>
-      <rect x="6" y="4.5" width="3" height="11" rx="1" fill="currentColor" />
-      <rect x="11" y="4.5" width="3" height="11" rx="1" fill="currentColor" />
-    </svg>
-  ),
-  resume: (
-    <svg {...ICON_PROPS}>
-      <path d="M6 4.5 15.5 10 6 15.5Z" fill="currentColor" />
     </svg>
   ),
   reset: (
@@ -171,12 +136,6 @@ interface MachinePanelProps {
   profileId: string;
   /** Reassign this operation to a different profile. */
   onSelectProfile: (id: string) => void;
-  job: GcodeJob | null;
-  /** Context from Prepare: operation + layer labels for the job strip. */
-  jobInfo?: {
-    operationLabel: string;
-    layerLabel: string | null;
-  } | null;
   onStatusChange?: (snapshot: MachineStatusSnapshot) => void;
   /** Optional warning shown when both operations target the same profile. */
   sharedWarning?: string | null;
@@ -186,6 +145,8 @@ interface MachinePanelProps {
   consoleRef: RefObject<MachineConsoleHandle | null>;
   /** Registers send/progress controls for the bottom terminal when this panel is active. */
   onTerminalBinding?: (binding: MachineTerminalBinding | null) => void;
+  /** Registers Run / Pause / Stop for the files panel when this panel is active. */
+  onJobBinding?: (binding: MachineJobBinding | null) => void;
   /** Best-effort burn-trail tick — decoupled from GRBL streaming (may lag). */
   onStreamUiFrame?: (progress: MachineStreamProgress | null, streaming: boolean) => void;
 }
@@ -195,13 +156,12 @@ export function MachinePanel({
   onProfilesChange,
   profileId,
   onSelectProfile,
-  job,
-  jobInfo = null,
   onStatusChange,
   sharedWarning: _sharedWarning,
   panelActive = true,
   consoleRef,
   onTerminalBinding,
+  onJobBinding,
   onStreamUiFrame,
 }: MachinePanelProps) {
   const { t } = useI18n();
@@ -394,18 +354,8 @@ export function MachinePanel({
     await emergencyStop();
   }
 
-  async function handleFrame() {
-    if (!job) {
-      return;
-    }
-    await conn.frame(job);
-  }
-
-  async function handleRunJob() {
-    if (!job) {
-      return;
-    }
-    await conn.runJob(job);
+  async function handleRunJob(nextJob: GcodeJob) {
+    await conn.runJob(nextJob);
   }
 
   async function handlePauseResume() {
@@ -417,8 +367,23 @@ export function MachinePanel({
   }
 
   const machineDisabled = !connected || streaming || commandBusy;
+  const canStream = Boolean(driver.capabilities.streamGcode);
   const sendLineRef = useRef(conn.sendLine);
   sendLineRef.current = conn.sendLine;
+  const jobActionsRef = useRef({
+    runJob: async (_next: GcodeJob) => {},
+    pauseResume: () => {},
+    stop: () => {},
+  });
+  jobActionsRef.current = {
+    runJob: (nextJob) => handleRunJob(nextJob),
+    pauseResume: () => {
+      void handlePauseResume();
+    },
+    stop: () => {
+      void handleStopJob();
+    },
+  };
 
   useEffect(() => {
     if (!panelActive) {
@@ -435,6 +400,39 @@ export function MachinePanel({
       onTerminalBinding?.(null);
     };
   }, [panelActive, onTerminalBinding, machineDisabled]);
+
+  useEffect(() => {
+    if (!panelActive) {
+      onJobBinding?.(null);
+      return;
+    }
+
+    onJobBinding?.({
+      streaming,
+      paused,
+      canPause: driver.capabilities.pauseResume,
+      runDisabled: !connected || streaming || commandBusy || !canStream,
+      pauseDisabled: !connected || !streaming,
+      stopDisabled: !connected || !streaming || !driver.capabilities.abortStream,
+      runJob: (nextJob) => jobActionsRef.current.runJob(nextJob),
+      onPauseResume: () => jobActionsRef.current.pauseResume(),
+      onStop: () => jobActionsRef.current.stop(),
+    });
+
+    return () => {
+      onJobBinding?.(null);
+    };
+  }, [
+    panelActive,
+    onJobBinding,
+    streaming,
+    paused,
+    connected,
+    commandBusy,
+    canStream,
+    driver.capabilities.pauseResume,
+    driver.capabilities.abortStream,
+  ]);
 
   const handleJogCancel = useCallback(async () => {
     if (!driver.capabilities.jogCancel || !driver.jogCancel) {
@@ -485,19 +483,20 @@ export function MachinePanel({
       </div>
 
       <div className="panel-pane__body">
-        {connectError ? (
-          <p className="machine-notice machine-notice--warning" role="alert">
-            {connectError}
-          </p>
-        ) : null}
+        <div className="machine-stage__column">
+          {connectError ? (
+            <p className="machine-notice machine-notice--warning" role="alert">
+              {connectError}
+            </p>
+          ) : null}
 
-        {connecting ? <p className="machine-notice">{t("machine.connecting")}</p> : null}
+          {connecting ? <p className="machine-notice">{t("machine.connecting")}</p> : null}
 
-        {activeProfile.firmware === "moonraker" ? (
-          <p className="machine-notice machine-notice--warning">{t("machine.moonrakerNotImplemented")}</p>
-        ) : null}
+          {activeProfile.firmware === "moonraker" ? (
+            <p className="machine-notice machine-notice--warning">{t("machine.moonrakerNotImplemented")}</p>
+          ) : null}
 
-        <div className="machine-actions">
+          <div className="machine-actions">
           <div className={`machine-position${connected ? "" : " machine-position--offline"}`}>
             <div className="machine-position__row">
               <span>{t("machine.positionMpos")}</span>
@@ -581,6 +580,7 @@ export function MachinePanel({
             }}
           />
         </div>
+        </div>
       </div>
 
       {settingsOpen ? (
@@ -591,82 +591,17 @@ export function MachinePanel({
         />
       ) : null}
 
-      <div className="panel-pane__footer machine-control">
-        <div className="machine-job-strip" aria-label={t("machine.jobStrip")}>
-          <div className="machine-job-strip__main">
-            <span className="machine-job-strip__op">
-              {jobInfo?.operationLabel ?? t("panels.operation")}
-            </span>
-            {jobInfo?.layerLabel ? (
-              <span className="machine-job-strip__layer">{jobInfo.layerLabel}</span>
-            ) : null}
-          </div>
-          <div className="machine-job-strip__status">
-            {job ? (
-              <>
-                <span className="machine-job-strip__ready">{t("machine.jobReady")}</span>
-                <span className="machine-job-strip__lines">
-                  {t("machine.jobLines", { count: job.lineCount })}
-                </span>
-                {streaming && progress && progress.total > 0 ? (
-                  <span className="machine-job-strip__progress">
-                    {t("machine.progress", {
-                      sent: progress.sent,
-                      total: progress.total,
-                      percent: Math.min(100, Math.round((progress.sent / progress.total) * 100)),
-                    })}
-                  </span>
-                ) : null}
-              </>
-            ) : (
-              <span className="machine-job-strip__missing">{t("machine.noJobHint")}</span>
-            )}
-          </div>
+      {connected && driver.capabilities.emergencyStop ? (
+        <div className="panel-pane__footer machine-control">
+          <button
+            type="button"
+            className="machine-estop"
+            onClick={() => void handleEmergencyStop()}
+          >
+            {t("machine.emergencyStop")}
+          </button>
         </div>
-
-        <div className="machine-control__actions">
-          <div className="machine-run-row">
-            <button
-              type="button"
-              className="machine-run-primary"
-              onClick={() => void handleRunJob()}
-              disabled={machineDisabled || !job || !driver.capabilities.streamGcode}
-            >
-              {machineIcons.play}
-              <span>{streaming ? t("machine.streaming") : t("machine.runJob")}</span>
-            </button>
-            <ToolButton
-              label={t("machine.frame")}
-              icon={machineIcons.frame}
-              onClick={() => void handleFrame()}
-              disabled={machineDisabled || !job || !driver.capabilities.streamGcode}
-            />
-            {driver.capabilities.pauseResume ? (
-              <ToolButton
-                label={paused ? t("machine.resume") : t("machine.pause")}
-                icon={paused ? machineIcons.resume : machineIcons.pause}
-                onClick={() => void handlePauseResume()}
-                disabled={!connected || !streaming}
-              />
-            ) : null}
-            <ToolButton
-              label={t("machine.stop")}
-              icon={machineIcons.stop}
-              onClick={() => void handleStopJob()}
-              disabled={!connected || !streaming || !driver.capabilities.abortStream}
-            />
-          </div>
-          {connected && driver.capabilities.emergencyStop ? (
-            <button
-              type="button"
-              className="machine-estop"
-              onClick={() => void handleEmergencyStop()}
-            >
-              {t("machine.emergencyStop")}
-            </button>
-          ) : null}
-        </div>
-      </div>
+      ) : null}
 
       {profileEditOpen ? (
         <MachineProfileEditModal

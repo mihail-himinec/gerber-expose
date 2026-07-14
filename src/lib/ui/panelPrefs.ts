@@ -2,6 +2,8 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "gerber-expose.panel-prefs";
 
+export type AppTabPref = "prepare" | "machine";
+
 export type PanelPrefs = {
   layersOpen: boolean;
   camToolOpen: boolean;
@@ -9,6 +11,7 @@ export type PanelPrefs = {
   leftPanelCollapsed: boolean;
   rightPanelCollapsed: boolean;
   terminalCollapsed: boolean;
+  appTab: AppTabPref;
 };
 
 const DEFAULTS: PanelPrefs = {
@@ -17,8 +20,13 @@ const DEFAULTS: PanelPrefs = {
   camOutputOpen: false,
   leftPanelCollapsed: false,
   rightPanelCollapsed: false,
-  terminalCollapsed: false,
+  terminalCollapsed: true,
+  appTab: "prepare",
 };
+
+function coerceAppTab(value: unknown): AppTabPref {
+  return value === "machine" ? "machine" : "prepare";
+}
 
 let prefs: PanelPrefs = readStored();
 const listeners = new Set<() => void>();
@@ -50,6 +58,7 @@ function readStored(): PanelPrefs {
         typeof parsed.terminalCollapsed === "boolean"
           ? parsed.terminalCollapsed
           : DEFAULTS.terminalCollapsed,
+      appTab: coerceAppTab(parsed.appTab),
     };
   } catch {
     return { ...DEFAULTS };

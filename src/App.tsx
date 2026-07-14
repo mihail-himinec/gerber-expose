@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isTauri } from "@tauri-apps/api/core";
 import "./App.css";
+import { AppSettingsModal } from "./components/AppSettingsModal";
 import { AppStatusBar } from "./components/AppStatusBar";
-import { AppToolbar, type AppTab, type MachineStatusChip } from "./components/AppToolbar";
+import { AppToolbar, type MachineStatusChip } from "./components/AppToolbar";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposureSimIsland, type ExposureSimIslandHandle } from "./components/ExposureSimIsland";
 import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
@@ -15,6 +16,7 @@ import {
   type MachineTerminalBinding,
 } from "./components/MachineTerminalDock";
 import { MachinePanel } from "./components/MachinePanel";
+import { MachineFilesPanel, type MachineJobBinding } from "./components/MachineFilesPanel";
 import { OperationModePicker } from "./components/OperationModePicker";
 import {
   OperationWorkspace,
@@ -46,15 +48,24 @@ import { buildBoardScene } from "./lib/viewer/boardScene";
 import { jobMmToDisplay } from "./lib/viewer/jobDisplayMap";
 import {
   exposureLayerLabel,
+  gcodeFilenameForLayer,
   inferInitialViewMode,
   isGcodeLayer,
   viewModeForLayerSide,
 } from "./lib/gerber/exposureLayer";
+import {
+  deleteGcodeFile,
+  getGcodeFile,
+  listGcodeFiles,
+  saveGcodeFile,
+  type StoredGcodeFileMeta,
+} from "./lib/gcode/storage";
 import { loadGerberFiles } from "./lib/gerber/loadGerber";
 import { fetchSampleFiles, listSampleProjects } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import { clearAutosave, loadAutosave, saveAutosave } from "./lib/project/autosave";
 import { usePanelPref } from "./lib/ui/panelPrefs";
+import { syncNativeAppMenu } from "./lib/app/nativeMenu";
 import {
   getRecentSnapshot,
   inlineProjectName,
@@ -170,9 +181,13 @@ function App() {
   const [leftPanelCollapsed, setLeftPanelCollapsed] = usePanelPref("leftPanelCollapsed");
   const [rightPanelCollapsed, setRightPanelCollapsed] = usePanelPref("rightPanelCollapsed");
   const [terminalCollapsed, setTerminalCollapsed] = usePanelPref("terminalCollapsed");
-  const [appTab, setAppTab] = useState<AppTab>("prepare");
+  const [appTab, setAppTab] = usePanelPref("appTab");
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
+  const [jobBinding, setJobBinding] = useState<MachineJobBinding | null>(null);
+  const [gcodeFiles, setGcodeFiles] = useState<StoredGcodeFileMeta[]>([]);
+  const [selectedGcodeId, setSelectedGcodeId] = useState<string | null>(null);
+  const [appSettingsOpen, setAppSettingsOpen] = useState(false);
 
   const [viewMode, setViewMode] = useState<BoardViewMode>("top");
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>("mm");
@@ -380,6 +395,10 @@ function App() {
 
   const handleTerminalBinding = useCallback((binding: MachineTerminalBinding | null) => {
     setTerminalBinding(binding);
+  }, []);
+
+  const handleJobBinding = useCallback((binding: MachineJobBinding | null) => {
+    setJobBinding(binding);
   }, []);
 
   useEffect(() => {
@@ -1064,6 +1083,93 @@ function App() {
     setGridStep(closest);
   }
 
+  const refreshGcodeFiles = useCallback(async () => {
+    try {
+      setGcodeFiles(await listGcodeFiles());
+    } catch {
+      // Ignore unreadable G-code store.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshGcodeFiles();
+  }, [refreshGcodeFiles]);
+
+  const selectMachineGcode = useCallback(async (id: string | null) => {
+    if (!id) {
+      setSelectedGcodeId(null);
+      return;
+    }
+    try {
+      const file = await getGcodeFile(id);
+      if (!file) {
+        setSelectedGcodeId(null);
+        await refreshGcodeFiles();
+        return;
+      }
+      setSelectedGcodeId(file.id);
+    } catch {
+      setError(t("errors.downloadGcode"));
+    }
+  }, [refreshGcodeFiles, t]);
+
+  const handleSendToMachine = useCallback(async () => {
+    const preview = previews[activeOp];
+    if (!project || !preview?.job || preview.previewStale || preview.generating) {
+      return;
+    }
+    const layer = preview.layerId
+      ? project.readResult.layers.find((item) => item.id === preview.layerId)
+      : null;
+    const name = layer ? gcodeFilenameForLayer(layer) : `${activeOp}.nc`;
+    try {
+      const saved = await saveGcodeFile({
+        name,
+        operation: activeOp,
+        layerId: preview.layerId,
+        layerLabel: layer ? exposureLayerLabel(layer, t) : null,
+        projectName: projectSource ? projectDisplayName(projectSource) : null,
+        job: preview.job,
+        geometryFingerprint: preview.geometryFingerprint,
+      });
+      await refreshGcodeFiles();
+      setSelectedGcodeId(saved.id);
+      setAppTab("machine");
+      setFlashMessage(null);
+      setError(null);
+    } catch {
+      setError(t("errors.downloadGcode"));
+    }
+  }, [
+    previews,
+    activeOp,
+    project,
+    projectSource,
+    projectDisplayName,
+    refreshGcodeFiles,
+    t,
+  ]);
+
+  const handleDeleteGcodeFile = useCallback(
+    async (id: string) => {
+      try {
+        await deleteGcodeFile(id);
+        if (selectedGcodeId === id) {
+          setSelectedGcodeId(null);
+        }
+        await refreshGcodeFiles();
+      } catch {
+        setError(t("errors.downloadGcode"));
+      }
+    },
+    [selectedGcodeId, refreshGcodeFiles, t],
+  );
+
+  const selectedGcodeMeta = useMemo(
+    () => gcodeFiles.find((file) => file.id === selectedGcodeId) ?? null,
+    [gcodeFiles, selectedGcodeId],
+  );
+
   const handleViewerActions = useCallback((actions: ViewerActions) => {
     viewerActionsRef.current = actions;
   }, []);
@@ -1116,15 +1222,6 @@ function App() {
     return t("exposure.title");
   }, [activeOp, millLayerType, t]);
 
-  const activeLayerLabel = useMemo(() => {
-    const layerId = previews[activeOp]?.layerId;
-    if (!project || !layerId) {
-      return null;
-    }
-    const layer = project.readResult.layers.find((item) => item.id === layerId);
-    return layer ? exposureLayerLabel(layer, t) : null;
-  }, [project, previews, activeOp, t]);
-
   const machineChip = useMemo((): MachineStatusChip | null => {
     if (!project) {
       return null;
@@ -1159,6 +1256,8 @@ function App() {
         Math.round((machineStatus.progressSent / machineStatus.progressTotal) * 100),
       );
       detail = `${percent}%`;
+    } else if (selectedGcodeMeta) {
+      detail = selectedGcodeMeta.name;
     } else if (job) {
       detail = t("machine.jobReady");
     } else {
@@ -1169,7 +1268,7 @@ function App() {
     }
 
     return { tone, connected: machineStatus.connected, primary, secondary, detail };
-  }, [project, machineStatus, activeOperationLabel, job, t]);
+  }, [project, machineStatus, activeOperationLabel, job, selectedGcodeMeta, t]);
 
   const renderWorkspace = (op: OperationKind) =>
     project ? (
@@ -1185,12 +1284,44 @@ function App() {
         camDisabled={machineBusy}
         panelLayerId={selectedLayerId}
         onStartSim={handleStartSim}
-        onGoToMachine={() => setAppTab("machine")}
+        onGoToMachine={() => void handleSendToMachine()}
         onPreview={handlePreview}
         onError={setError}
         initial={initialOps[op]}
       />
     ) : null;
+
+  useEffect(() => {
+    if (!isTauri()) {
+      return;
+    }
+    void syncNativeAppMenu({
+      t,
+      loading: loading || bootstrapping,
+      hasProject: project !== null,
+      recentProjects,
+      samples: sampleProjects,
+      actions: {
+        openGerbers: () => fileInputRef.current?.click(),
+        openProject: () => void handleOpenProject(),
+        saveProject: () => void handleSaveProject(),
+        newProject: handleNewProject,
+        openRecent: (id) => void handleOpenRecent(id),
+        loadSample: (sampleId) => void loadSample(sampleId),
+        openAppSettings: () => setAppSettingsOpen(true),
+      },
+    }).catch((err) => {
+      console.warn("Failed to sync native app menu:", err);
+    });
+  }, [
+    t,
+    locale,
+    loading,
+    bootstrapping,
+    project,
+    recentProjects,
+    sampleProjects,
+  ]);
 
   return (
     <main className="app-shell">
@@ -1215,13 +1346,15 @@ function App() {
         appTab={appTab}
         onAppTabChange={setAppTab}
         machineChip={machineChip}
-        onMachineChipClick={() => setAppTab("machine")}
+        onMachineChipClick={() => setAppTab(appTab === "machine" ? "prepare" : "machine")}
         leftPanelCollapsed={leftPanelCollapsed}
         rightPanelCollapsed={rightPanelCollapsed}
         terminalCollapsed={terminalCollapsed}
         onLeftPanelToggle={() => setLeftPanelCollapsed((prev) => !prev)}
         onRightPanelToggle={() => setRightPanelCollapsed((prev) => !prev)}
         onTerminalToggle={() => setTerminalCollapsed((prev) => !prev)}
+        onOpenAppSettings={() => setAppSettingsOpen(true)}
+        useNativeFileMenu={isTauri()}
       />
       <input
         ref={fileInputRef}
@@ -1405,26 +1538,32 @@ function App() {
             aria-hidden={appTab !== "machine"}
           >
             <section className="machine-stage">
-              <div className="machine-stage__panel">
-                <MachinePanel
-                  profilesData={profilesData}
-                  onProfilesChange={persistProfiles}
-                  profileId={profilesData.assignments[activeOp]}
-                  onSelectProfile={(id) => assignProfile(activeOp, id)}
-                  job={previews[activeOp]?.job ?? null}
-                  jobInfo={{
-                    operationLabel: activeOperationLabel,
-                    layerLabel: activeLayerLabel,
-                  }}
-                  panelActive={appTab === "machine"}
-                  consoleRef={machineConsoleRef}
-                  onTerminalBinding={handleTerminalBinding}
-                  onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
-                  onStreamUiFrame={(progress, streaming) =>
-                    handleStreamUiFrame(activeOp, progress, streaming)
-                  }
-                  sharedWarning={sharedProfileWarning}
+              <div className="machine-stage__body">
+                <MachineFilesPanel
+                  files={gcodeFiles}
+                  selectedId={selectedGcodeId}
+                  disabled={machineBusy}
+                  jobBinding={jobBinding}
+                  onSelect={(id) => void selectMachineGcode(id)}
+                  onDelete={(id) => void handleDeleteGcodeFile(id)}
                 />
+                <div className="machine-stage__panel">
+                  <MachinePanel
+                    profilesData={profilesData}
+                    onProfilesChange={persistProfiles}
+                    profileId={profilesData.assignments[activeOp]}
+                    onSelectProfile={(id) => assignProfile(activeOp, id)}
+                    panelActive={appTab === "machine"}
+                    consoleRef={machineConsoleRef}
+                    onTerminalBinding={handleTerminalBinding}
+                    onJobBinding={handleJobBinding}
+                    onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
+                    onStreamUiFrame={(progress, streaming) =>
+                      handleStreamUiFrame(activeOp, progress, streaming)
+                    }
+                    sharedWarning={sharedProfileWarning}
+                  />
+                </div>
               </div>
               <MachineTerminalDock
                 consoleRef={machineConsoleRef}
@@ -1436,6 +1575,16 @@ function App() {
             </section>
           </div>
         </>
+      ) : null}
+
+      {appSettingsOpen ? (
+        <AppSettingsModal
+          onClose={() => setAppSettingsOpen(false)}
+          onStoragePathChange={() => {
+            setSelectedGcodeId(null);
+            void refreshGcodeFiles();
+          }}
+        />
       ) : null}
 
       <AppStatusBar

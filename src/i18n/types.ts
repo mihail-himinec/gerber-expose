@@ -19,6 +19,7 @@ export interface Messages {
     open: string;
     project: string;
     projectMenu: string;
+    fileMenu: string;
     saveProject: string;
     openProject: string;
     newProject: string;
@@ -36,6 +37,24 @@ export interface Messages {
     unitPicker: string;
     machineChip: string;
     machineChipOpen: string;
+    machineChipOpenPrepare: string;
+    appSettings: string;
+    settingsMenu: string;
+  };
+  appSettings: {
+    title: string;
+    save: string;
+    cancel: string;
+    storageTitle: string;
+    storageHint: string;
+    storagePath: string;
+    storageBrowse: string;
+    storageUseDefault: string;
+    storageBrowser: string;
+    storageBrowserOnly: string;
+    storageDefaultNote: string;
+    storageCustomNote: string;
+    storagePickError: string;
   };
   project: {
     saved: string;
@@ -367,8 +386,22 @@ export interface Messages {
     connectionSettings: string;
     noJobHint: string;
     jobReady: string;
+    jobStale: string;
+    jobStaleHint: string;
     jobLines: string;
-    jobStrip: string;
+    filesTitle: string;
+    filesSources: string;
+    filesInternal: string;
+    filesSd: string;
+    filesEmptyTitle: string;
+    filesEmptyHint: string;
+    filesSdSoonTitle: string;
+    filesSdSoonHint: string;
+    filesDelete: string;
+    filesColName: string;
+    filesColModified: string;
+    filesColLines: string;
+    filesColActions: string;
     connecting: string;
     connectError: string;
     moonrakerNotImplemented: string;

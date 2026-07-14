@@ -55,6 +55,9 @@ interface AppToolbarProps {
   onLeftPanelToggle?: () => void;
   onRightPanelToggle?: () => void;
   onTerminalToggle?: () => void;
+  onOpenAppSettings?: () => void;
+  /** When true, Open / Project live in the native app menu instead of the toolbar. */
+  useNativeFileMenu?: boolean;
 }
 
 export function AppToolbar({
@@ -81,10 +84,12 @@ export function AppToolbar({
   onUnitChange,
   leftPanelCollapsed = false,
   rightPanelCollapsed = false,
-  terminalCollapsed = false,
+  terminalCollapsed = true,
   onLeftPanelToggle,
   onRightPanelToggle,
   onTerminalToggle,
+  onOpenAppSettings,
+  useNativeFileMenu = false,
 }: AppToolbarProps) {
   const { t, locale, setLocale } = useI18n();
   const unitSuffix = unitLabel(displayUnit);
@@ -139,43 +144,45 @@ export function AppToolbar({
           </div>
         ) : null}
 
-        <div className="toolbar-left__actions">
-          <button type="button" className="toolbar-text-btn" onClick={onOpen} disabled={loading}>
-            <IconFolderOpen />
-            <span>{loading ? t("common.loading") : t("toolbar.open")}</span>
-          </button>
+        {!useNativeFileMenu ? (
+          <div className="toolbar-left__actions">
+            <button type="button" className="toolbar-text-btn" onClick={onOpen} disabled={loading}>
+              <IconFolderOpen />
+              <span>{loading ? t("common.loading") : t("toolbar.open")}</span>
+            </button>
 
-          <Menu
-            triggerClassName="toolbar-text-btn"
-            ariaLabel={t("toolbar.projectMenu")}
-            trigger={
-              <>
-                <IconSave />
-                <span>{t("toolbar.project")}</span>
-                <IconChevronDown />
-              </>
-            }
-            items={[
-              {
-                label: t("toolbar.saveProject"),
-                onClick: onSaveProject,
-                disabled: loading || !hasProject,
-              },
-              {
-                label: t("toolbar.openProject"),
-                onClick: onOpenProject,
-                disabled: loading,
-              },
-              {
-                label: t("toolbar.newProject"),
-                onClick: onNewProject,
-                disabled: loading || !hasProject,
-              },
-              recentMenuItem,
-              buildSampleMenuItem(samples, onLoadSample, loading, t),
-            ]}
-          />
-        </div>
+            <Menu
+              triggerClassName="toolbar-text-btn"
+              ariaLabel={t("toolbar.projectMenu")}
+              trigger={
+                <>
+                  <IconSave />
+                  <span>{t("toolbar.project")}</span>
+                  <IconChevronDown />
+                </>
+              }
+              items={[
+                {
+                  label: t("toolbar.saveProject"),
+                  onClick: onSaveProject,
+                  disabled: loading || !hasProject,
+                },
+                {
+                  label: t("toolbar.openProject"),
+                  onClick: onOpenProject,
+                  disabled: loading,
+                },
+                {
+                  label: t("toolbar.newProject"),
+                  onClick: onNewProject,
+                  disabled: loading || !hasProject,
+                },
+                recentMenuItem,
+                buildSampleMenuItem(samples, onLoadSample, loading, t),
+              ]}
+            />
+          </div>
+        ) : null}
       </div>
 
       {hasProject && machineChip ? (
@@ -184,7 +191,9 @@ export function AppToolbar({
             type="button"
             className={`toolbar-machine-chip toolbar-machine-chip--${machineChip.tone}`}
             onClick={onMachineChipClick}
-            title={t("toolbar.machineChipOpen")}
+            title={
+              appTab === "machine" ? t("toolbar.machineChipOpenPrepare") : t("toolbar.machineChipOpen")
+            }
             aria-label={t("toolbar.machineChip")}
           >
             <span className="toolbar-machine-chip__dot" aria-hidden />
@@ -270,6 +279,18 @@ export function AppToolbar({
           onChange={(value) => setLocale(value as Locale)}
           ariaLabel={t("lang.label")}
         />
+
+        {!useNativeFileMenu && onOpenAppSettings ? (
+          <button
+            type="button"
+            className="toolbar-text-btn"
+            onClick={onOpenAppSettings}
+            disabled={loading}
+            title={t("toolbar.appSettings")}
+          >
+            {t("toolbar.settingsMenu")}
+          </button>
+        ) : null}
 
         {hasProject && (onLeftPanelToggle || onRightPanelToggle || onTerminalToggle) ? (
           <>
