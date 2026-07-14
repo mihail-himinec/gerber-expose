@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import "./App.css";
 import { AppStatusBar } from "./components/AppStatusBar";
-import { AppToolbar, type AppTab } from "./components/AppToolbar";
+import { AppToolbar, type AppTab, type MachineStatusChip } from "./components/AppToolbar";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposureSimIsland, type ExposureSimIslandHandle } from "./components/ExposureSimIsland";
 import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
@@ -29,7 +29,7 @@ import type { BoardViewMode } from "./lib/viewer/viewMode";
 import { DEFAULT_EXPOSURE_SETTINGS } from "./lib/cam/defaultSettings";
 import type { EngraveChain } from "./lib/cam/serpentine";
 import { formatCount } from "./lib/formatCount";
-import { formatGrblState, type GrblStateKey } from "./lib/grbl/grblState";
+import { formatGrblState, parseGrblStateName, type GrblStateKey } from "./lib/grbl/grblState";
 import {
   DEFAULT_MACHINE_STATUS,
   type MachineStatusSnapshot,
@@ -45,6 +45,7 @@ import {
 import { buildBoardScene } from "./lib/viewer/boardScene";
 import { jobMmToDisplay } from "./lib/viewer/jobDisplayMap";
 import {
+  exposureLayerLabel,
   inferInitialViewMode,
   isGcodeLayer,
   viewModeForLayerSide,
@@ -53,6 +54,7 @@ import { loadGerberFiles } from "./lib/gerber/loadGerber";
 import { fetchSampleFiles, listSampleProjects } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import { clearAutosave, loadAutosave, saveAutosave } from "./lib/project/autosave";
+import { usePanelPref } from "./lib/ui/panelPrefs";
 import {
   getRecentSnapshot,
   inlineProjectName,
@@ -165,9 +167,9 @@ function App() {
   const [showGcodeMinimap, setShowGcodeMinimap] = useState(false);
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const machineConsoleRef = useRef<MachineConsoleHandle>(null);
-  const [leftPanelCollapsed, setLeftPanelCollapsed] = useState(false);
-  const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
-  const [terminalCollapsed, setTerminalCollapsed] = useState(false);
+  const [leftPanelCollapsed, setLeftPanelCollapsed] = usePanelPref("leftPanelCollapsed");
+  const [rightPanelCollapsed, setRightPanelCollapsed] = usePanelPref("rightPanelCollapsed");
+  const [terminalCollapsed, setTerminalCollapsed] = usePanelPref("terminalCollapsed");
   const [appTab, setAppTab] = useState<AppTab>("prepare");
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
@@ -1101,6 +1103,74 @@ function App() {
     return parts.join(" · ");
   }, [machineStatus, locale, t]);
 
+  const activeOperationLabel = useMemo(() => {
+    if (activeOp === "mill") {
+      if (millLayerType === "drill") {
+        return t("drill.title");
+      }
+      if (millLayerType === "outline") {
+        return t("outline.title");
+      }
+      return t("mill.title");
+    }
+    return t("exposure.title");
+  }, [activeOp, millLayerType, t]);
+
+  const activeLayerLabel = useMemo(() => {
+    const layerId = previews[activeOp]?.layerId;
+    if (!project || !layerId) {
+      return null;
+    }
+    const layer = project.readResult.layers.find((item) => item.id === layerId);
+    return layer ? exposureLayerLabel(layer, t) : null;
+  }, [project, previews, activeOp, t]);
+
+  const machineChip = useMemo((): MachineStatusChip | null => {
+    if (!project) {
+      return null;
+    }
+
+    const stateKey = machineStatus.grblState
+      ? parseGrblStateName(machineStatus.grblState).key
+      : null;
+    let tone: MachineStatusChip["tone"] = "offline";
+    if (machineStatus.connected) {
+      if (stateKey === "alarm" || stateKey === "door") {
+        tone = "alarm";
+      } else if (machineStatus.streaming || stateKey === "run" || stateKey === "hold" || stateKey === "jog") {
+        tone = "run";
+      } else {
+        tone = "idle";
+      }
+    }
+
+    const primary = machineStatus.connected
+      ? machineStatus.port || t("machine.summaryConnected")
+      : t("machine.offline");
+
+    const secondary = machineStatus.connected && machineStatus.grblState
+      ? formatGrblState(machineStatus.grblState, (key: GrblStateKey) => t(`machine.states.${key}`))
+      : activeOperationLabel;
+
+    let detail: string | null = null;
+    if (machineStatus.streaming && machineStatus.progressTotal > 0) {
+      const percent = Math.min(
+        100,
+        Math.round((machineStatus.progressSent / machineStatus.progressTotal) * 100),
+      );
+      detail = `${percent}%`;
+    } else if (job) {
+      detail = t("machine.jobReady");
+    } else {
+      detail = activeOperationLabel;
+      if (secondary === activeOperationLabel) {
+        detail = null;
+      }
+    }
+
+    return { tone, connected: machineStatus.connected, primary, secondary, detail };
+  }, [project, machineStatus, activeOperationLabel, job, t]);
+
   const renderWorkspace = (op: OperationKind) =>
     project ? (
       <OperationWorkspace
@@ -1144,6 +1214,8 @@ function App() {
         onUnitChange={handleUnitChange}
         appTab={appTab}
         onAppTabChange={setAppTab}
+        machineChip={machineChip}
+        onMachineChipClick={() => setAppTab("machine")}
         leftPanelCollapsed={leftPanelCollapsed}
         rightPanelCollapsed={rightPanelCollapsed}
         terminalCollapsed={terminalCollapsed}
@@ -1340,6 +1412,10 @@ function App() {
                   profileId={profilesData.assignments[activeOp]}
                   onSelectProfile={(id) => assignProfile(activeOp, id)}
                   job={previews[activeOp]?.job ?? null}
+                  jobInfo={{
+                    operationLabel: activeOperationLabel,
+                    layerLabel: activeLayerLabel,
+                  }}
                   panelActive={appTab === "machine"}
                   consoleRef={machineConsoleRef}
                   onTerminalBinding={handleTerminalBinding}
@@ -1366,6 +1442,8 @@ function App() {
         unit={displayUnit}
         cursor={viewerCursor}
         zoom={project ? viewerZoom : 100}
+        appTab={project ? appTab : "prepare"}
+        hasProject={project !== null}
         machineLine={machineFooterLine}
         message={
           loading || bootstrapping

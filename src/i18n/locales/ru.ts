@@ -30,6 +30,8 @@ export const ru = {
     gridStylePlus: "Крестики",
     unit: "Unit:",
     unitPicker: "Единицы измерения",
+    machineChip: "Статус станка",
+    machineChipOpen: "Открыть вкладку станка",
   },
   project: {
     saved: "Проект сохранён",
@@ -185,6 +187,8 @@ export const ru = {
     generating: "Генерация…",
     summaryReady: "Готово",
     summaryStale: "Устарело",
+    summaryNoJob: "G-код ещё не готов",
+    summaryLines: "{{count}} строк",
     summaryPitch: "шаг {{pitch}} мм",
     summaryDrillDwell: "выдержка {{ms}} мс",
     summaryMillDepth: "глубина {{depth}} мм",
@@ -366,6 +370,9 @@ export const ru = {
     connectionModalTitle: "Подключение к контроллеру",
     connectionSettings: "Настройки подключения",
     noJobHint: "Сначала сгенерируйте G-код в панели экспонирования.",
+    jobReady: "Задание готово",
+    jobLines: "{{count}} строк",
+    jobStrip: "Текущее задание",
     connecting: "Подключение…",
     connectError: "Не удалось подключиться к контроллеру",
     moonrakerNotImplemented:

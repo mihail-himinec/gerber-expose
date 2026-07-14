@@ -17,6 +17,16 @@ import { Menu } from "./ui/Menu";
 
 export type AppTab = "prepare" | "machine";
 
+export type MachineChipTone = "offline" | "idle" | "run" | "alarm";
+
+export interface MachineStatusChip {
+  tone: MachineChipTone;
+  connected: boolean;
+  primary: string;
+  secondary: string | null;
+  detail: string | null;
+}
+
 interface AppToolbarProps {
   loading: boolean;
   hasProject: boolean;
@@ -27,6 +37,8 @@ interface AppToolbarProps {
   displayUnit: DisplayUnit;
   appTab?: AppTab;
   onAppTabChange?: (tab: AppTab) => void;
+  machineChip?: MachineStatusChip | null;
+  onMachineChipClick?: () => void;
   onOpen: () => void;
   onGoHome: () => void;
   onLoadSample: (sampleId: string) => void;
@@ -55,6 +67,8 @@ export function AppToolbar({
   displayUnit,
   appTab = "prepare",
   onAppTabChange,
+  machineChip = null,
+  onMachineChipClick,
   onOpen,
   onGoHome,
   onLoadSample,
@@ -163,6 +177,29 @@ export function AppToolbar({
           />
         </div>
       </div>
+
+      {hasProject && machineChip ? (
+        <div className="toolbar-center">
+          <button
+            type="button"
+            className={`toolbar-machine-chip toolbar-machine-chip--${machineChip.tone}`}
+            onClick={onMachineChipClick}
+            title={t("toolbar.machineChipOpen")}
+            aria-label={t("toolbar.machineChip")}
+          >
+            <span className="toolbar-machine-chip__dot" aria-hidden />
+            <span className="toolbar-machine-chip__text">
+              <span className="toolbar-machine-chip__primary">{machineChip.primary}</span>
+              {machineChip.secondary ? (
+                <span className="toolbar-machine-chip__secondary">{machineChip.secondary}</span>
+              ) : null}
+              {machineChip.detail ? (
+                <span className="toolbar-machine-chip__detail">{machineChip.detail}</span>
+              ) : null}
+            </span>
+          </button>
+        </div>
+      ) : null}
 
       <div className="toolbar-right">
         {appTab !== "machine" ? (

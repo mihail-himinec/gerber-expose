@@ -172,6 +172,11 @@ interface MachinePanelProps {
   /** Reassign this operation to a different profile. */
   onSelectProfile: (id: string) => void;
   job: GcodeJob | null;
+  /** Context from Prepare: operation + layer labels for the job strip. */
+  jobInfo?: {
+    operationLabel: string;
+    layerLabel: string | null;
+  } | null;
   onStatusChange?: (snapshot: MachineStatusSnapshot) => void;
   /** Optional warning shown when both operations target the same profile. */
   sharedWarning?: string | null;
@@ -191,6 +196,7 @@ export function MachinePanel({
   profileId,
   onSelectProfile,
   job,
+  jobInfo = null,
   onStatusChange,
   sharedWarning: _sharedWarning,
   panelActive = true,
@@ -585,48 +591,80 @@ export function MachinePanel({
         />
       ) : null}
 
-      <div className="panel-pane__footer">
-        {connected && driver.capabilities.emergencyStop ? (
-          <button
-            type="button"
-            className="machine-estop"
-            style={{ marginBottom: '0.55rem' }}
-            onClick={() => void handleEmergencyStop()}
-          >
-            {t("machine.emergencyStop")}
-          </button>
-        ) : null}
+      <div className="panel-pane__footer machine-control">
+        <div className="machine-job-strip" aria-label={t("machine.jobStrip")}>
+          <div className="machine-job-strip__main">
+            <span className="machine-job-strip__op">
+              {jobInfo?.operationLabel ?? t("panels.operation")}
+            </span>
+            {jobInfo?.layerLabel ? (
+              <span className="machine-job-strip__layer">{jobInfo.layerLabel}</span>
+            ) : null}
+          </div>
+          <div className="machine-job-strip__status">
+            {job ? (
+              <>
+                <span className="machine-job-strip__ready">{t("machine.jobReady")}</span>
+                <span className="machine-job-strip__lines">
+                  {t("machine.jobLines", { count: job.lineCount })}
+                </span>
+                {streaming && progress && progress.total > 0 ? (
+                  <span className="machine-job-strip__progress">
+                    {t("machine.progress", {
+                      sent: progress.sent,
+                      total: progress.total,
+                      percent: Math.min(100, Math.round((progress.sent / progress.total) * 100)),
+                    })}
+                  </span>
+                ) : null}
+              </>
+            ) : (
+              <span className="machine-job-strip__missing">{t("machine.noJobHint")}</span>
+            )}
+          </div>
+        </div>
 
-        <div className="machine-run-row">
-          <button
-            type="button"
-            className="machine-run-primary"
-            onClick={() => void handleRunJob()}
-            disabled={machineDisabled || !job || !driver.capabilities.streamGcode}
-          >
-            {machineIcons.play}
-            <span>{streaming ? t("machine.streaming") : t("machine.runJob")}</span>
-          </button>
-          <ToolButton
-            label={t("machine.frame")}
-            icon={machineIcons.frame}
-            onClick={() => void handleFrame()}
-            disabled={machineDisabled || !job || !driver.capabilities.streamGcode}
-          />
-          {driver.capabilities.pauseResume ? (
+        <div className="machine-control__actions">
+          <div className="machine-run-row">
+            <button
+              type="button"
+              className="machine-run-primary"
+              onClick={() => void handleRunJob()}
+              disabled={machineDisabled || !job || !driver.capabilities.streamGcode}
+            >
+              {machineIcons.play}
+              <span>{streaming ? t("machine.streaming") : t("machine.runJob")}</span>
+            </button>
             <ToolButton
-              label={paused ? t("machine.resume") : t("machine.pause")}
-              icon={paused ? machineIcons.resume : machineIcons.pause}
-              onClick={() => void handlePauseResume()}
-              disabled={!connected || !streaming}
+              label={t("machine.frame")}
+              icon={machineIcons.frame}
+              onClick={() => void handleFrame()}
+              disabled={machineDisabled || !job || !driver.capabilities.streamGcode}
             />
+            {driver.capabilities.pauseResume ? (
+              <ToolButton
+                label={paused ? t("machine.resume") : t("machine.pause")}
+                icon={paused ? machineIcons.resume : machineIcons.pause}
+                onClick={() => void handlePauseResume()}
+                disabled={!connected || !streaming}
+              />
+            ) : null}
+            <ToolButton
+              label={t("machine.stop")}
+              icon={machineIcons.stop}
+              onClick={() => void handleStopJob()}
+              disabled={!connected || !streaming || !driver.capabilities.abortStream}
+            />
+          </div>
+          {connected && driver.capabilities.emergencyStop ? (
+            <button
+              type="button"
+              className="machine-estop"
+              onClick={() => void handleEmergencyStop()}
+            >
+              {t("machine.emergencyStop")}
+            </button>
           ) : null}
-          <ToolButton
-            label={t("machine.stop")}
-            icon={machineIcons.stop}
-            onClick={() => void handleStopJob()}
-            disabled={!connected || !streaming || !driver.capabilities.abortStream}
-          />
         </div>
       </div>
 

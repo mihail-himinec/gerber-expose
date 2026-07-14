@@ -6,12 +6,18 @@ export type PanelPrefs = {
   layersOpen: boolean;
   camToolOpen: boolean;
   camOutputOpen: boolean;
+  leftPanelCollapsed: boolean;
+  rightPanelCollapsed: boolean;
+  terminalCollapsed: boolean;
 };
 
 const DEFAULTS: PanelPrefs = {
   layersOpen: true,
   camToolOpen: true,
   camOutputOpen: false,
+  leftPanelCollapsed: false,
+  rightPanelCollapsed: false,
+  terminalCollapsed: false,
 };
 
 let prefs: PanelPrefs = readStored();
@@ -32,6 +38,18 @@ function readStored(): PanelPrefs {
       camToolOpen: typeof parsed.camToolOpen === "boolean" ? parsed.camToolOpen : DEFAULTS.camToolOpen,
       camOutputOpen:
         typeof parsed.camOutputOpen === "boolean" ? parsed.camOutputOpen : DEFAULTS.camOutputOpen,
+      leftPanelCollapsed:
+        typeof parsed.leftPanelCollapsed === "boolean"
+          ? parsed.leftPanelCollapsed
+          : DEFAULTS.leftPanelCollapsed,
+      rightPanelCollapsed:
+        typeof parsed.rightPanelCollapsed === "boolean"
+          ? parsed.rightPanelCollapsed
+          : DEFAULTS.rightPanelCollapsed,
+      terminalCollapsed:
+        typeof parsed.terminalCollapsed === "boolean"
+          ? parsed.terminalCollapsed
+          : DEFAULTS.terminalCollapsed,
     };
   } catch {
     return { ...DEFAULTS };

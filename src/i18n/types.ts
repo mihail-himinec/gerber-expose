@@ -34,6 +34,8 @@ export interface Messages {
     gridStylePlus: string;
     unit: string;
     unitPicker: string;
+    machineChip: string;
+    machineChipOpen: string;
   };
   project: {
     saved: string;
@@ -185,6 +187,8 @@ export interface Messages {
     generating: string;
     summaryReady: string;
     summaryStale: string;
+    summaryNoJob: string;
+    summaryLines: string;
     summaryPitch: string;
     summaryDrillDwell: string;
     summaryMillDepth: string;
@@ -362,6 +366,9 @@ export interface Messages {
     connectionModalTitle: string;
     connectionSettings: string;
     noJobHint: string;
+    jobReady: string;
+    jobLines: string;
+    jobStrip: string;
     connecting: string;
     connectError: string;
     moonrakerNotImplemented: string;

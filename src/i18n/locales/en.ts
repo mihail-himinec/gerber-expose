@@ -30,6 +30,8 @@ export const en: Messages = {
     gridStylePlus: "Crosses",
     unit: "Unit:",
     unitPicker: "Display units",
+    machineChip: "Machine status",
+    machineChipOpen: "Open machine tab",
   },
   project: {
     saved: "Project saved",
@@ -185,6 +187,8 @@ export const en: Messages = {
     generating: "Generating…",
     summaryReady: "Ready",
     summaryStale: "Outdated",
+    summaryNoJob: "No G-code yet",
+    summaryLines: "{{count}} lines",
     summaryPitch: "pitch {{pitch}} mm",
     summaryDrillDwell: "dwell {{ms}} ms",
     summaryMillDepth: "depth {{depth}} mm",
@@ -366,6 +370,9 @@ export const en: Messages = {
     connectionModalTitle: "Controller connection",
     connectionSettings: "Connection settings",
     noJobHint: "Generate G-code in the exposure panel first.",
+    jobReady: "Job ready",
+    jobLines: "{{count}} lines",
+    jobStrip: "Active job",
     connecting: "Connecting…",
     connectError: "Failed to connect to controller",
     moonrakerNotImplemented:
