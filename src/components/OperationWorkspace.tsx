@@ -86,6 +86,9 @@ interface OperationWorkspaceProps {
   panelLayerId?: string | null;
   onStartSim: () => void;
   onGoToMachine?: () => void;
+  onSendToSd?: (andRun: boolean) => void;
+  onSendAndRun?: () => void;
+  machineConnected?: boolean;
   onPreview: (snap: OperationPreviewSnapshot) => void;
   onError: (message: string | null) => void;
   initial?: OperationInitialState;
@@ -103,6 +106,9 @@ export function OperationWorkspace({
   panelLayerId = null,
   onStartSim,
   onGoToMachine,
+  onSendToSd,
+  onSendAndRun,
+  machineConnected = false,
   onPreview,
   onError,
   initial,
@@ -508,6 +514,9 @@ export function OperationWorkspace({
         onGenerate={() => void generate()}
         onDownload={() => void handleDownload()}
         onGoToMachine={onGoToMachine}
+        onSendToSd={onSendToSd}
+        onSendAndRun={onSendAndRun}
+        machineConnected={machineConnected}
         onShowHatch={handleShowHatch}
         onStartSim={onStartSim}
         showHatch={showHatch}

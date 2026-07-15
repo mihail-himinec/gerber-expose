@@ -25,6 +25,7 @@ pub fn run() {
             grbl::grbl_resume_stream,
             grbl::grbl_send_collect,
             grbl::grbl_realtime,
+            grbl::grbl_upload_localfs,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

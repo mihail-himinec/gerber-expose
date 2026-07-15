@@ -547,15 +547,20 @@ fn stream_lines(
 
         let line = {
             let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
-            read_line(guard.transport.as_mut(), Duration::from_millis(80))?
+            match read_line(guard.transport.as_mut(), Duration::from_millis(80))? {
+                Some(l) => l,
+                None => {
+                    if pause.load(Ordering::SeqCst) {
+                        last_data = Instant::now();
+                    } else if last_data.elapsed() > ACK_TIMEOUT {
+                        return Err("GRBL response timeout".into());
+                    }
+                    continue;
+                }
+            }
         };
 
         if line.is_empty() {
-            if pause.load(Ordering::SeqCst) {
-                last_data = Instant::now();
-            } else if last_data.elapsed() > ACK_TIMEOUT {
-                return Err("GRBL response timeout".into());
-            }
             continue;
         }
 
@@ -661,14 +666,20 @@ fn recover_after_soft_reset(
         },
         None => {
             // Drain until ok/error without UI events.
-            let mut empty_reads = 0u32;
+            let mut timeouts = 0u32;
             loop {
-                let line = read_line(transport, LINE_READ_TIMEOUT)?;
-                if line.is_empty() {
-                    empty_reads += 1;
-                    if empty_reads >= MAX_EMPTY_READS {
-                        return Ok(());
+                let line = match read_line(transport, LINE_READ_TIMEOUT)? {
+                    Some(l) => l,
+                    None => {
+                        timeouts += 1;
+                        if timeouts >= MAX_EMPTY_READS {
+                            return Ok(());
+                        }
+                        continue;
                     }
+                };
+                timeouts = 0;
+                if line.is_empty() {
                     continue;
                 }
                 if line.starts_with("ok") || line.starts_with("error:") {
@@ -698,7 +709,10 @@ fn query_status_blocking(slot: &mut ConnectionSlot) -> Result<GrblStatus, String
     write_realtime(slot.transport.as_mut(), b'?')?;
 
     for _ in 0..STATUS_READ_ATTEMPTS {
-        let line = read_line(slot.transport.as_mut(), Duration::from_millis(250))?;
+        let line = match read_line(slot.transport.as_mut(), Duration::from_millis(250))? {
+            Some(l) => l,
+            None => continue,
+        };
         if line.contains('<') {
             let status = parse_status(&line, &mut slot.last_wco);
             if !status.state.is_empty() && status.state != "Unknown" {
@@ -728,19 +742,28 @@ fn read_until_ok_or_error_collect(
     event_name: &str,
 ) -> Result<Vec<String>, String> {
     let mut collected = Vec::new();
-    let mut empty_reads = 0u32;
+    let mut timeouts = 0u32;
 
     loop {
-        let line = read_line(transport, LINE_READ_TIMEOUT)?;
-        if line.is_empty() {
-            empty_reads += 1;
-            if empty_reads >= MAX_EMPTY_READS {
-                return Err("GRBL response timeout".into());
+        let maybe_line = read_line(transport, LINE_READ_TIMEOUT)?;
+        let line = match maybe_line {
+            Some(l) => l,
+            None => {
+                timeouts += 1;
+                if timeouts >= MAX_EMPTY_READS {
+                    return Err("GRBL response timeout".into());
+                }
+                continue;
             }
+        };
+
+        timeouts = 0;
+
+        if line.is_empty() {
+            collected.push(line);
             continue;
         }
 
-        empty_reads = 0;
         let _ = app.emit(event_name, line.clone());
 
         if line.starts_with("ok") {
@@ -758,17 +781,22 @@ fn read_until_ok_or_error_collect(
     }
 }
 
-fn read_line(transport: &mut dyn Transport, timeout: Duration) -> Result<String, String> {
+/// Read a single line from the transport.
+/// Returns `Ok(Some(line))` when a line terminator was received (line may be empty),
+/// `Ok(None)` when a timeout occurred without reading any data.
+fn read_line(transport: &mut dyn Transport, timeout: Duration) -> Result<Option<String>, String> {
     let previous_timeout = transport.timeout();
     transport.set_timeout(timeout).map_err(|err| err.to_string())?;
 
     let mut collected = String::new();
     let mut buffer = [0u8; 1];
+    let mut got_data = false;
 
     loop {
         match transport.read(&mut buffer) {
             Ok(0) => break,
             Ok(_) => {
+                got_data = true;
                 let ch = buffer[0] as char;
                 if ch == '\r' {
                     continue;
@@ -787,7 +815,11 @@ fn read_line(transport: &mut dyn Transport, timeout: Duration) -> Result<String,
         .set_timeout(previous_timeout)
         .map_err(|err| err.to_string())?;
 
-    Ok(collected.trim().to_string())
+    if got_data {
+        Ok(Some(collected.trim_end().to_string()))
+    } else {
+        Ok(None)
+    }
 }
 
 fn parse_status(raw: &str, wco_cache: &mut Option<[f64; 3]>) -> GrblStatus {
@@ -838,4 +870,195 @@ fn parse_coords(raw: &str) -> Option<[f64; 3]> {
     } else {
         None
     }
+}
+
+// ─── XModem-CRC sender (128-byte blocks) ────────────────────────────────────
+
+const XMODEM_SOH: u8 = 0x01;
+const XMODEM_EOT: u8 = 0x04;
+const XMODEM_ACK: u8 = 0x06;
+const XMODEM_NAK: u8 = 0x15;
+const XMODEM_CAN: u8 = 0x18;
+const XMODEM_CTRLZ: u8 = 0x1A;
+const XMODEM_BLOCK_SIZE: usize = 128;
+const XMODEM_MAX_RETRIES: u32 = 10;
+const XMODEM_BYTE_TIMEOUT: Duration = Duration::from_secs(3);
+
+fn crc16_ccitt(data: &[u8]) -> u16 {
+    let mut crc: u16 = 0;
+    for &byte in data {
+        crc ^= (byte as u16) << 8;
+        for _ in 0..8 {
+            if crc & 0x8000 != 0 {
+                crc = (crc << 1) ^ 0x1021;
+            } else {
+                crc <<= 1;
+            }
+        }
+    }
+    crc
+}
+
+fn xmodem_read_byte(transport: &mut dyn Transport, timeout: Duration) -> Result<Option<u8>, String> {
+    let prev = transport.timeout();
+    transport.set_timeout(timeout).map_err(|e| e.to_string())?;
+    let mut buf = [0u8; 1];
+    let result = match transport.read(&mut buf) {
+        Ok(1) => Ok(Some(buf[0])),
+        Ok(_) => Ok(None),
+        Err(e) if is_timeout(&e) => Ok(None),
+        Err(e) => Err(e.to_string()),
+    };
+    transport.set_timeout(prev).map_err(|e| e.to_string())?;
+    result
+}
+
+/// Send `data` to the controller via XModem-CRC (128-byte blocks).
+/// The caller must have already sent `$Xmodem/Receive=<path>\n` and
+/// drained the command echo/ok.
+fn xmodem_send(transport: &mut dyn Transport, data: &[u8]) -> Result<(), String> {
+    // Wait for the receiver to send 'C' (CRC mode handshake).
+    let mut got_c = false;
+    for _ in 0..60 {
+        match xmodem_read_byte(transport, Duration::from_secs(1))? {
+            Some(b'C') => { got_c = true; break; }
+            Some(XMODEM_NAK) => {
+                return Err("XModem: receiver requested checksum mode, only CRC is supported".into());
+            }
+            Some(XMODEM_CAN) => {
+                return Err("XModem: receiver cancelled transfer".into());
+            }
+            _ => continue,
+        }
+    }
+    if !got_c {
+        return Err("XModem: timeout waiting for receiver 'C' handshake".into());
+    }
+
+    let total_blocks = (data.len() + XMODEM_BLOCK_SIZE - 1) / XMODEM_BLOCK_SIZE;
+    let mut seq: u8 = 1;
+
+    for block_idx in 0..total_blocks.max(1) {
+        let start = block_idx * XMODEM_BLOCK_SIZE;
+        let end = (start + XMODEM_BLOCK_SIZE).min(data.len());
+        let mut block = [XMODEM_CTRLZ; XMODEM_BLOCK_SIZE];
+        if start < data.len() {
+            block[..end - start].copy_from_slice(&data[start..end]);
+        }
+
+        let crc = crc16_ccitt(&block);
+
+        let mut packet = Vec::with_capacity(3 + XMODEM_BLOCK_SIZE + 2);
+        packet.push(XMODEM_SOH);
+        packet.push(seq);
+        packet.push(!seq);
+        packet.extend_from_slice(&block);
+        packet.push((crc >> 8) as u8);
+        packet.push((crc & 0xFF) as u8);
+
+        let mut retries = 0;
+        loop {
+            transport.write_all(&packet).map_err(|e| e.to_string())?;
+            transport.flush().map_err(|e| e.to_string())?;
+
+            match xmodem_read_byte(transport, XMODEM_BYTE_TIMEOUT)? {
+                Some(XMODEM_ACK) => break,
+                Some(XMODEM_CAN) => {
+                    return Err("XModem: receiver cancelled transfer".into());
+                }
+                Some(XMODEM_NAK) | None => {
+                    retries += 1;
+                    if retries >= XMODEM_MAX_RETRIES {
+                        transport.write_all(&[XMODEM_CAN, XMODEM_CAN, XMODEM_CAN])
+                            .map_err(|e| e.to_string())?;
+                        return Err(format!(
+                            "XModem: block {} failed after {} retries",
+                            seq, XMODEM_MAX_RETRIES
+                        ));
+                    }
+                }
+                Some(other) => {
+                    retries += 1;
+                    if retries >= XMODEM_MAX_RETRIES {
+                        return Err(format!("XModem: unexpected byte 0x{:02X}", other));
+                    }
+                }
+            }
+        }
+
+        seq = seq.wrapping_add(1);
+    }
+
+    // Send EOT, wait for ACK
+    for _ in 0..XMODEM_MAX_RETRIES {
+        transport.write_all(&[XMODEM_EOT]).map_err(|e| e.to_string())?;
+        transport.flush().map_err(|e| e.to_string())?;
+        match xmodem_read_byte(transport, XMODEM_BYTE_TIMEOUT)? {
+            Some(XMODEM_ACK) => return Ok(()),
+            Some(XMODEM_NAK) => continue,
+            _ => continue,
+        }
+    }
+
+    Err("XModem: EOT not acknowledged".into())
+}
+
+#[tauri::command]
+pub async fn grbl_upload_localfs(
+    handle: String,
+    filename: String,
+    data: Vec<u8>,
+    app: AppHandle,
+    state: State<'_, GrblState>,
+) -> Result<(), String> {
+    let slot = state.get_slot(&handle)?;
+    let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
+    spawn_blocking(move || {
+        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        let transport = guard.transport.as_mut();
+
+        drain_input(transport, 30);
+
+        let dest = if filename.starts_with('/') {
+            filename.clone()
+        } else {
+            format!("/localfs/{}", filename)
+        };
+
+        write_line(transport, &format!("$Xmodem/Receive={}", dest))?;
+        let _ = app.emit(&event_name, format!("> $Xmodem/Receive={}", dest));
+
+        // Drain the echo/ok before XModem handshake begins
+        // FluidNC may echo the command back; skip lines until we see nothing or ok
+        let drain_deadline = Instant::now() + Duration::from_millis(500);
+        while Instant::now() < drain_deadline {
+            match read_line(transport, Duration::from_millis(200))? {
+                Some(line) => {
+                    let _ = app.emit(&event_name, line.clone());
+                    if line.starts_with("error:") {
+                        return Err(format!("XModem command rejected: {}", line));
+                    }
+                }
+                None => break,
+            }
+        }
+
+        xmodem_send(transport, &data)?;
+
+        let _ = app.emit(&event_name, format!("Upload complete: {}", dest));
+
+        // Drain post-transfer messages
+        for _ in 0..20 {
+            match read_line(transport, Duration::from_millis(200))? {
+                Some(line) if !line.is_empty() => {
+                    let _ = app.emit(&event_name, line);
+                }
+                _ => break,
+            }
+        }
+
+        Ok(())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }

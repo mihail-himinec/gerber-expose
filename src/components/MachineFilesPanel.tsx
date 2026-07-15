@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { GcodeJob } from "../lib/cam/gcode";
 import type { SdCardEntry, SdCardInfo } from "../lib/machine/driver";
@@ -26,8 +26,7 @@ export interface MachineJobBinding {
 export interface MachineSdBinding {
   listFiles: (path?: string) => Promise<SdCardInfo>;
   runFile: (path: string) => Promise<void>;
-  /** Current GRBL state key — "run", "hold", "idle", etc. */
-  grblState: string | null;
+  uploadFile: (name: string, content: string) => Promise<void>;
   canPause: boolean;
   onPauseResume: () => void;
   onStop: () => void;
@@ -40,6 +39,8 @@ interface MachineFilesPanelProps {
   disabled?: boolean;
   jobBinding?: MachineJobBinding | null;
   sdBinding?: MachineSdBinding | null;
+  /** Passed separately so sdBinding stays referentially stable. */
+  sdGrblState?: string | null;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
 }
@@ -169,6 +170,7 @@ export function MachineFilesPanel({
   disabled = false,
   jobBinding = null,
   sdBinding = null,
+  sdGrblState = null,
   onSelect,
   onDelete,
 }: MachineFilesPanelProps) {
@@ -185,6 +187,8 @@ export function MachineFilesPanel({
   const [sdSortKey, setSdSortKey] = useState<SdSortKey>("name");
   const [sdSortDir, setSdSortDir] = useState<SortDir>("asc");
   const [sdRunning, setSdRunning] = useState<string | null>(null);
+  const [sdActiveFile, setSdActiveFile] = useState<string | null>(null);
+  const sdLoadedRef = useRef(false);
 
   const loadSdFiles = useCallback(async () => {
     if (!sdBinding) return;
@@ -194,6 +198,7 @@ export function MachineFilesPanel({
       const info = await sdBinding.listFiles();
       setSdFiles(info.files);
       setSdInfo({ free: info.freeBytes, used: info.usedBytes, total: info.totalBytes });
+      sdLoadedRef.current = true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setSdError(msg);
@@ -205,10 +210,31 @@ export function MachineFilesPanel({
   }, [sdBinding]);
 
   useEffect(() => {
-    if (tab === "sd" && sdBinding) {
+    if (tab === "sd" && sdBinding && !sdLoadedRef.current) {
       void loadSdFiles();
     }
   }, [tab, sdBinding, loadSdFiles]);
+
+  useEffect(() => {
+    if (!sdBinding) {
+      sdLoadedRef.current = false;
+      setSdActiveFile(null);
+    }
+  }, [sdBinding]);
+
+  const sdWasRunningRef = useRef(false);
+  useEffect(() => {
+    if (!sdActiveFile) {
+      sdWasRunningRef.current = false;
+      return;
+    }
+    if (sdGrblState === "run" || sdGrblState === "hold") {
+      sdWasRunningRef.current = true;
+    } else if (sdWasRunningRef.current) {
+      setSdActiveFile(null);
+      sdWasRunningRef.current = false;
+    }
+  }, [sdGrblState, sdActiveFile]);
 
   const sortedSd = useMemo(() => {
     const next = [...sdFiles];
@@ -257,6 +283,7 @@ export function MachineFilesPanel({
   async function handleSdRun(name: string) {
     if (!sdBinding) return;
     setSdRunning(name);
+    setSdActiveFile(name);
     try {
       await sdBinding.runFile(name);
     } finally {
@@ -369,8 +396,11 @@ export function MachineFilesPanel({
                 </thead>
                 <tbody>
                   {sortedSd.map((entry) => {
-                    const sdRunning_ = sdBinding.grblState === "run" || sdBinding.grblState === "hold";
-                    const sdHeld = sdBinding.grblState === "hold";
+                    const isGcode = !entry.isDir && /\.(nc|gcode|gc|g|ngc|tap|cnc)$/i.test(entry.name);
+                    const isThisActive = sdActiveFile === entry.name;
+                    const anyBusy = sdGrblState === "run" || sdGrblState === "hold" || sdActiveFile !== null;
+                    const isRunning = isThisActive && (sdGrblState === "run" || sdGrblState === "hold" || sdRunning === entry.name);
+                    const sdHeld = sdGrblState === "hold";
                     return (
                       <tr key={entry.name} className="machine-jobs__row">
                         <td className="machine-jobs__td machine-jobs__td--name">
@@ -383,16 +413,16 @@ export function MachineFilesPanel({
                         </td>
                         <td className="machine-jobs__td machine-jobs__td--actions">
                           <div className="machine-jobs__actions">
-                            {!entry.isDir ? (
+                            {isGcode ? (
                               <>
-                                {sdRunning_ && sdHeld ? (
+                                {isRunning && sdHeld ? (
                                   <JobActionButton
                                     label={t("machine.resume")}
                                     icon={jobIcons.play}
                                     primary
                                     onClick={sdBinding.onPauseResume}
                                   />
-                                ) : sdRunning_ && sdBinding.canPause ? (
+                                ) : isRunning && sdBinding.canPause ? (
                                   <JobActionButton
                                     label={t("machine.pause")}
                                     icon={jobIcons.pause}
@@ -404,10 +434,10 @@ export function MachineFilesPanel({
                                     icon={jobIcons.play}
                                     primary
                                     onClick={() => void handleSdRun(entry.name)}
-                                    disabled={sdRunning_ || sdRunning !== null}
+                                    disabled={anyBusy || sdRunning !== null}
                                   />
                                 )}
-                                {sdRunning_ ? (
+                                {isRunning ? (
                                   <JobActionButton
                                     label={t("machine.stop")}
                                     icon={jobIcons.stop}

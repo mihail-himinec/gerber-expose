@@ -32,6 +32,7 @@ export const moonrakerDriver: MachineDriver = {
     firmwareSettings: false,
     lineEvents: false,
     sdCard: false,
+    localFs: false,
   },
 
   async connect() {

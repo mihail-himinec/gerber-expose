@@ -21,6 +21,7 @@ import { MachineJogPad } from "./MachineJogPad";
 import { MachineProfileBar } from "./MachineProfileBar";
 import { MachineProfileEditModal } from "./MachineProfileEditModal";
 import { MachineSettingsModal } from "./MachineSettingsModal";
+import { FluidNcConfigModal } from "./FluidNcConfigModal";
 import type { MachineTerminalBinding } from "./MachineTerminalDock";
 
 function formatAxisPos(pos?: [number, number, number]): string {
@@ -207,6 +208,7 @@ export function MachinePanel({
   const [connecting, setConnecting] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
   const pendingStatusRef = useRef<MachineStatusSnapshot | null>(null);
   const statusFlushRef = useRef<number | null>(null);
   const prevStreamingForStatusRef = useRef(false);
@@ -378,6 +380,14 @@ export function MachinePanel({
     await stopJob();
   }
 
+  async function handleSdStop() {
+    try {
+      await driver.pauseStream?.();
+      await new Promise((r) => setTimeout(r, 500));
+    } catch { /* ignore hold errors */ }
+    await stopJob();
+  }
+
   const machineDisabled = !connected || streaming || commandBusy;
   const canStream = Boolean(driver.capabilities.streamGcode);
   const sendLineRef = useRef(conn.sendLine);
@@ -386,6 +396,7 @@ export function MachinePanel({
     runJob: async (_next: GcodeJob) => {},
     pauseResume: () => {},
     stop: () => {},
+    sdStop: () => {},
   });
   jobActionsRef.current = {
     runJob: (nextJob) => handleRunJob(nextJob),
@@ -394,6 +405,9 @@ export function MachinePanel({
     },
     stop: () => {
       void handleStopJob();
+    },
+    sdStop: () => {
+      void handleSdStop();
     },
   };
 
@@ -451,20 +465,19 @@ export function MachinePanel({
       onSdBinding?.(null);
       return;
     }
-    const stateRaw = status?.state ?? null;
-    const stateKey = stateRaw?.toLowerCase().split(":")[0] ?? null;
     onSdBinding?.({
       listFiles: (path) => driver.listSdFiles!(path),
       runFile: (path) => driver.runSdFile!(path),
-      grblState: stateKey,
+      uploadFile: (name, content) =>
+        driver.uploadSdFile ? driver.uploadSdFile(name, content) : Promise.reject("Not supported"),
       canPause: driver.capabilities.pauseResume,
       onPauseResume: () => jobActionsRef.current.pauseResume(),
-      onStop: () => jobActionsRef.current.stop(),
+      onStop: () => jobActionsRef.current.sdStop(),
     });
     return () => {
       onSdBinding?.(null);
     };
-  }, [panelActive, connected, driver, onSdBinding, status?.state]);
+  }, [panelActive, connected, driver, onSdBinding]);
 
   const handleJogCancel = useCallback(async () => {
     if (!driver.capabilities.jogCancel || !driver.jogCancel) {
@@ -511,6 +524,9 @@ export function MachinePanel({
           settingsAvailable={driver.capabilities.firmwareSettings}
           settingsDisabled={!connected || commandBusy}
           onOpenSettings={() => setSettingsOpen(true)}
+          configAvailable={driver.capabilities.localFs}
+          configDisabled={!connected || commandBusy}
+          onOpenConfig={() => setConfigOpen(true)}
         />
       </div>
 
@@ -620,6 +636,13 @@ export function MachinePanel({
           driver={driver}
           disabled={machineDisabled}
           onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
+
+      {configOpen ? (
+        <FluidNcConfigModal
+          driver={driver}
+          onClose={() => setConfigOpen(false)}
         />
       ) : null}
 

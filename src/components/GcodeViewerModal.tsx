@@ -51,7 +51,7 @@ export function GcodeViewerModal({ job, onClose }: GcodeViewerModalProps) {
   return createPortal(
     <div className="gcode-modal" role="dialog" aria-modal="true" aria-labelledby="gcode-modal-title">
       <div className="gcode-modal__backdrop" onClick={onClose} />
-      <div className="gcode-modal__panel">
+      <div className="gcode-modal__panel gcode-viewer-modal">
         <header className="gcode-modal__header">
           <div className="gcode-modal__title-wrap">
             <h2 id="gcode-modal-title">{t("gcodeViewer.title")}</h2>

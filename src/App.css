@@ -3457,6 +3457,92 @@ select:focus-visible {
   color: #e0efff;
 }
 
+.send-bar {
+  position: relative;
+  display: flex;
+  margin-top: 0.35rem;
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+.send-bar .machine-run-primary--send {
+  border-top-left-radius: calc(var(--radius-sm) - 1px);
+  border-bottom-left-radius: calc(var(--radius-sm) - 1px);
+}
+.send-bar__toggle {
+  border-top-right-radius: calc(var(--radius-sm) - 1px);
+  border-bottom-right-radius: calc(var(--radius-sm) - 1px);
+}
+.send-bar .machine-run-primary--send {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent-on);
+}
+.send-bar .machine-run-primary--send:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+.send-bar__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent-on);
+  cursor: pointer;
+}
+.send-bar__toggle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+.send-bar__toggle:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+.send-bar:has(.machine-run-primary--send:disabled) {
+  opacity: 0.38;
+  pointer-events: none;
+}
+.send-bar__menu {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0.35rem 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+}
+.send-bar__item {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.85rem;
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.send-bar__item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+.send-bar__item--active {
+  background: rgba(59, 130, 246, 0.15);
+  color: var(--accent-on);
+}
+.send-bar__item:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
 .machine-run-row {
   display: flex;
   align-items: stretch;
@@ -4125,8 +4211,23 @@ select:focus-visible {
   color: #fda4af;
 }
 
-.machine-settings-modal {
-  width: min(820px, 100%);
+.gcode-modal:has(.machine-settings-modal),
+.gcode-modal:has(.gcode-viewer-modal) {
+  padding: 0;
+}
+.gcode-modal__panel.machine-settings-modal,
+.gcode-modal__panel.gcode-viewer-modal {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  border: none;
+}
+.machine-settings-modal .gcode-modal__header,
+.gcode-viewer-modal .gcode-modal__header {
+  align-items: center;
+  padding: 0.6rem 1.1rem;
 }
 
 .machine-settings-modal__actions {
@@ -4290,7 +4391,8 @@ select:focus-visible {
 
 .machine-settings-modal .machine-settings-modal__btn,
 .gcode-modal__actions .machine-settings-modal__btn,
-.app-settings-modal .machine-settings-modal__btn {
+.app-settings-modal .machine-settings-modal__btn,
+.fluidnc-config-modal .machine-settings-modal__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4313,14 +4415,16 @@ select:focus-visible {
 
 .machine-settings-modal .machine-settings-modal__btn:hover:not(:disabled),
 .gcode-modal__actions .machine-settings-modal__btn:hover:not(:disabled),
-.app-settings-modal .machine-settings-modal__btn:hover:not(:disabled) {
+.app-settings-modal .machine-settings-modal__btn:hover:not(:disabled),
+.fluidnc-config-modal .machine-settings-modal__btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text);
 }
 
 .machine-settings-modal .machine-settings-modal__btn:disabled,
 .gcode-modal__actions .machine-settings-modal__btn:disabled,
-.app-settings-modal .machine-settings-modal__btn:disabled {
+.app-settings-modal .machine-settings-modal__btn:disabled,
+.fluidnc-config-modal .machine-settings-modal__btn:disabled {
   opacity: 0.38;
   cursor: not-allowed;
 }
@@ -4342,14 +4446,16 @@ select:focus-visible {
 }
 
 .machine-settings-modal .machine-settings-modal__btn--accent:not(:disabled),
-.app-settings-modal .machine-settings-modal__btn--accent:not(:disabled) {
+.app-settings-modal .machine-settings-modal__btn--accent:not(:disabled),
+.fluidnc-config-modal .machine-settings-modal__btn--accent:not(:disabled) {
   background: var(--accent-soft);
   border-color: rgba(59, 130, 246, 0.35);
   color: var(--accent-on-soft);
 }
 
 .machine-settings-modal .machine-settings-modal__btn--accent:hover:not(:disabled),
-.app-settings-modal .machine-settings-modal__btn--accent:hover:not(:disabled) {
+.app-settings-modal .machine-settings-modal__btn--accent:hover:not(:disabled),
+.fluidnc-config-modal .machine-settings-modal__btn--accent:hover:not(:disabled) {
   background: rgba(59, 130, 246, 0.22);
   border-color: rgba(59, 130, 246, 0.5);
   color: var(--accent-on);
@@ -5978,4 +6084,356 @@ select:focus-visible {
 
 .load-splash__step--done .load-splash__step-marker {
   color: var(--success-on);
+}
+
+/* ── FluidNC Config Modal ──────────────────────────────────── */
+
+.gcode-modal:has(.fluidnc-config-modal) {
+  padding: 0;
+}
+.fluidnc-config-modal .gcode-modal__header {
+  align-items: center;
+  padding: 0.6rem 1.1rem;
+}
+.fluidnc-config-modal {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0;
+  border: none;
+}
+
+.fluidnc-config-modal__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.fluidnc-config-modal__center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  color: var(--text-muted);
+  font-size: var(--font-ui);
+}
+
+.fluidnc-config-modal__error-text {
+  margin: 0 0 0.3rem;
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.fluidnc-config-modal__error-detail {
+  margin: 0 0 0.8rem;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.fluidnc-config-modal__placeholder {
+  color: var(--text-dim);
+}
+
+.fluidnc-config-modal__reboot-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1.1rem;
+  background: rgba(56, 189, 248, 0.08);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-ui);
+  color: var(--text);
+}
+
+.fluidnc-config-modal__reboot-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* Sidebar */
+
+.fluidnc-config-modal__sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.fluidnc-config-modal__sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.fluidnc-config-modal__sidebar-title {
+  font-size: var(--font-meta);
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fluidnc-config-modal__refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.7rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.fluidnc-config-modal__refresh:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--border-strong, var(--border));
+}
+.fluidnc-config-modal__refresh:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.fluidnc-config-modal__no-files {
+  padding: 1.5rem 0.75rem;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+  text-align: center;
+}
+
+.fluidnc-config-modal__file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.fluidnc-config-modal__file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  gap: 0.4rem;
+}
+.fluidnc-config-modal__file:hover {
+  background: var(--bg-2);
+}
+.fluidnc-config-modal__file--selected {
+  border-left: 3px solid var(--accent);
+  background: rgba(56, 189, 248, 0.10);
+}
+.fluidnc-config-modal__file--active {
+  background: none;
+}
+.fluidnc-config-modal__file--active.fluidnc-config-modal__file--selected {
+  border-left: 3px solid var(--accent);
+  background: rgba(56, 189, 248, 0.10);
+}
+
+.fluidnc-config-modal__file-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.fluidnc-config-modal__file-name {
+  font-size: var(--font-ui);
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fluidnc-config-modal__file--selected .fluidnc-config-modal__file-name {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.fluidnc-config-modal__file-name--other {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.fluidnc-config-modal__file-size {
+  font-size: var(--font-meta);
+  color: var(--text-dim);
+}
+
+.fluidnc-config-modal__active-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm, 4px);
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: default;
+}
+
+.fluidnc-config-modal__file-badge {
+  display: inline-block;
+  margin-top: 0.15rem;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #0ea5e9;
+  background: rgba(14, 165, 233, 0.15);
+  border-radius: 3px;
+}
+
+.fluidnc-config-modal__file-actions {
+  display: flex;
+  gap: 0.2rem;
+  flex-shrink: 0;
+  align-items: center;
+}
+.fluidnc-config-modal__file-actions > .fluidnc-config-modal__file-btn {
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.fluidnc-config-modal__file:hover .fluidnc-config-modal__file-actions > .fluidnc-config-modal__file-btn,
+.fluidnc-config-modal__file--selected .fluidnc-config-modal__file-actions > .fluidnc-config-modal__file-btn {
+  opacity: 1;
+}
+
+.fluidnc-config-modal__file-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.fluidnc-config-modal__file-btn:hover:not(:disabled) {
+  background: var(--bg-2);
+  color: var(--text);
+}
+.fluidnc-config-modal__file-btn--green:not(:disabled) {
+  color: rgba(74, 222, 128, 0.6);
+  border-color: rgba(34, 197, 94, 0.25);
+}
+.fluidnc-config-modal__file-btn--green:hover:not(:disabled) {
+  color: #4ade80;
+  border-color: rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.1);
+}
+.fluidnc-config-modal__file-btn--danger:hover:not(:disabled) {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+.fluidnc-config-modal__file-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fluidnc-config-modal__separator {
+  height: 1px;
+  margin: 0.35rem 0.75rem;
+  background: var(--border);
+}
+
+.fluidnc-config-modal__fs-info {
+  padding: 0.4rem 0.75rem;
+  font-size: var(--font-meta);
+  color: var(--text-dim);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+/* Content pane */
+
+.fluidnc-config-modal__content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fluidnc-config-modal__sidebar-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.fluidnc-config-modal__content-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.fluidnc-config-modal__content-title {
+  font-size: var(--font-ui);
+  font-weight: 600;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fluidnc-config-modal__modified-dot {
+  color: var(--accent);
+  font-size: 0.65rem;
+}
+
+.fluidnc-config-modal__code {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  overflow: auto;
+  margin: 0;
+  padding: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg-panel);
+  border: none;
+  outline: none;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.fluidnc-config-modal__code:not([readonly]) {
+  background: var(--bg-input, var(--bg-panel));
+  caret-color: var(--accent);
+}
+
+.fluidnc-config-modal__code:not([readonly]):focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }

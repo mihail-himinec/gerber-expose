@@ -248,7 +248,7 @@ export function AppToolbar({
             />
 
             <Picker
-              className="ui-dropdown--toolbar ui-dropdown--accent"
+              className="ui-dropdown--toolbar"
               face={
                 <>
                   <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
@@ -262,7 +262,6 @@ export function AppToolbar({
                 { value: "inch", label: "INCH" },
               ]}
               onChange={(value) => onUnitChange(value as DisplayUnit)}
-              accent
               ariaLabel={t("toolbar.unitPicker")}
             />
           </>

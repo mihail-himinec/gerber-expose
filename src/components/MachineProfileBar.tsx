@@ -12,6 +12,8 @@ interface MachineProfileBarProps {
   disabled?: boolean;
   settingsAvailable?: boolean;
   settingsDisabled?: boolean;
+  configAvailable?: boolean;
+  configDisabled?: boolean;
   onSelectProfile: (id: string) => void;
   onAddProfile: () => void;
   onDuplicateProfile: () => void;
@@ -19,6 +21,7 @@ interface MachineProfileBarProps {
   onEditProfile: () => void;
   onConnectClick: () => void;
   onOpenSettings?: () => void;
+  onOpenConfig?: () => void;
 }
 
 export function MachineProfileBar({
@@ -28,6 +31,8 @@ export function MachineProfileBar({
   disabled = false,
   settingsAvailable = false,
   settingsDisabled = false,
+  configAvailable = false,
+  configDisabled = false,
   onSelectProfile,
   onAddProfile,
   onDuplicateProfile,
@@ -35,6 +40,7 @@ export function MachineProfileBar({
   onEditProfile,
   onConnectClick,
   onOpenSettings,
+  onOpenConfig,
 }: MachineProfileBarProps) {
   const { t, locale } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -71,6 +77,23 @@ export function MachineProfileBar({
           <span>{t("machine.deviceLabel")}</span>
         </div>
         <div className="machine-profile-bar__header-actions">
+          {configAvailable && onOpenConfig ? (
+            <button
+              type="button"
+              className="machine-profile-bar__icon-btn"
+              onClick={onOpenConfig}
+              disabled={configDisabled}
+              title={t("machine.configTitle")}
+              aria-label={t("machine.configTitle")}
+            >
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
+                <rect x="4" y="3" width="12" height="14" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                <line x1="7" y1="7" x2="13" y2="7" stroke="currentColor" strokeWidth="1.2" />
+                <line x1="7" y1="10" x2="13" y2="10" stroke="currentColor" strokeWidth="1.2" />
+                <line x1="7" y1="13" x2="10" y2="13" stroke="currentColor" strokeWidth="1.2" />
+              </svg>
+            </button>
+          ) : null}
           {settingsAvailable && onOpenSettings ? (
             <button
               type="button"

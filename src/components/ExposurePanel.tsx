@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { DrillFitInfo, ExposurePlanSettings } from "../lib/cam/exposure";
 import type { GcodeJob } from "../lib/cam/gcode";
@@ -39,6 +39,9 @@ interface ExposurePanelProps {
   onGenerate: () => void;
   onDownload: () => void;
   onGoToMachine?: () => void;
+  onSendToSd?: (andRun: boolean) => void;
+  onSendAndRun?: () => void;
+  machineConnected?: boolean;
   onShowHatch: () => void;
   onStartSim: () => void;
   showHatch: boolean;
@@ -90,6 +93,124 @@ function PanelSection({
   );
 }
 
+type SendAction = "send" | "sendAndRun" | "sendToSd" | "sendToSdAndRun" | "download";
+
+const SEND_ACTIONS: SendAction[] = ["send", "sendAndRun", "sendToSd", "sendToSdAndRun", "download"];
+
+const SEND_ACTION_I18N: Record<SendAction, string> = {
+  send: "exposure.send",
+  sendAndRun: "exposure.sendAndRun",
+  sendToSd: "exposure.sendToSd",
+  sendToSdAndRun: "exposure.sendToSdAndRun",
+  download: "exposure.download",
+};
+
+const SEND_PREF_KEY = "laser:sendAction";
+
+function useSendAction(): [SendAction, (a: SendAction) => void] {
+  const [action, setAction] = useState<SendAction>(() => {
+    const saved = localStorage.getItem(SEND_PREF_KEY);
+    return SEND_ACTIONS.includes(saved as SendAction) ? (saved as SendAction) : "send";
+  });
+  const set = useCallback((a: SendAction) => {
+    setAction(a);
+    localStorage.setItem(SEND_PREF_KEY, a);
+  }, []);
+  return [action, set];
+}
+
+function SendBar({
+  disabled,
+  machineConnected,
+  onSend,
+  onSendAndRun,
+  onSendToSd,
+  onDownload,
+  t,
+}: {
+  disabled: boolean;
+  machineConnected: boolean;
+  onSend: () => void;
+  onSendAndRun?: () => void;
+  onSendToSd?: (andRun: boolean) => void;
+  onDownload: () => void;
+  t: (key: string) => string;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const [action, setAction] = useSendAction();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function close(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [menuOpen]);
+
+  const noMachine = disabled || !machineConnected;
+
+  const needsMachine = (a: SendAction) =>
+    a === "sendAndRun" || a === "sendToSd" || a === "sendToSdAndRun";
+
+  function exec(a: SendAction) {
+    switch (a) {
+      case "send": onSend(); break;
+      case "sendAndRun": onSendAndRun?.(); break;
+      case "sendToSd": onSendToSd?.(false); break;
+      case "sendToSdAndRun": onSendToSd?.(true); break;
+      case "download": onDownload(); break;
+    }
+  }
+
+  function pick(a: SendAction) {
+    setAction(a);
+    setMenuOpen(false);
+  }
+
+  const primaryDisabled = needsMachine(action) ? noMachine : disabled;
+
+  return (
+    <div className="send-bar" ref={ref}>
+      <button
+        type="button"
+        className="machine-run-primary machine-run-primary--send"
+        onClick={() => exec(action)}
+        disabled={primaryDisabled}
+      >
+        <span>{t(SEND_ACTION_I18N[action])}</span>
+      </button>
+      <button
+        type="button"
+        className="send-bar__toggle"
+        onClick={() => setMenuOpen((v) => !v)}
+        disabled={disabled}
+        aria-label="More send options"
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <polyline points="2 4 5 7 8 4" />
+        </svg>
+      </button>
+      {menuOpen ? (
+        <div className="send-bar__menu">
+          {SEND_ACTIONS.map((a) => (
+            <button
+              key={a}
+              type="button"
+              className={`send-bar__item${a === action ? " send-bar__item--active" : ""}`}
+              onClick={() => pick(a)}
+              disabled={needsMachine(a) ? noMachine : disabled}
+            >
+              {t(SEND_ACTION_I18N[a])}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ExposurePanel({
   settings,
   job,
@@ -105,6 +226,9 @@ export function ExposurePanel({
   onGenerate,
   onDownload,
   onGoToMachine,
+  onSendToSd,
+  onSendAndRun,
+  machineConnected = false,
   onShowHatch,
   onStartSim,
   showHatch,
@@ -629,40 +753,31 @@ export function ExposurePanel({
                 <IconPlay />
               </button>
               {job ? (
-                <>
-                  <button
-                    type="button"
-                    className="machine-tool"
-                    onClick={() => setGcodeViewerOpen(true)}
-                    title={t("exposure.viewGcode")}
-                    aria-label={t("exposure.viewGcode")}
-                  >
-                    <IconCode />
-                  </button>
-                  <button
-                    type="button"
-                    className="machine-tool"
-                    onClick={onDownload}
-                    title={t("exposure.download")}
-                    aria-label={t("exposure.download")}
-                  >
-                    <IconDownload />
-                  </button>
-                  {onGoToMachine ? (
-                    <button
-                      type="button"
-                      className="machine-run-primary machine-run-primary--goto"
-                      onClick={onGoToMachine}
-                      disabled={disabled || previewStale || generateBusy}
-                    >
-                      <span>{t("exposure.goToMachine")}</span>
-                    </button>
-                  ) : null}
-                </>
+                <button
+                  type="button"
+                  className="machine-tool"
+                  onClick={() => setGcodeViewerOpen(true)}
+                  title={t("exposure.viewGcode")}
+                  aria-label={t("exposure.viewGcode")}
+                >
+                  <IconCode />
+                </button>
               ) : null}
             </>
           ) : null}
         </div>
+
+        {job && onGoToMachine ? (
+          <SendBar
+            disabled={disabled || previewStale || generateBusy}
+            machineConnected={machineConnected}
+            onSend={onGoToMachine}
+            onSendAndRun={onSendAndRun}
+            onSendToSd={onSendToSd}
+            onDownload={onDownload}
+            t={t}
+          />
+        ) : null}
       </div>
 
       {gcodeViewerOpen && job ? (
@@ -698,10 +813,3 @@ function IconCode() {
   );
 }
 
-function IconDownload() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-    </svg>
-  );
-}

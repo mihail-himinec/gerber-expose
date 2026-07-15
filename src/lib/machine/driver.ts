@@ -30,6 +30,8 @@ export interface MachineDriverCapabilities {
   lineEvents: boolean;
   /** SD-card file listing & run (FluidNC `$SD/List`). */
   sdCard: boolean;
+  /** LocalFS config management (FluidNC `$LocalFS/*`, `$Config/Filename`). */
+  localFs: boolean;
 }
 
 export interface SdCardEntry {
@@ -95,4 +97,24 @@ export interface MachineDriver {
   listSdFiles?(path?: string): Promise<SdCardInfo>;
   /** Run a file from the controller SD card (controller streams it internally). */
   runSdFile?(path: string): Promise<void>;
+
+  // --- LocalFS (FluidNC flash filesystem) ---
+
+  /** List files on the controller local flash filesystem. */
+  listLocalFiles?(): Promise<SdCardInfo>;
+  /** Read a text file from the local filesystem. */
+  showLocalFile?(name: string): Promise<string>;
+  /** Delete a file from the local filesystem. */
+  deleteLocalFile?(name: string): Promise<void>;
+  /** Rename a file on the local filesystem. */
+  renameLocalFile?(oldName: string, newName: string): Promise<void>;
+  /** Get the currently active config filename. */
+  getConfigFilename?(): Promise<string>;
+  /** Set the active config filename (takes effect after reboot). */
+  setConfigFilename?(name: string): Promise<void>;
+  /** Reboot the controller. */
+  reboot?(): Promise<void>;
+  /** Upload (create/overwrite) a file on the local filesystem via XModem. */
+  uploadLocalFile?(name: string, content: string): Promise<void>;
+  uploadSdFile?(name: string, content: string): Promise<void>;
 }

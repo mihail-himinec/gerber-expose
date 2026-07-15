@@ -17,6 +17,7 @@ import {
   grblSoftReset,
   grblStreamGcode,
   grblUnlock,
+  grblUploadLocalfs,
   listSerialPorts,
   onGrblLine,
   onGrblStreamProgress,
@@ -135,6 +136,7 @@ export function createGrblDriver(handle: string): MachineDriver {
       firmwareSettings: true,
       lineEvents: true,
       sdCard: true,
+      localFs: true,
     },
 
     async listSerialPorts() {
@@ -295,6 +297,68 @@ export function createGrblDriver(handle: string): MachineDriver {
     async runSdFile(filePath) {
       assertTauri();
       await grblSendCollect(handle, `$SD/Run=${filePath}`);
+    },
+
+    async listLocalFiles() {
+      assertTauri();
+      const lines = await grblSendCollect(handle, "$LocalFS/List");
+      return parseSdList(lines);
+    },
+
+    async showLocalFile(name) {
+      assertTauri();
+      const lines = await grblSendCollect(handle, `$LocalFS/Show=${name}`);
+      return lines.filter((l) => l !== "ok").join("\n");
+    },
+
+    async deleteLocalFile(name) {
+      assertTauri();
+      await grblSendCollect(handle, `$LocalFS/Delete=${name}`);
+    },
+
+    async renameLocalFile(oldName, newName) {
+      assertTauri();
+      await grblSendCollect(handle, `$LocalFS/Rename=${oldName}>${newName}`);
+    },
+
+    async getConfigFilename() {
+      assertTauri();
+      const lines = await grblSendCollect(handle, "$Config/Filename");
+      for (const line of lines) {
+        if (line === "ok" || line.startsWith("[MSG:")) continue;
+        const eq = line.indexOf("=");
+        if (eq >= 0) return line.slice(eq + 1).trim();
+        return line.trim();
+      }
+      return "config.yaml";
+    },
+
+    async setConfigFilename(name) {
+      assertTauri();
+      await grblSendCollect(handle, `$Config/Filename=${name}`);
+    },
+
+    async reboot() {
+      assertTauri();
+      try {
+        await grblSend(handle, "$Bye", false);
+      } catch {
+        // Connection drops during reboot — expected.
+      }
+    },
+
+    async uploadLocalFile(name, content) {
+      assertTauri();
+      const encoder = new TextEncoder();
+      const data = encoder.encode(content);
+      await grblUploadLocalfs(handle, name, data);
+    },
+
+    async uploadSdFile(name, content) {
+      assertTauri();
+      const encoder = new TextEncoder();
+      const data = encoder.encode(content);
+      await grblUploadLocalfs(handle, `/sd/${name}`, data);
     },
   };
 }

@@ -105,6 +105,7 @@ import {
   liveProgressAtLineCount,
   type GcodeSimMap,
 } from "./lib/cam/gcodeSimMap";
+import type { GcodeJob } from "./lib/cam/gcode";
 import type { CamSimUiRefs } from "./lib/viewer/camSimUi";
 
 const EMPTY_CHAINS: EngraveChain[] = [];
@@ -185,6 +186,7 @@ function App() {
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
   const [jobBinding, setJobBinding] = useState<MachineJobBinding | null>(null);
+  const pendingRunRef = useRef<GcodeJob | null>(null);
   const [sdBinding, setSdBinding] = useState<MachineSdBinding | null>(null);
   const [gcodeFiles, setGcodeFiles] = useState<StoredGcodeFileMeta[]>([]);
   const [selectedGcodeId, setSelectedGcodeId] = useState<string | null>(null);
@@ -373,6 +375,14 @@ function App() {
   const handleSdBinding = useCallback((binding: MachineSdBinding | null) => {
     setSdBinding(binding);
   }, []);
+
+  useEffect(() => {
+    const pending = pendingRunRef.current;
+    if (pending && jobBinding && !jobBinding.runDisabled) {
+      pendingRunRef.current = null;
+      void jobBinding.runJob(pending);
+    }
+  }, [jobBinding]);
 
   useEffect(() => {
     if (machineStatus.streaming) {
@@ -1123,6 +1133,32 @@ function App() {
     t,
   ]);
 
+  const getActiveJobInfo = useCallback(() => {
+    const preview = previews[activeOp];
+    if (!project || !preview?.job || preview.previewStale || preview.generating) return null;
+    const layer = preview.layerId
+      ? project.readResult.layers.find((item) => item.id === preview.layerId)
+      : null;
+    const name = layer ? gcodeFilenameForLayer(layer) : `${activeOp}.nc`;
+    return { job: preview.job, name, layer };
+  }, [previews, activeOp, project]);
+
+  const handleSendAndRun = useCallback(async () => {
+    const info = getActiveJobInfo();
+    if (!info) return;
+    pendingRunRef.current = info.job;
+    await handleSendToMachine();
+  }, [getActiveJobInfo, handleSendToMachine]);
+
+  const handleSendToSd = useCallback(
+    async (_andRun: boolean) => {
+      // SD card file upload requires XModem to /sd/ path.
+      // For now, fall back to local save + switch to machine tab.
+      await handleSendToMachine();
+    },
+    [handleSendToMachine],
+  );
+
   const handleDeleteGcodeFile = useCallback(
     async (id: string) => {
       try {
@@ -1263,6 +1299,9 @@ function App() {
         panelLayerId={selectedLayerId}
         onStartSim={handleStartSim}
         onGoToMachine={() => void handleSendToMachine()}
+        onSendAndRun={() => void handleSendAndRun()}
+        onSendToSd={handleSendToSd}
+        machineConnected={machineStatus.connected}
         onPreview={handlePreview}
         onError={setError}
         initial={initialOps[op]}
@@ -1523,6 +1562,7 @@ function App() {
                   disabled={machineBusy}
                   jobBinding={jobBinding}
                   sdBinding={sdBinding}
+                  sdGrblState={machineStatus.grblState?.toLowerCase().split(":")[0] ?? null}
                   onSelect={(id) => void selectMachineGcode(id)}
                   onDelete={(id) => void handleDeleteGcodeFile(id)}
                 />

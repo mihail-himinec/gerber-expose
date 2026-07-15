@@ -63,6 +63,15 @@ export async function grblRealtime(handle: string, byte: number): Promise<void> 
   await invoke("grbl_realtime", { handle, byte });
 }
 
+/** Upload a file to the controller's localfs via XModem. */
+export async function grblUploadLocalfs(
+  handle: string,
+  filename: string,
+  data: Uint8Array,
+): Promise<void> {
+  await invoke("grbl_upload_localfs", { handle, filename, data: Array.from(data) });
+}
+
 export async function grblJogCancel(handle: string): Promise<void> {
   await grblRealtime(handle, 0x85);
 }
