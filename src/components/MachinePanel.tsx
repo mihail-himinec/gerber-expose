@@ -231,6 +231,8 @@ export function MachinePanel({
         activeProfile.workWidthMm > 0 && activeProfile.workHeightMm > 0
           ? { width: activeProfile.workWidthMm, height: activeProfile.workHeightMm }
           : null,
+      sdActive: connected ? Boolean(status?.sd) : false,
+      sdPercent: connected ? (status?.sd?.percent ?? null) : null,
     };
   }, [
     connected,
@@ -388,6 +390,19 @@ export function MachinePanel({
     await stopJob();
   }
 
+  // SD-card jobs run on the controller (no internal stream), so pause/resume
+  // toggles the feed-hold directly based on the live GRBL state.
+  async function handleSdPauseResume() {
+    const held = (status?.state ?? "").toLowerCase().startsWith("hold");
+    try {
+      if (held) {
+        await driver.resumeStream?.();
+      } else {
+        await driver.pauseStream?.();
+      }
+    } catch { /* ignore — surfaced via status */ }
+  }
+
   const machineDisabled = !connected || streaming || commandBusy;
   const canStream = Boolean(driver.capabilities.streamGcode);
   const sendLineRef = useRef(conn.sendLine);
@@ -397,6 +412,7 @@ export function MachinePanel({
     pauseResume: () => {},
     stop: () => {},
     sdStop: () => {},
+    sdPauseResume: () => {},
   });
   jobActionsRef.current = {
     runJob: (nextJob) => handleRunJob(nextJob),
@@ -408,6 +424,9 @@ export function MachinePanel({
     },
     sdStop: () => {
       void handleSdStop();
+    },
+    sdPauseResume: () => {
+      void handleSdPauseResume();
     },
   };
 
@@ -475,7 +494,7 @@ export function MachinePanel({
           ? driver.uploadSdFile(name, content, onProgress)
           : Promise.reject("Not supported"),
       canPause: driver.capabilities.pauseResume,
-      onPauseResume: () => jobActionsRef.current.pauseResume(),
+      onPauseResume: () => jobActionsRef.current.sdPauseResume(),
       onStop: () => jobActionsRef.current.sdStop(),
     });
     return () => {

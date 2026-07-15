@@ -5,6 +5,8 @@ export interface GrblStatus {
   state: string;
   mpos?: [number, number, number];
   wpos?: [number, number, number];
+  /** SD-card job progress percent (FluidNC `SD:<percent>`); null when not running from SD. */
+  sd?: number | null;
 }
 
 export interface StreamProgress {

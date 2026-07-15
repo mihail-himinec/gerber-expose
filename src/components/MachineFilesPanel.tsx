@@ -38,6 +38,11 @@ export interface MachineSdBinding {
   onStop: () => void;
 }
 
+/** localStorage key holding the filename of the last-launched SD job. */
+const SD_ACTIVE_STORAGE_KEY = "machine.sdActiveFile";
+/** Placeholder name for an SD job restored after reload with no known filename. */
+const SD_ACTIVE_PLACEHOLDER = "\u0000sd-job";
+
 interface MachineFilesPanelProps {
   files: StoredGcodeFileMeta[];
   selectedId: string | null;
@@ -47,6 +52,8 @@ interface MachineFilesPanelProps {
   sdBinding?: MachineSdBinding | null;
   /** Passed separately so sdBinding stays referentially stable. */
   sdGrblState?: string | null;
+  /** True while the controller reports an SD-card job (survives UI reload). */
+  sdControllerActive?: boolean;
   /** Pending SD upload — panel handles the full flow. */
   pendingSdUpload?: { name: string; gcode: string; andRun: boolean } | null;
   onSdUploadDone?: () => void;
@@ -183,6 +190,7 @@ export function MachineFilesPanel({
   jobBinding = null,
   sdBinding = null,
   sdGrblState = null,
+  sdControllerActive = false,
   pendingSdUpload = null,
   onSdUploadDone,
   onSdStatus,
@@ -208,8 +216,19 @@ export function MachineFilesPanel({
   const [sdActiveFile, setSdActiveFile] = useState<string | null>(null);
   const sdLoadedRef = useRef(false);
 
+  // While a job runs the controller only handles realtime commands, so a
+  // `$SD/List` would hang. Keep showing the cached list and skip reloads.
+  const sdJobBusy =
+    disabled ||
+    sdControllerActive ||
+    sdGrblState === "run" ||
+    sdGrblState === "hold" ||
+    sdActiveFile !== null;
+  const sdJobBusyRef = useRef(sdJobBusy);
+  sdJobBusyRef.current = sdJobBusy;
+
   const loadSdFiles = useCallback(async () => {
-    if (!sdBinding) return;
+    if (!sdBinding || sdJobBusyRef.current) return;
     setSdLoading(true);
     setSdError(null);
     try {
@@ -228,10 +247,19 @@ export function MachineFilesPanel({
   }, [sdBinding]);
 
   useEffect(() => {
-    if (tab === "sd" && sdBinding && !sdLoadedRef.current) {
+    // Wait for the first status report (sdGrblState !== null) before auto-listing.
+    // Right after a reload the controller may still be running a job; listing then
+    // would jam the port and time out. Once a status arrives, sdJobBusy is accurate.
+    if (
+      tab === "sd" &&
+      sdBinding &&
+      !sdLoadedRef.current &&
+      !sdJobBusy &&
+      sdGrblState !== null
+    ) {
       void loadSdFiles();
     }
-  }, [tab, sdBinding, loadSdFiles]);
+  }, [tab, sdBinding, loadSdFiles, sdJobBusy, sdGrblState]);
 
   const sdUploadBusyRef = useRef(false);
   useEffect(() => {
@@ -312,13 +340,52 @@ export function MachineFilesPanel({
       sdWasRunningRef.current = false;
       return;
     }
-    if (sdGrblState === "run" || sdGrblState === "hold") {
+    // The controller's `SD:` field (sdControllerActive) is the authoritative
+    // "job running" signal; sdGrblState is included so freshly-launched jobs
+    // are tracked before the first SD-bearing status report arrives.
+    const running = sdControllerActive || sdGrblState === "run" || sdGrblState === "hold";
+    if (running) {
       sdWasRunningRef.current = true;
     } else if (sdWasRunningRef.current) {
       setSdActiveFile(null);
       sdWasRunningRef.current = false;
     }
-  }, [sdGrblState, sdActiveFile]);
+  }, [sdGrblState, sdActiveFile, sdControllerActive]);
+
+  // Persist the active SD job so its controls survive a webview reload.
+  useEffect(() => {
+    try {
+      if (sdActiveFile && sdActiveFile !== SD_ACTIVE_PLACEHOLDER) {
+        localStorage.setItem(SD_ACTIVE_STORAGE_KEY, sdActiveFile);
+      } else if (!sdActiveFile) {
+        localStorage.removeItem(SD_ACTIVE_STORAGE_KEY);
+      }
+    } catch {
+      /* storage unavailable — controls still work, just no name recovery */
+    }
+  }, [sdActiveFile]);
+
+  // On reload the controller keeps running the SD job while our in-memory
+  // tracking is gone. As soon as it reports an SD job again, restore the
+  // tracked file (name is best-effort; Pause/Resume/Stop are file-agnostic).
+  const sdRestoredRef = useRef(false);
+  useEffect(() => {
+    if (!sdControllerActive || sdRestoredRef.current) {
+      return;
+    }
+    sdRestoredRef.current = true;
+    setTab("sd");
+    setSdActiveFile((prev) => {
+      if (prev) {
+        return prev;
+      }
+      try {
+        return localStorage.getItem(SD_ACTIVE_STORAGE_KEY) || SD_ACTIVE_PLACEHOLDER;
+      } catch {
+        return SD_ACTIVE_PLACEHOLDER;
+      }
+    });
+  }, [sdControllerActive]);
 
   const sortedSd = useMemo(() => {
     const next = [...sdFiles];
@@ -328,6 +395,17 @@ export function MachineFilesPanel({
     });
     return next;
   }, [sdFiles, sdSortKey, sdSortDir]);
+
+  // After a reload the file list can't be fetched while the job runs, so
+  // synthesize a row for the active SD job (kept at the top) so its controls
+  // are always reachable.
+  const sdRows = useMemo(() => {
+    const rows = [...sortedSd];
+    if (sdActiveFile && !rows.some((e) => e.name === sdActiveFile)) {
+      rows.unshift({ name: sdActiveFile, size: 0, isDir: false });
+    }
+    return rows;
+  }, [sortedSd, sdActiveFile]);
 
   const sorted = useMemo(() => {
     const next = [...files];
@@ -461,7 +539,7 @@ export function MachineFilesPanel({
               </div>
             ) : null}
           </div>
-        ) : sdError ? (
+        ) : sdError && !sdActiveFile ? (
           <div className="machine-jobs__empty">
             <p className="machine-jobs__empty-title">{t("machine.sdError")}</p>
             <p className="machine-jobs__empty-hint">{sdError}</p>
@@ -469,7 +547,7 @@ export function MachineFilesPanel({
               {t("machine.sdRetry")}
             </button>
           </div>
-        ) : sortedSd.length === 0 ? (
+        ) : sdRows.length === 0 ? (
           <div className="machine-jobs__empty">
             <p className="machine-jobs__empty-title">{t("machine.sdEmptyTitle")}</p>
             <p className="machine-jobs__empty-hint">{t("machine.sdEmptyHint")}</p>
@@ -496,6 +574,7 @@ export function MachineFilesPanel({
                         className="machine-jobs__sort"
                         onClick={() => void loadSdFiles()}
                         title={t("machine.sdRefresh")}
+                        disabled={sdJobBusy}
                       >
                         {t("machine.sdRefresh")}
                       </button>
@@ -503,24 +582,31 @@ export function MachineFilesPanel({
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedSd.map((entry) => {
-                    const isGcode = !entry.isDir && /\.(nc|gcode|gc|g|ngc|tap|cnc)$/i.test(entry.name);
+                  {sdRows.map((entry) => {
                     const isThisActive = sdActiveFile === entry.name;
+                    // The active job always shows controls, even for a restored
+                    // synthetic row whose name doesn't match a G-code extension.
+                    const isGcode =
+                      isThisActive || (!entry.isDir && /\.(nc|gcode|gc|g|ngc|tap|cnc)$/i.test(entry.name));
                     const anyBusy = sdGrblState === "run" || sdGrblState === "hold" || sdActiveFile !== null;
                     // A launched SD job stays "active" (Pause/Stop shown) until the
                     // completion effect clears sdActiveFile — do not depend on the
                     // momentary GRBL state, which lags and can flicker after launch.
                     const isRunning = isThisActive || sdRunning === entry.name;
                     const sdHeld = sdGrblState === "hold";
+                    const displayName =
+                      entry.name === SD_ACTIVE_PLACEHOLDER ? t("machine.sdActiveJob") : entry.name;
                     return (
                       <tr key={entry.name} className="machine-jobs__row">
                         <td className="machine-jobs__td machine-jobs__td--name">
                           <span className="machine-jobs__name">
-                            {entry.isDir ? `📁 ${entry.name}` : entry.name}
+                            {entry.isDir ? `📁 ${displayName}` : displayName}
                           </span>
                         </td>
                         <td className="machine-jobs__td machine-jobs__td--lines">
-                          {entry.isDir ? "—" : formatFileSize(entry.size)}
+                          {entry.isDir || entry.name === SD_ACTIVE_PLACEHOLDER
+                            ? "—"
+                            : formatFileSize(entry.size)}
                         </td>
                         <td className="machine-jobs__td machine-jobs__td--actions">
                           <div className="machine-jobs__actions">

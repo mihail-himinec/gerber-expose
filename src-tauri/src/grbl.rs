@@ -179,6 +179,8 @@ pub struct GrblStatus {
     state: String,
     mpos: Option<[f64; 3]>,
     wpos: Option<[f64; 3]>,
+    /// SD-card job progress percent (FluidNC `SD:<percent>`), when running from SD.
+    sd: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -501,40 +503,46 @@ pub async fn grbl_abort_stream(
 /// Feed-hold the active stream (`!`). In laser mode GRBL also disables the beam
 /// while held. The streaming loop stops pushing new lines until resume.
 #[tauri::command]
-pub fn grbl_pause_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+pub async fn grbl_pause_stream(
+    handle: String,
+    state: State<'_, GrblState>,
+) -> Result<(), String> {
     // Set the flag lock-free. For an internal stream, the loop applies the
     // feed-hold byte on the flag transition (see `stream_lines`). For an
-    // SD-card job (no loop) we deliver `!` immediately below.
+    // SD-card job (no loop) we deliver `!` ourselves.
     let flags = state.get_flags(&handle)?;
     flags.pause.store(true, Ordering::SeqCst);
     if flags.streaming.load(Ordering::SeqCst) {
         return Ok(());
     }
-    best_effort_realtime(&state, &handle, 0x21)
+    deliver_realtime(&state, &handle, 0x21).await
 }
 
 /// Resume a feed-held stream (`~`).
 #[tauri::command]
-pub fn grbl_resume_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+pub async fn grbl_resume_stream(
+    handle: String,
+    state: State<'_, GrblState>,
+) -> Result<(), String> {
     let flags = state.get_flags(&handle)?;
     flags.pause.store(false, Ordering::SeqCst);
     if flags.streaming.load(Ordering::SeqCst) {
         return Ok(());
     }
-    best_effort_realtime(&state, &handle, 0x7e)
+    deliver_realtime(&state, &handle, 0x7e).await
 }
 
-/// Try to send a realtime byte without ever blocking on the transport mutex.
-/// If the port is busy (streaming loop or upload holds it) we silently skip —
-/// the stream loop applies pause/resume from the flag instead.
-fn best_effort_realtime(state: &GrblState, handle: &str, byte: u8) -> Result<(), String> {
+/// Reliably deliver a realtime byte to the controller when no stream loop owns
+/// the port (SD-card job / idle). Runs off the main thread and waits for the
+/// port so a status poll cannot cause the byte to be dropped.
+async fn deliver_realtime(state: &GrblState, handle: &str, byte: u8) -> Result<(), String> {
     let slot = state.get_slot(handle)?;
-    let result = match slot.try_lock() {
-        Ok(mut guard) => write_realtime(guard.transport.as_mut(), byte),
-        Err(std::sync::TryLockError::WouldBlock) => Ok(()),
-        Err(_) => Err("lock poisoned".into()),
-    };
-    result
+    spawn_blocking(move || {
+        let mut guard = lock_slot_wait(&slot, PORT_WAIT_TIMEOUT)?;
+        write_realtime(guard.transport.as_mut(), byte)
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -954,6 +962,7 @@ fn parse_status(raw: &str, wco_cache: &mut Option<[f64; 3]>) -> GrblStatus {
     let mut mpos = None;
     let mut wpos = None;
     let mut wco = None;
+    let mut sd = None;
 
     for part in parts {
         if let Some(values) = part.strip_prefix("MPos:") {
@@ -962,6 +971,11 @@ fn parse_status(raw: &str, wco_cache: &mut Option<[f64; 3]>) -> GrblStatus {
             wpos = parse_coords(values);
         } else if let Some(values) = part.strip_prefix("WCO:") {
             wco = parse_coords(values);
+        } else if let Some(values) = part.strip_prefix("SD:") {
+            sd = values
+                .split(',')
+                .next()
+                .and_then(|v| v.trim().parse::<f64>().ok());
         }
     }
 
@@ -977,7 +991,7 @@ fn parse_status(raw: &str, wco_cache: &mut Option<[f64; 3]>) -> GrblStatus {
         }
     }
 
-    GrblStatus { state, mpos, wpos }
+    GrblStatus { state, mpos, wpos, sd }
 }
 
 fn parse_coords(raw: &str) -> Option<[f64; 3]> {

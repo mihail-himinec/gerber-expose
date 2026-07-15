@@ -421,6 +421,7 @@ export const en: Messages = {
     sdColSize: "Size",
     sdRefresh: "Refresh",
     sdRun: "Run from SD",
+    sdActiveJob: "Active SD job",
     sdDeleteConfirm: "Delete “{{name}}” from the SD card?",
     sdSpace: "Free: {{free}} / Used: {{used}} / Total: {{total}}",
     filesDelete: "Delete job",

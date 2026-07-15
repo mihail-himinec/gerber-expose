@@ -1571,6 +1571,7 @@ function App() {
                   jobBinding={jobBinding}
                   sdBinding={sdBinding}
                   sdGrblState={machineStatus.grblState?.toLowerCase().split(":")[0] ?? null}
+                  sdControllerActive={machineStatus.sdActive}
                   pendingSdUpload={pendingSdUpload}
                   onSdUploadDone={() => setPendingSdUpload(null)}
                   onSdStatus={setSdUploadStatus}

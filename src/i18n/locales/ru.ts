@@ -421,6 +421,7 @@ export const ru = {
     sdColSize: "Размер",
     sdRefresh: "Обновить",
     sdRun: "Запуск с SD",
+    sdActiveJob: "Активное задание с SD",
     sdDeleteConfirm: "Удалить «{{name}}» с SD-карты?",
     sdSpace: "Свободно: {{free}} / Занято: {{used}} / Всего: {{total}}",
     filesDelete: "Удалить задание",

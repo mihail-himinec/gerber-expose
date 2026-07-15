@@ -416,6 +416,7 @@ export interface Messages {
     sdColSize: string;
     sdRefresh: string;
     sdRun: string;
+    sdActiveJob: string;
     sdDeleteConfirm: string;
     sdSpace: string;
     filesDelete: string;

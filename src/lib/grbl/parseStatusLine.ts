@@ -25,6 +25,7 @@ export function parseGrblStatusLine(
   let mpos: [number, number, number] | undefined;
   let wpos: [number, number, number] | undefined;
   let wco: [number, number, number] | undefined;
+  let sd: { percent: number } | undefined;
 
   for (let i = 1; i < parts.length; i += 1) {
     const part = parts[i];
@@ -34,6 +35,13 @@ export function parseGrblStatusLine(
       wpos = parseCoords(part.slice(5));
     } else if (part.startsWith("WCO:")) {
       wco = parseCoords(part.slice(4));
+    } else if (part.startsWith("SD:")) {
+      // FluidNC appends `SD:<percent>` (percent of bytes read) while a job runs
+      // from the SD card. The filename is not included in the status report.
+      const percent = Number.parseFloat(part.slice(3).split(",")[0]);
+      if (Number.isFinite(percent)) {
+        sd = { percent };
+      }
     }
   }
 
@@ -45,6 +53,7 @@ export function parseGrblStatusLine(
   return {
     state,
     position: { mpos, wpos },
+    ...(sd ? { sd } : {}),
   };
 }
 

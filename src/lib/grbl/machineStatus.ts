@@ -15,6 +15,10 @@ export interface MachineStatusSnapshot {
   wpos: [number, number, number] | null;
   /** Active profile work area (mm) — drawn as bed bounds on the preview. */
   workAreaMm: { width: number; height: number } | null;
+  /** True while the controller reports an SD-card job (FluidNC `SD:` field). */
+  sdActive: boolean;
+  /** SD-card job progress percent (0..100), or null when not running from SD. */
+  sdPercent: number | null;
 }
 
 export const DEFAULT_MACHINE_STATUS: MachineStatusSnapshot = {
@@ -29,4 +33,6 @@ export const DEFAULT_MACHINE_STATUS: MachineStatusSnapshot = {
   progressTotal: 0,
   wpos: null,
   workAreaMm: null,
+  sdActive: false,
+  sdPercent: null,
 };

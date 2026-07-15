@@ -77,6 +77,7 @@ function mapStatus(status: GrblStatus): MachineStatus {
       mpos: status.mpos,
       wpos: status.wpos,
     },
+    ...(status.sd != null ? { sd: { percent: status.sd } } : {}),
   };
 }
 

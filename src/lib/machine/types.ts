@@ -19,6 +19,12 @@ export interface MachinePosition {
 export interface MachineStatus {
   state: string;
   position: MachinePosition;
+  /**
+   * SD-card job progress (percent 0..100) — present only while the controller
+   * is running a file from the SD card (FluidNC appends `SD:<percent>` to the
+   * status report). Used to restore job controls after a UI reload.
+   */
+  sd?: { percent: number };
 }
 
 export interface MachineStreamProgress {
