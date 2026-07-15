@@ -65,6 +65,7 @@ import { fetchSampleFiles, listSampleProjects } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import { clearAutosave, loadAutosave, saveAutosave } from "./lib/project/autosave";
 import { usePanelPref } from "./lib/ui/panelPrefs";
+import { confirmDialog } from "./lib/ui/confirmDialog";
 import { syncNativeAppMenu } from "./lib/app/nativeMenu";
 import {
   getRecentSnapshot,
@@ -189,6 +190,7 @@ function App() {
   const pendingRunRef = useRef<GcodeJob | null>(null);
   const [pendingSdUpload, setPendingSdUpload] = useState<{ name: string; gcode: string; andRun: boolean } | null>(null);
   const [sdUploadStatus, setSdUploadStatus] = useState<string | null>(null);
+  const [sdUploadProgress, setSdUploadProgress] = useState<number | null>(null);
   const [sdBinding, setSdBinding] = useState<MachineSdBinding | null>(null);
   const [gcodeFiles, setGcodeFiles] = useState<StoredGcodeFileMeta[]>([]);
   const [selectedGcodeId, setSelectedGcodeId] = useState<string | null>(null);
@@ -1164,6 +1166,8 @@ function App() {
 
   const handleDeleteGcodeFile = useCallback(
     async (id: string) => {
+      const name = gcodeFiles.find((file) => file.id === id)?.name ?? id;
+      if (!(await confirmDialog(t("machine.filesDeleteConfirm", { name })))) return;
       try {
         await deleteGcodeFile(id);
         if (selectedGcodeId === id) {
@@ -1174,7 +1178,7 @@ function App() {
         setError(t("errors.downloadGcode"));
       }
     },
-    [selectedGcodeId, refreshGcodeFiles, t],
+    [gcodeFiles, selectedGcodeId, refreshGcodeFiles, t],
   );
 
   const selectedGcodeMeta = useMemo(
@@ -1570,6 +1574,7 @@ function App() {
                   pendingSdUpload={pendingSdUpload}
                   onSdUploadDone={() => setPendingSdUpload(null)}
                   onSdStatus={setSdUploadStatus}
+                  onSdProgress={setSdUploadProgress}
                   onSelect={(id) => void selectMachineGcode(id)}
                   onDelete={(id) => void handleDeleteGcodeFile(id)}
                 />
@@ -1636,8 +1641,21 @@ function App() {
 
       {sdUploadStatus ? (
         <div className="upload-toast">
-          <span className="cam-panel__spinner" aria-hidden />
-          <span>{sdUploadStatus}</span>
+          <div className="upload-toast__row">
+            <span className="cam-panel__spinner" aria-hidden />
+            <span className="upload-toast__label">{sdUploadStatus}</span>
+            {sdUploadProgress !== null ? (
+              <span className="upload-toast__pct">{Math.round(sdUploadProgress * 100)}%</span>
+            ) : null}
+          </div>
+          {sdUploadProgress !== null ? (
+            <div className="upload-toast__bar">
+              <div
+                className="upload-toast__fill"
+                style={{ width: `${Math.round(sdUploadProgress * 100)}%` }}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
     </main>

@@ -468,8 +468,12 @@ export function MachinePanel({
     onSdBinding?.({
       listFiles: (path) => driver.listSdFiles!(path),
       runFile: (path) => driver.runSdFile!(path),
-      uploadFile: (name, content) =>
-        driver.uploadSdFile ? driver.uploadSdFile(name, content) : Promise.reject("Not supported"),
+      deleteFile: (path) =>
+        driver.deleteSdFile ? driver.deleteSdFile(path) : Promise.reject("Not supported"),
+      uploadFile: (name, content, onProgress) =>
+        driver.uploadSdFile
+          ? driver.uploadSdFile(name, content, onProgress)
+          : Promise.reject("Not supported"),
       canPause: driver.capabilities.pauseResume,
       onPauseResume: () => jobActionsRef.current.pauseResume(),
       onStop: () => jobActionsRef.current.sdStop(),

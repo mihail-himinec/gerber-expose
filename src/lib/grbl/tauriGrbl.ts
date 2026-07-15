@@ -21,6 +21,11 @@ export interface StreamState {
   total: number;
 }
 
+export interface UploadProgress {
+  sent: number;
+  total: number;
+}
+
 export async function listSerialPorts(): Promise<string[]> {
   return invoke<string[]>("list_serial_ports");
 }
@@ -63,13 +68,31 @@ export async function grblRealtime(handle: string, byte: number): Promise<void> 
   await invoke("grbl_realtime", { handle, byte });
 }
 
+export async function onGrblUploadProgress(
+  handle: string,
+  callback: (progress: UploadProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<UploadProgress>(
+    `grbl-upload-progress:${sanitizeEventHandle(handle)}`,
+    (event) => {
+      callback(event.payload);
+    },
+  );
+}
+
 /** Upload a file to the controller's localfs via XModem. */
 export async function grblUploadLocalfs(
   handle: string,
   filename: string,
   data: Uint8Array,
+  onProgress?: (progress: UploadProgress) => void,
 ): Promise<void> {
-  await invoke("grbl_upload_localfs", { handle, filename, data: Array.from(data) });
+  const unlisten = onProgress ? await onGrblUploadProgress(handle, onProgress) : null;
+  try {
+    await invoke("grbl_upload_localfs", { handle, filename, data: Array.from(data) });
+  } finally {
+    await unlisten?.();
+  }
 }
 
 export async function grblJogCancel(handle: string): Promise<void> {

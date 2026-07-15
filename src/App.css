@@ -1876,8 +1876,11 @@ select:focus-visible {
 }
 
 .cam-panel__spinner {
+  display: inline-block;
+  vertical-align: middle;
   width: 0.9rem;
   height: 0.9rem;
+  margin-right: 0.4rem;
   border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: #fff;
   border-radius: 50%;
@@ -3550,9 +3553,11 @@ select:focus-visible {
   transform: translateX(-50%);
   z-index: 9000;
   display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.6rem 1.2rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 280px;
+  max-width: min(90vw, 420px);
+  padding: 0.7rem 1.1rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
@@ -3560,6 +3565,49 @@ select:focus-visible {
   font-size: var(--font-ui);
   box-shadow: var(--shadow-md);
   pointer-events: none;
+}
+.upload-toast__row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.upload-toast__label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upload-toast__pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--accent);
+}
+.upload-toast__bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-sunken, rgba(148, 163, 184, 0.25));
+  overflow: hidden;
+}
+.upload-toast__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.15s ease;
+}
+
+.sd-upload-bar {
+  width: min(320px, 80%);
+  height: 6px;
+  margin-top: 0.6rem;
+  border-radius: 999px;
+  background: var(--surface-sunken, rgba(148, 163, 184, 0.25));
+  overflow: hidden;
+}
+.sd-upload-bar__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.15s ease;
 }
 
 .machine-run-row {

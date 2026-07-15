@@ -416,8 +416,10 @@ export interface Messages {
     sdColSize: string;
     sdRefresh: string;
     sdRun: string;
+    sdDeleteConfirm: string;
     sdSpace: string;
     filesDelete: string;
+    filesDeleteConfirm: string;
     filesColName: string;
     filesColModified: string;
     filesColLines: string;

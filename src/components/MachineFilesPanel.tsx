@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { GcodeJob } from "../lib/cam/gcode";
 import type { SdCardEntry, SdCardInfo } from "../lib/machine/driver";
 import { getGcodeFile, type StoredGcodeFileMeta } from "../lib/gcode/storage";
+import { confirmDialog } from "../lib/ui/confirmDialog";
 import { useI18n } from "../i18n";
 
 type JobsTab = "internal" | "sd";
@@ -26,7 +27,12 @@ export interface MachineJobBinding {
 export interface MachineSdBinding {
   listFiles: (path?: string) => Promise<SdCardInfo>;
   runFile: (path: string) => Promise<void>;
-  uploadFile: (name: string, content: string) => Promise<void>;
+  deleteFile: (path: string) => Promise<void>;
+  uploadFile: (
+    name: string,
+    content: string,
+    onProgress?: (progress: { sent: number; total: number }) => void,
+  ) => Promise<void>;
   canPause: boolean;
   onPauseResume: () => void;
   onStop: () => void;
@@ -45,6 +51,8 @@ interface MachineFilesPanelProps {
   pendingSdUpload?: { name: string; gcode: string; andRun: boolean } | null;
   onSdUploadDone?: () => void;
   onSdStatus?: (status: string | null) => void;
+  /** Upload fill progress (0..1), or null when not uploading. */
+  onSdProgress?: (progress: number | null) => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
 }
@@ -178,6 +186,7 @@ export function MachineFilesPanel({
   pendingSdUpload = null,
   onSdUploadDone,
   onSdStatus,
+  onSdProgress,
   onSelect,
   onDelete,
 }: MachineFilesPanelProps) {
@@ -191,6 +200,7 @@ export function MachineFilesPanel({
   const [sdInfo, setSdInfo] = useState<{ free: number; used: number; total: number } | null>(null);
   const [sdLoading, setSdLoading] = useState(false);
   const [sdStatus, setSdStatus] = useState<string | null>(null);
+  const [sdProgress, setSdProgress] = useState<number | null>(null);
   const [sdError, setSdError] = useState<string | null>(null);
   const [sdSortKey, setSdSortKey] = useState<SdSortKey>("name");
   const [sdSortDir, setSdSortDir] = useState<SortDir>("asc");
@@ -249,7 +259,15 @@ export function MachineFilesPanel({
         sdLoadedRef.current = true;
 
         step("machine.sdStepUploading", { name: upload.name });
-        await sdBinding.uploadFile(upload.name, upload.gcode);
+        setSdProgress(0);
+        onSdProgress?.(0);
+        await sdBinding.uploadFile(upload.name, upload.gcode, ({ sent, total }) => {
+          const p = total > 0 ? sent / total : null;
+          setSdProgress(p);
+          onSdProgress?.(p);
+        });
+        setSdProgress(null);
+        onSdProgress?.(null);
 
         await new Promise((r) => setTimeout(r, 500));
 
@@ -273,6 +291,8 @@ export function MachineFilesPanel({
         onSdStatus?.(null);
       } finally {
         setSdLoading(false);
+        setSdProgress(null);
+        onSdProgress?.(null);
         sdUploadBusyRef.current = false;
         onSdUploadDone?.();
       }
@@ -355,6 +375,18 @@ export function MachineFilesPanel({
     }
   }
 
+  async function handleSdDelete(name: string) {
+    if (!sdBinding) return;
+    if (!(await confirmDialog(t("machine.sdDeleteConfirm", { name })))) return;
+    setSdError(null);
+    try {
+      await sdBinding.deleteFile(name);
+      await loadSdFiles();
+    } catch (err) {
+      setSdError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
   function toggleSdSort(key: SdSortKey) {
     if (sdSortKey === key) {
       setSdSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -418,7 +450,16 @@ export function MachineFilesPanel({
             <p className="machine-jobs__empty-hint">
               <span className="cam-panel__spinner" aria-hidden />
               {sdStatus || t("machine.sdLoading")}
+              {sdProgress !== null ? ` — ${Math.round(sdProgress * 100)}%` : null}
             </p>
+            {sdProgress !== null ? (
+              <div className="sd-upload-bar">
+                <div
+                  className="sd-upload-bar__fill"
+                  style={{ width: `${Math.round(sdProgress * 100)}%` }}
+                />
+              </div>
+            ) : null}
           </div>
         ) : sdError ? (
           <div className="machine-jobs__empty">
@@ -466,7 +507,10 @@ export function MachineFilesPanel({
                     const isGcode = !entry.isDir && /\.(nc|gcode|gc|g|ngc|tap|cnc)$/i.test(entry.name);
                     const isThisActive = sdActiveFile === entry.name;
                     const anyBusy = sdGrblState === "run" || sdGrblState === "hold" || sdActiveFile !== null;
-                    const isRunning = isThisActive && (sdGrblState === "run" || sdGrblState === "hold" || sdRunning === entry.name);
+                    // A launched SD job stays "active" (Pause/Stop shown) until the
+                    // completion effect clears sdActiveFile — do not depend on the
+                    // momentary GRBL state, which lags and can flicker after launch.
+                    const isRunning = isThisActive || sdRunning === entry.name;
                     const sdHeld = sdGrblState === "hold";
                     return (
                       <tr key={entry.name} className="machine-jobs__row">
@@ -513,6 +557,15 @@ export function MachineFilesPanel({
                                   />
                                 ) : null}
                               </>
+                            ) : null}
+                            {!entry.isDir && !isRunning ? (
+                              <JobActionButton
+                                label={t("machine.filesDelete")}
+                                icon={jobIcons.trash}
+                                danger
+                                onClick={() => void handleSdDelete(entry.name)}
+                                disabled={anyBusy}
+                              />
                             ) : null}
                           </div>
                         </td>

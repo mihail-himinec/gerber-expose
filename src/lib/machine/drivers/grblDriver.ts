@@ -318,6 +318,11 @@ export function createGrblDriver(handle: string): MachineDriver {
       await sendCollectRetry(`$SD/Run=${filePath}`);
     },
 
+    async deleteSdFile(filePath) {
+      assertTauri();
+      await sendCollectRetry(`$SD/Delete=${filePath}`);
+    },
+
     async listLocalFiles() {
       assertTauri();
       const lines = await sendCollectRetry("$LocalFS/List");
@@ -366,18 +371,18 @@ export function createGrblDriver(handle: string): MachineDriver {
       }
     },
 
-    async uploadLocalFile(name, content) {
+    async uploadLocalFile(name, content, onProgress) {
       assertTauri();
       const encoder = new TextEncoder();
       const data = encoder.encode(content);
-      await grblUploadLocalfs(handle, name, data);
+      await grblUploadLocalfs(handle, name, data, onProgress);
     },
 
-    async uploadSdFile(name, content) {
+    async uploadSdFile(name, content, onProgress) {
       assertTauri();
       const encoder = new TextEncoder();
       const data = encoder.encode(content);
-      await grblUploadLocalfs(handle, `/sd/${name}`, data);
+      await grblUploadLocalfs(handle, `/sd/${name}`, data, onProgress);
     },
   };
 }

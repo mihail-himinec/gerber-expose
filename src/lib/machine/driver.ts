@@ -48,6 +48,12 @@ export interface SdCardInfo {
   totalBytes: number;
 }
 
+/** Bytes transferred / total during a file upload (XModem). */
+export interface UploadFileProgress {
+  sent: number;
+  total: number;
+}
+
 /**
  * Transport adapter for a single machine firmware.
  * Implement one module per backend under `drivers/`.
@@ -97,6 +103,8 @@ export interface MachineDriver {
   listSdFiles?(path?: string): Promise<SdCardInfo>;
   /** Run a file from the controller SD card (controller streams it internally). */
   runSdFile?(path: string): Promise<void>;
+  /** Delete a file from the controller SD card. */
+  deleteSdFile?(path: string): Promise<void>;
 
   // --- LocalFS (FluidNC flash filesystem) ---
 
@@ -115,6 +123,14 @@ export interface MachineDriver {
   /** Reboot the controller. */
   reboot?(): Promise<void>;
   /** Upload (create/overwrite) a file on the local filesystem via XModem. */
-  uploadLocalFile?(name: string, content: string): Promise<void>;
-  uploadSdFile?(name: string, content: string): Promise<void>;
+  uploadLocalFile?(
+    name: string,
+    content: string,
+    onProgress?: (progress: UploadFileProgress) => void,
+  ): Promise<void>;
+  uploadSdFile?(
+    name: string,
+    content: string,
+    onProgress?: (progress: UploadFileProgress) => void,
+  ): Promise<void>;
 }

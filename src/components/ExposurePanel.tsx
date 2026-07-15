@@ -255,7 +255,6 @@ export function ExposurePanel({
   const isMillOutline = isOutlineMode;
   const isMillCut = isMillDrill || isMillOutline;
   const isCamOp = isDrillMode || isOutlineMode;
-  const selectedExposureLayer = exposureLayers.find((layer) => layer.id === exposureLayerId) ?? null;
 
   return (
     <div className="cam-panel">
@@ -267,31 +266,6 @@ export function ExposurePanel({
               ? t("drill.title")
               : t("exposure.title")}
         </span>
-        <span className="cam-op-summary__layer">
-          {selectedExposureLayer ? exposureLayerLabel(selectedExposureLayer, t) : t("common.empty")}
-        </span>
-        <span
-          className={`cam-op-summary__status${
-            previewStale || generateBusy
-              ? " cam-op-summary__status--stale"
-              : job
-                ? " cam-op-summary__status--ready"
-                : ""
-          }`}
-        >
-          {generateBusy
-            ? t("exposure.generating")
-            : previewStale
-              ? t("exposure.summaryStale")
-              : job
-                ? t("exposure.summaryReady")
-                : t("exposure.summaryNoJob")}
-        </span>
-        {job ? (
-          <span className="cam-op-summary__meta">
-            {t("exposure.summaryLines", { count: job.lineCount })}
-          </span>
-        ) : null}
       </div>
 
       <div className="cam-panel__scroll">

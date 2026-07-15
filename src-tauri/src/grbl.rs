@@ -375,22 +375,22 @@ pub async fn grbl_send(
 }
 
 #[tauri::command]
-pub fn grbl_soft_reset(
+pub async fn grbl_soft_reset(
     handle: String,
     app: AppHandle,
     state: State<'_, GrblState>,
 ) -> Result<(), String> {
+    // Critical action: run off the main thread and wait for the port instead
+    // of failing with "Port busy" when a status poll briefly holds it.
     let slot = state.get_slot(&handle)?;
-    let mut guard = match slot.try_lock() {
-        Ok(g) => g,
-        Err(std::sync::TryLockError::WouldBlock) => {
-            return Err("Port busy".into());
-        }
-        Err(_) => return Err("lock poisoned".into()),
-    };
     let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
-    write_realtime(guard.transport.as_mut(), 0x18)?;
-    recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &event_name)
+    spawn_blocking(move || {
+        let mut guard = lock_slot_wait(&slot, PORT_WAIT_TIMEOUT)?;
+        write_realtime(guard.transport.as_mut(), 0x18)?;
+        recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &event_name)
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 #[tauri::command]
@@ -466,7 +466,10 @@ pub async fn grbl_stream_gcode(
 }
 
 #[tauri::command]
-pub fn grbl_abort_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
+pub async fn grbl_abort_stream(
+    handle: String,
+    state: State<'_, GrblState>,
+) -> Result<(), String> {
     let flags = state.get_flags(&handle)?;
     let was_streaming = flags.streaming.load(Ordering::SeqCst);
     // Set flags first (lock-free): an active stream loop will observe `abort`
@@ -480,18 +483,19 @@ pub fn grbl_abort_stream(handle: String, state: State<'_, GrblState>) -> Result<
     }
 
     // No stream loop is running (e.g. aborting an SD-card job), so send the
-    // soft reset ourselves. Use try_lock: if a long operation holds the port
-    // we must not freeze the main thread.
+    // soft reset ourselves. Stop is a critical action — run off the main thread
+    // and wait for the port (the 500ms status poll releases it in a few ms)
+    // instead of failing with "Port busy".
     let slot = state.get_slot(&handle)?;
-    let mut guard = match slot.try_lock() {
-        Ok(g) => g,
-        Err(std::sync::TryLockError::WouldBlock) => return Err("Port busy".into()),
-        Err(_) => return Err("lock poisoned".into()),
-    };
-    write_realtime(guard.transport.as_mut(), 0x18)?;
     let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
-    let _ = recover_after_soft_reset(guard.transport.as_mut(), None, &event_name);
-    Ok(())
+    spawn_blocking(move || {
+        let mut guard = lock_slot_wait(&slot, PORT_WAIT_TIMEOUT)?;
+        write_realtime(guard.transport.as_mut(), 0x18)?;
+        let _ = recover_after_soft_reset(guard.transport.as_mut(), None, &event_name);
+        Ok(())
+    })
+    .await
+    .map_err(|err| err.to_string())?
 }
 
 /// Feed-hold the active stream (`!`). In laser mode GRBL also disables the beam
@@ -1144,6 +1148,7 @@ pub async fn grbl_upload_localfs(
 ) -> Result<(), String> {
     let slot = state.get_slot(&handle)?;
     let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
+    let progress_event = format!("grbl-upload-progress:{}", sanitize_event_handle(&handle));
     spawn_blocking(move || {
         let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
         let transport = guard.transport.as_mut();
@@ -1172,7 +1177,7 @@ pub async fn grbl_upload_localfs(
             }
         }
 
-        xmodem_send(transport, &data)?;
+        xmodem_send(transport, &data, &app, &progress_event)?;
 
         let _ = app.emit(&event_name, format!("Upload complete: {}", dest));
 
