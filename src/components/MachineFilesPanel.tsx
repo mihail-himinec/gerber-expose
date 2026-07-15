@@ -299,33 +299,34 @@ export function MachineFilesPanel({
                       <div className="machine-jobs__actions">
                         {jobBinding ? (
                           <>
-                            <JobActionButton
-                              label={
-                                isStreamingHere ? t("machine.streaming") : t("machine.runJob")
-                              }
-                              icon={jobIcons.play}
-                              primary
-                              onClick={() => void handleRun(file.id)}
-                              disabled={
-                                jobBinding.runDisabled ||
-                                runBusy ||
-                                Boolean(jobBinding.streaming)
-                              }
-                            />
-                            {jobBinding.canPause ? (
+                            {isStreamingHere && jobBinding.paused ? (
                               <JobActionButton
-                                label={
-                                  jobBinding.paused ? t("machine.resume") : t("machine.pause")
-                                }
-                                icon={
-                                  jobBinding.paused && isStreamingHere
-                                    ? jobIcons.play
-                                    : jobIcons.pause
-                                }
+                                label={t("machine.resume")}
+                                icon={jobIcons.play}
+                                primary
                                 onClick={jobBinding.onPauseResume}
-                                disabled={jobBinding.pauseDisabled || !isStreamingHere}
+                                disabled={jobBinding.pauseDisabled}
                               />
-                            ) : null}
+                            ) : isStreamingHere && jobBinding.canPause ? (
+                              <JobActionButton
+                                label={t("machine.pause")}
+                                icon={jobIcons.pause}
+                                onClick={jobBinding.onPauseResume}
+                                disabled={jobBinding.pauseDisabled}
+                              />
+                            ) : (
+                              <JobActionButton
+                                label={t("machine.runJob")}
+                                icon={jobIcons.play}
+                                primary
+                                onClick={() => void handleRun(file.id)}
+                                disabled={
+                                  jobBinding.runDisabled ||
+                                  runBusy ||
+                                  Boolean(jobBinding.streaming)
+                                }
+                              />
+                            )}
                             <JobActionButton
                               label={t("machine.stop")}
                               icon={jobIcons.stop}

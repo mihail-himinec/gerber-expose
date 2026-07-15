@@ -31,7 +31,7 @@ import type { BoardViewMode } from "./lib/viewer/viewMode";
 import { DEFAULT_EXPOSURE_SETTINGS } from "./lib/cam/defaultSettings";
 import type { EngraveChain } from "./lib/cam/serpentine";
 import { formatCount } from "./lib/formatCount";
-import { formatGrblState, parseGrblStateName, type GrblStateKey } from "./lib/grbl/grblState";
+import { formatGrblState, formatGrblStateShort, parseGrblStateName, type GrblStateKey } from "./lib/grbl/grblState";
 import {
   DEFAULT_MACHINE_STATUS,
   type MachineStatusSnapshot,
@@ -201,8 +201,6 @@ function App() {
   const exposureSimRef = useRef<ExposureSimIslandHandle>(null);
   const camSimUiRef = useRef<CamSimUiRefs>({});
   const gcodeSimMapRef = useRef<GcodeSimMap | null>(null);
-  const pendingMachineStatusRef = useRef<Partial<Record<OperationKind, MachineStatusSnapshot>>>({});
-  const machineStatusFlushRef = useRef<number | null>(null);
   const footerProgressAtRef = useRef(0);
   const footerProgressSentRef = useRef(-1);
   const liveExecutionProgressRef = useRef(0);
@@ -334,64 +332,34 @@ function App() {
 
   const handleMachineStatus = useCallback(
     (op: OperationKind, snapshot: MachineStatusSnapshot) => {
-      pendingMachineStatusRef.current[op] = snapshot;
-
-      if (machineStatusFlushRef.current !== null) {
-        return;
-      }
-      machineStatusFlushRef.current = requestAnimationFrame(() => {
-        machineStatusFlushRef.current = null;
-        const pending = pendingMachineStatusRef.current;
-        const pendingOps = Object.keys(pending) as OperationKind[];
-
-        setMachineStatuses((prev) => {
-          let next: Record<OperationKind, MachineStatusSnapshot> | null = null;
-          for (const key of pendingOps) {
-            const update = pending[key];
-            if (!update) {
-              continue;
-            }
-            const cur = prev[key];
-            const sameWpos =
-              cur?.wpos === update.wpos ||
-              (cur?.wpos != null &&
-                update.wpos != null &&
-                cur.wpos[0] === update.wpos[0] &&
-                cur.wpos[1] === update.wpos[1] &&
-                cur.wpos[2] === update.wpos[2]);
-            if (
-              cur &&
-              cur.connected === update.connected &&
-              cur.port === update.port &&
-              cur.streaming === update.streaming &&
-              cur.progressSent === update.progressSent &&
-              cur.progressTotal === update.progressTotal &&
-              cur.grblState === update.grblState &&
-              sameWpos
-            ) {
-              continue;
-            }
-            if (!next) {
-              next = { ...prev };
-            }
-            next[key] = update;
-          }
-          return next ?? prev;
-        });
-
-        pendingMachineStatusRef.current = {};
+      setMachineStatuses((prev) => {
+        const cur = prev[op];
+        const sameWpos =
+          cur?.wpos === snapshot.wpos ||
+          (cur?.wpos != null &&
+            snapshot.wpos != null &&
+            cur.wpos[0] === snapshot.wpos[0] &&
+            cur.wpos[1] === snapshot.wpos[1] &&
+            cur.wpos[2] === snapshot.wpos[2]);
+        if (
+          cur &&
+          cur.connected === snapshot.connected &&
+          cur.port === snapshot.port &&
+          cur.streaming === snapshot.streaming &&
+          cur.paused === snapshot.paused &&
+          cur.progressSent === snapshot.progressSent &&
+          cur.progressTotal === snapshot.progressTotal &&
+          cur.grblState === snapshot.grblState &&
+          sameWpos
+        ) {
+          return prev;
+        }
+        return { ...prev, [op]: snapshot };
       });
     },
-    [activeOp],
+    [],
   );
 
-  useEffect(() => {
-    return () => {
-      if (machineStatusFlushRef.current !== null) {
-        cancelAnimationFrame(machineStatusFlushRef.current);
-      }
-    };
-  }, []);
 
   const handleTerminalBinding = useCallback((binding: MachineTerminalBinding | null) => {
     setTerminalBinding(binding);
@@ -1245,9 +1213,16 @@ function App() {
       ? machineStatus.port || t("machine.summaryConnected")
       : t("machine.offline");
 
-    const secondary = machineStatus.connected && machineStatus.grblState
-      ? formatGrblState(machineStatus.grblState, (key: GrblStateKey) => t(`machine.states.${key}`))
-      : activeOperationLabel;
+    let secondary: string | null;
+    if (machineStatus.connected && machineStatus.streaming && machineStatus.paused) {
+      secondary = t("machine.states.hold");
+    } else if (machineStatus.connected && machineStatus.streaming) {
+      secondary = t("machine.streaming");
+    } else if (machineStatus.connected && machineStatus.grblState) {
+      secondary = formatGrblStateShort(machineStatus.grblState, (key: GrblStateKey) => t(`machine.states.${key}`));
+    } else {
+      secondary = activeOperationLabel;
+    }
 
     let detail: string | null = null;
     if (machineStatus.streaming && machineStatus.progressTotal > 0) {
@@ -1255,11 +1230,9 @@ function App() {
         100,
         Math.round((machineStatus.progressSent / machineStatus.progressTotal) * 100),
       );
-      detail = `${percent}%`;
-    } else if (selectedGcodeMeta) {
+      detail = selectedGcodeMeta ? `${selectedGcodeMeta.name} ${percent}%` : `${percent}%`;
+    } else if (machineStatus.streaming && selectedGcodeMeta) {
       detail = selectedGcodeMeta.name;
-    } else if (job) {
-      detail = t("machine.jobReady");
     } else {
       detail = activeOperationLabel;
       if (secondary === activeOperationLabel) {
@@ -1268,7 +1241,7 @@ function App() {
     }
 
     return { tone, connected: machineStatus.connected, primary, secondary, detail };
-  }, [project, machineStatus, activeOperationLabel, job, selectedGcodeMeta, t]);
+  }, [project, machineStatus, activeOperationLabel, selectedGcodeMeta, t]);
 
   const renderWorkspace = (op: OperationKind) =>
     project ? (

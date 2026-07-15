@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 
 import { type GcodeJob } from "../lib/cam/gcode";
 import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
-import { formatGrblState, type GrblStateKey } from "../lib/grbl/grblState";
+import { formatGrblStateShort, type GrblStateKey } from "../lib/grbl/grblState";
 import {
   isNotImplementedError,
   useMachineConnection,
@@ -207,6 +207,8 @@ export function MachinePanel({
   const pendingStatusRef = useRef<MachineStatusSnapshot | null>(null);
   const statusFlushRef = useRef<number | null>(null);
   const prevStreamingForStatusRef = useRef(false);
+  const prevGrblStateForStatusRef = useRef<string | null>(null);
+  const prevPausedForStatusRef = useRef(false);
 
   const buildStatusSnapshot = useCallback((): MachineStatusSnapshot => {
     return {
@@ -216,6 +218,7 @@ export function MachinePanel({
       tool: activeProfile.tool,
       grblState: connected ? (status?.state ?? null) : null,
       streaming,
+      paused,
       progressSent: progress?.sent ?? 0,
       progressTotal: progress?.total ?? 0,
       wpos: connected ? (status?.position.wpos ?? null) : null,
@@ -233,6 +236,7 @@ export function MachinePanel({
     activeProfile.workHeightMm,
     status,
     streaming,
+    paused,
     progress,
   ]);
 
@@ -244,17 +248,22 @@ export function MachinePanel({
     }
   }, [onStatusChange]);
 
-  // React status for chrome (terminal %, buttons) — batched. Only streaming
-  // start/stop is pushed immediately so hatch/live mode flip without waiting a frame.
+  // Push status to parent. Streaming edges and GRBL state changes are pushed
+  // immediately so the toolbar chip reacts without waiting for an animation frame.
   useEffect(() => {
     const snapshot = buildStatusSnapshot();
     const streamingEdge = streaming !== prevStreamingForStatusRef.current;
     prevStreamingForStatusRef.current = streaming;
+    const grblStateEdge = snapshot.grblState !== prevGrblStateForStatusRef.current;
+    prevGrblStateForStatusRef.current = snapshot.grblState;
+    const pausedEdge = paused !== prevPausedForStatusRef.current;
+    prevPausedForStatusRef.current = paused;
 
     pendingStatusRef.current = snapshot;
 
-    if (streamingEdge) {
+    if (streamingEdge || grblStateEdge || pausedEdge) {
       onStatusChange?.(snapshot);
+      return;
     }
 
     if (statusFlushRef.current !== null) {
@@ -510,7 +519,7 @@ export function MachinePanel({
               <div className="machine-position__row machine-position__row--state">
                 <span>{t("machine.state")}</span>
                 <span>
-                  {formatGrblState(status.state, (key: GrblStateKey) => t(`machine.states.${key}`))}
+                  {formatGrblStateShort(status.state, (key: GrblStateKey) => t(`machine.states.${key}`))}
                 </span>
               </div>
             ) : null}

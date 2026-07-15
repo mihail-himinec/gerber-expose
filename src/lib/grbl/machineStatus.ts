@@ -8,6 +8,7 @@ export interface MachineStatusSnapshot {
   tool: MachineTool;
   grblState: string | null;
   streaming: boolean;
+  paused: boolean;
   progressSent: number;
   progressTotal: number;
   /** Work position (mm) reported by the controller — used for the head marker. */
@@ -23,6 +24,7 @@ export const DEFAULT_MACHINE_STATUS: MachineStatusSnapshot = {
   tool: "laser",
   grblState: null,
   streaming: false,
+  paused: false,
   progressSent: 0,
   progressTotal: 0,
   wpos: null,

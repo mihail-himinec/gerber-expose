@@ -34,3 +34,12 @@ export function formatGrblState(
   const label = isGrblStateKey(key) ? localize(key) : raw.trim();
   return suffix ? `${label}:${suffix}` : label;
 }
+
+/** Localize without the sub-state suffix — for compact UI like the toolbar chip. */
+export function formatGrblStateShort(
+  raw: string,
+  localize: (key: GrblStateKey) => string,
+): string {
+  const { key } = parseGrblStateName(raw);
+  return isGrblStateKey(key) ? localize(key) : raw.trim();
+}

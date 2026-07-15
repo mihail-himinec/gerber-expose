@@ -677,8 +677,17 @@ export function useMachineConnection(
       await driver.abortStream?.();
     } catch (err) {
       await handleCommandError(err);
+    } finally {
+      runJobOwnsStreamRef.current = false;
+      clearStreamUi();
     }
-  }, [driver, handleCommandError]);
+    // GRBL needs time after soft-reset before the status register settles.
+    // Poll a few times so the chip reflects the real state (Idle / Alarm).
+    for (let i = 0; i < 4; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      await refreshStatus();
+    }
+  }, [clearStreamUi, driver, handleCommandError, refreshStatus]);
 
   return {
     driver,
