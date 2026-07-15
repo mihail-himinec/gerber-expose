@@ -16,7 +16,7 @@ import {
 } from "../lib/machine/profileStore";
 import { useI18n } from "../i18n";
 import type { MachineConsoleHandle } from "./MachineConsole";
-import type { MachineJobBinding } from "./MachineFilesPanel";
+import type { MachineJobBinding, MachineSdBinding } from "./MachineFilesPanel";
 import { MachineJogPad } from "./MachineJogPad";
 import { MachineProfileBar } from "./MachineProfileBar";
 import { MachineProfileEditModal } from "./MachineProfileEditModal";
@@ -147,6 +147,8 @@ interface MachinePanelProps {
   onTerminalBinding?: (binding: MachineTerminalBinding | null) => void;
   /** Registers Run / Pause / Stop for the files panel when this panel is active. */
   onJobBinding?: (binding: MachineJobBinding | null) => void;
+  /** Registers SD-card access for the files panel when this panel is active. */
+  onSdBinding?: (binding: MachineSdBinding | null) => void;
   /** Best-effort burn-trail tick — decoupled from GRBL streaming (may lag). */
   onStreamUiFrame?: (progress: MachineStreamProgress | null, streaming: boolean) => void;
 }
@@ -162,6 +164,7 @@ export function MachinePanel({
   consoleRef,
   onTerminalBinding,
   onJobBinding,
+  onSdBinding,
   onStreamUiFrame,
 }: MachinePanelProps) {
   const { t } = useI18n();
@@ -442,6 +445,26 @@ export function MachinePanel({
     driver.capabilities.pauseResume,
     driver.capabilities.abortStream,
   ]);
+
+  useEffect(() => {
+    if (!panelActive || !connected || !driver.capabilities.sdCard) {
+      onSdBinding?.(null);
+      return;
+    }
+    const stateRaw = status?.state ?? null;
+    const stateKey = stateRaw?.toLowerCase().split(":")[0] ?? null;
+    onSdBinding?.({
+      listFiles: (path) => driver.listSdFiles!(path),
+      runFile: (path) => driver.runSdFile!(path),
+      grblState: stateKey,
+      canPause: driver.capabilities.pauseResume,
+      onPauseResume: () => jobActionsRef.current.pauseResume(),
+      onStop: () => jobActionsRef.current.stop(),
+    });
+    return () => {
+      onSdBinding?.(null);
+    };
+  }, [panelActive, connected, driver, onSdBinding, status?.state]);
 
   const handleJogCancel = useCallback(async () => {
     if (!driver.capabilities.jogCancel || !driver.jogCancel) {

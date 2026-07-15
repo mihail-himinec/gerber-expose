@@ -28,6 +28,22 @@ export interface MachineDriverCapabilities {
   firmwareSettings: boolean;
   /** Live RX line feed for console panel. */
   lineEvents: boolean;
+  /** SD-card file listing & run (FluidNC `$SD/List`). */
+  sdCard: boolean;
+}
+
+export interface SdCardEntry {
+  name: string;
+  /** Bytes — 0 for directories. */
+  size: number;
+  isDir: boolean;
+}
+
+export interface SdCardInfo {
+  files: SdCardEntry[];
+  freeBytes: number;
+  usedBytes: number;
+  totalBytes: number;
 }
 
 /**
@@ -75,4 +91,8 @@ export interface MachineDriver {
   /** Immediate halt (laser/spindle off). Safe to call at any time. */
   emergencyStop?(): Promise<void>;
   subscribeLines?(callback: (line: string) => void): Promise<() => void>;
+  /** List files on the controller SD card. */
+  listSdFiles?(path?: string): Promise<SdCardInfo>;
+  /** Run a file from the controller SD card (controller streams it internally). */
+  runSdFile?(path: string): Promise<void>;
 }

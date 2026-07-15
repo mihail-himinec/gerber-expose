@@ -397,6 +397,17 @@ export interface Messages {
     filesEmptyHint: string;
     filesSdSoonTitle: string;
     filesSdSoonHint: string;
+    sdNotAvailable: string;
+    sdNotAvailableHint: string;
+    sdLoading: string;
+    sdError: string;
+    sdRetry: string;
+    sdEmptyTitle: string;
+    sdEmptyHint: string;
+    sdColSize: string;
+    sdRefresh: string;
+    sdRun: string;
+    sdSpace: string;
     filesDelete: string;
     filesColName: string;
     filesColModified: string;

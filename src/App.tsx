@@ -16,7 +16,7 @@ import {
   type MachineTerminalBinding,
 } from "./components/MachineTerminalDock";
 import { MachinePanel } from "./components/MachinePanel";
-import { MachineFilesPanel, type MachineJobBinding } from "./components/MachineFilesPanel";
+import { MachineFilesPanel, type MachineJobBinding, type MachineSdBinding } from "./components/MachineFilesPanel";
 import { OperationModePicker } from "./components/OperationModePicker";
 import {
   OperationWorkspace,
@@ -185,6 +185,7 @@ function App() {
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
   const [jobBinding, setJobBinding] = useState<MachineJobBinding | null>(null);
+  const [sdBinding, setSdBinding] = useState<MachineSdBinding | null>(null);
   const [gcodeFiles, setGcodeFiles] = useState<StoredGcodeFileMeta[]>([]);
   const [selectedGcodeId, setSelectedGcodeId] = useState<string | null>(null);
   const [appSettingsOpen, setAppSettingsOpen] = useState(false);
@@ -367,6 +368,10 @@ function App() {
 
   const handleJobBinding = useCallback((binding: MachineJobBinding | null) => {
     setJobBinding(binding);
+  }, []);
+
+  const handleSdBinding = useCallback((binding: MachineSdBinding | null) => {
+    setSdBinding(binding);
   }, []);
 
   useEffect(() => {
@@ -1517,6 +1522,7 @@ function App() {
                   selectedId={selectedGcodeId}
                   disabled={machineBusy}
                   jobBinding={jobBinding}
+                  sdBinding={sdBinding}
                   onSelect={(id) => void selectMachineGcode(id)}
                   onDelete={(id) => void handleDeleteGcodeFile(id)}
                 />
@@ -1530,6 +1536,7 @@ function App() {
                     consoleRef={machineConsoleRef}
                     onTerminalBinding={handleTerminalBinding}
                     onJobBinding={handleJobBinding}
+                    onSdBinding={handleSdBinding}
                     onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
                     onStreamUiFrame={(progress, streaming) =>
                       handleStreamUiFrame(activeOp, progress, streaming)

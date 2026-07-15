@@ -839,6 +839,27 @@ select:focus-visible {
   line-height: 1.4;
 }
 
+.machine-jobs__reload {
+  margin-top: 0.6rem;
+  padding: 0.25rem 0.75rem;
+  font-size: var(--font-meta);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  cursor: pointer;
+}
+.machine-jobs__reload:hover {
+  background: var(--bg-3);
+}
+
+.machine-jobs__sd-info {
+  padding: 0.35rem 0.75rem;
+  font-size: var(--font-meta);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+}
+
 .machine-stage__panel {
   flex: 1;
   min-height: 0;

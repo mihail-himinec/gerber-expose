@@ -22,10 +22,52 @@ import {
   onGrblStreamProgress,
   type GrblStatus,
 } from "../../grbl/tauriGrbl";
-import type { MachineDriver } from "../driver";
+import type { MachineDriver, SdCardEntry, SdCardInfo } from "../driver";
 import { MachineDriverError, type MachineStatus } from "../types";
 
 const DEFAULT_GRBL_TCP_PORT = 23;
+
+const RE_SD_FILE = /^\[FILE:\s*(.+?)\|SIZE:(\d+)]$/;
+const RE_SD_DIR = /^\[DIR:(.+?)]$/;
+const RE_SD_SUMMARY = /^\[.*Free:([\d.]+)\s*(\w+)\s+Used:([\d.]+)\s*(\w+)\s+Total:([\d.]+)\s*(\w+)]$/;
+
+function parseSizeToBytes(value: number, unit: string): number {
+  switch (unit.toUpperCase()) {
+    case "KB": return value * 1024;
+    case "MB": return value * 1024 * 1024;
+    case "GB": return value * 1024 * 1024 * 1024;
+    case "TB": return value * 1024 * 1024 * 1024 * 1024;
+    default: return value;
+  }
+}
+
+function parseSdList(lines: string[]): SdCardInfo {
+  const files: SdCardEntry[] = [];
+  let freeBytes = 0;
+  let usedBytes = 0;
+  let totalBytes = 0;
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    const fileMatch = RE_SD_FILE.exec(line);
+    if (fileMatch) {
+      files.push({ name: fileMatch[1].trim(), size: Number(fileMatch[2]), isDir: false });
+      continue;
+    }
+    const dirMatch = RE_SD_DIR.exec(line);
+    if (dirMatch) {
+      files.push({ name: dirMatch[1].trim(), size: 0, isDir: true });
+      continue;
+    }
+    const sumMatch = RE_SD_SUMMARY.exec(line);
+    if (sumMatch) {
+      freeBytes = parseSizeToBytes(Number(sumMatch[1]), sumMatch[2]);
+      usedBytes = parseSizeToBytes(Number(sumMatch[3]), sumMatch[4]);
+      totalBytes = parseSizeToBytes(Number(sumMatch[5]), sumMatch[6]);
+    }
+  }
+  return { files, freeBytes, usedBytes, totalBytes };
+}
 
 function mapStatus(status: GrblStatus): MachineStatus {
   return {
@@ -92,6 +134,7 @@ export function createGrblDriver(handle: string): MachineDriver {
       emergencyStop: true,
       firmwareSettings: true,
       lineEvents: true,
+      sdCard: true,
     },
 
     async listSerialPorts() {
@@ -240,6 +283,18 @@ export function createGrblDriver(handle: string): MachineDriver {
     async subscribeLines(callback) {
       assertTauri();
       return onGrblLine(handle, callback);
+    },
+
+    async listSdFiles(path) {
+      assertTauri();
+      const cmd = path ? `$SD/List=${path}` : "$SD/List";
+      const lines = await grblSendCollect(handle, cmd);
+      return parseSdList(lines);
+    },
+
+    async runSdFile(filePath) {
+      assertTauri();
+      await grblSendCollect(handle, `$SD/Run=${filePath}`);
     },
   };
 }
