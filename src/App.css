@@ -3543,6 +3543,25 @@ select:focus-visible {
   cursor: not-allowed;
 }
 
+.upload-toast {
+  position: fixed;
+  bottom: 2.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: var(--font-ui);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+
 .machine-run-row {
   display: flex;
   align-items: stretch;

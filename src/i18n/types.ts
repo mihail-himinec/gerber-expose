@@ -405,6 +405,10 @@ export interface Messages {
     sdNotAvailable: string;
     sdNotAvailableHint: string;
     sdLoading: string;
+    sdStepListing: string;
+    sdStepUploading: string;
+    sdStepRefreshing: string;
+    sdStepRunning: string;
     sdError: string;
     sdRetry: string;
     sdEmptyTitle: string;

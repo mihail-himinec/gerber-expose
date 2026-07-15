@@ -187,6 +187,8 @@ function App() {
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
   const [jobBinding, setJobBinding] = useState<MachineJobBinding | null>(null);
   const pendingRunRef = useRef<GcodeJob | null>(null);
+  const [pendingSdUpload, setPendingSdUpload] = useState<{ name: string; gcode: string; andRun: boolean } | null>(null);
+  const [sdUploadStatus, setSdUploadStatus] = useState<string | null>(null);
   const [sdBinding, setSdBinding] = useState<MachineSdBinding | null>(null);
   const [gcodeFiles, setGcodeFiles] = useState<StoredGcodeFileMeta[]>([]);
   const [selectedGcodeId, setSelectedGcodeId] = useState<string | null>(null);
@@ -1151,12 +1153,13 @@ function App() {
   }, [getActiveJobInfo, handleSendToMachine]);
 
   const handleSendToSd = useCallback(
-    async (_andRun: boolean) => {
-      // SD card file upload requires XModem to /sd/ path.
-      // For now, fall back to local save + switch to machine tab.
-      await handleSendToMachine();
+    (andRun: boolean) => {
+      const info = getActiveJobInfo();
+      if (!info) return;
+      setPendingSdUpload({ name: info.name, gcode: info.job.gcode, andRun });
+      setAppTab("machine");
     },
-    [handleSendToMachine],
+    [getActiveJobInfo],
   );
 
   const handleDeleteGcodeFile = useCallback(
@@ -1302,6 +1305,7 @@ function App() {
         onSendAndRun={() => void handleSendAndRun()}
         onSendToSd={handleSendToSd}
         machineConnected={machineStatus.connected}
+        sendStatus={sdUploadStatus}
         onPreview={handlePreview}
         onError={setError}
         initial={initialOps[op]}
@@ -1563,6 +1567,9 @@ function App() {
                   jobBinding={jobBinding}
                   sdBinding={sdBinding}
                   sdGrblState={machineStatus.grblState?.toLowerCase().split(":")[0] ?? null}
+                  pendingSdUpload={pendingSdUpload}
+                  onSdUploadDone={() => setPendingSdUpload(null)}
+                  onSdStatus={setSdUploadStatus}
                   onSelect={(id) => void selectMachineGcode(id)}
                   onDelete={(id) => void handleDeleteGcodeFile(id)}
                 />
@@ -1626,6 +1633,13 @@ function App() {
                   : t("status.dropHint")
         }
       />
+
+      {sdUploadStatus ? (
+        <div className="upload-toast">
+          <span className="cam-panel__spinner" aria-hidden />
+          <span>{sdUploadStatus}</span>
+        </div>
+      ) : null}
     </main>
   );
 }

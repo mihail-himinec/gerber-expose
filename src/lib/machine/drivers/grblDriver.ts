@@ -119,6 +119,25 @@ export function resolveGrblHandle(hostUrl: string, networkPort?: number): string
  * The handle identifies the physical port/address in the Rust backend registry.
  */
 export function createGrblDriver(handle: string): MachineDriver {
+  // The serial port is a shared, single-owner resource. A user-initiated read
+  // (SD/localfs listing) can transiently collide with something else holding
+  // the port; the backend reports "Port busy". Retry a few times before
+  // surfacing an error so these routine reads just work.
+  const sendCollectRetry = async (cmd: string, attempts = 6): Promise<string[]> => {
+    let lastErr: unknown;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        return await grblSendCollect(handle, cmd);
+      } catch (err) {
+        lastErr = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (!/port busy/i.test(msg)) throw err;
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+    throw lastErr;
+  };
+
   return {
     firmware: "grbl",
     capabilities: {
@@ -290,40 +309,40 @@ export function createGrblDriver(handle: string): MachineDriver {
     async listSdFiles(path) {
       assertTauri();
       const cmd = path ? `$SD/List=${path}` : "$SD/List";
-      const lines = await grblSendCollect(handle, cmd);
+      const lines = await sendCollectRetry(cmd);
       return parseSdList(lines);
     },
 
     async runSdFile(filePath) {
       assertTauri();
-      await grblSendCollect(handle, `$SD/Run=${filePath}`);
+      await sendCollectRetry(`$SD/Run=${filePath}`);
     },
 
     async listLocalFiles() {
       assertTauri();
-      const lines = await grblSendCollect(handle, "$LocalFS/List");
+      const lines = await sendCollectRetry("$LocalFS/List");
       return parseSdList(lines);
     },
 
     async showLocalFile(name) {
       assertTauri();
-      const lines = await grblSendCollect(handle, `$LocalFS/Show=${name}`);
+      const lines = await sendCollectRetry(`$LocalFS/Show=${name}`);
       return lines.filter((l) => l !== "ok").join("\n");
     },
 
     async deleteLocalFile(name) {
       assertTauri();
-      await grblSendCollect(handle, `$LocalFS/Delete=${name}`);
+      await sendCollectRetry(`$LocalFS/Delete=${name}`);
     },
 
     async renameLocalFile(oldName, newName) {
       assertTauri();
-      await grblSendCollect(handle, `$LocalFS/Rename=${oldName}>${newName}`);
+      await sendCollectRetry(`$LocalFS/Rename=${oldName}>${newName}`);
     },
 
     async getConfigFilename() {
       assertTauri();
-      const lines = await grblSendCollect(handle, "$Config/Filename");
+      const lines = await sendCollectRetry("$Config/Filename");
       for (const line of lines) {
         if (line === "ok" || line.startsWith("[MSG:")) continue;
         const eq = line.indexOf("=");
@@ -335,7 +354,7 @@ export function createGrblDriver(handle: string): MachineDriver {
 
     async setConfigFilename(name) {
       assertTauri();
-      await grblSendCollect(handle, `$Config/Filename=${name}`);
+      await sendCollectRetry(`$Config/Filename=${name}`);
     },
 
     async reboot() {

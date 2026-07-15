@@ -42,6 +42,7 @@ interface ExposurePanelProps {
   onSendToSd?: (andRun: boolean) => void;
   onSendAndRun?: () => void;
   machineConnected?: boolean;
+  sendStatus?: string | null;
   onShowHatch: () => void;
   onStartSim: () => void;
   showHatch: boolean;
@@ -122,6 +123,7 @@ function useSendAction(): [SendAction, (a: SendAction) => void] {
 function SendBar({
   disabled,
   machineConnected,
+  sendStatus,
   onSend,
   onSendAndRun,
   onSendToSd,
@@ -130,6 +132,7 @@ function SendBar({
 }: {
   disabled: boolean;
   machineConnected: boolean;
+  sendStatus?: string | null;
   onSend: () => void;
   onSendAndRun?: () => void;
   onSendToSd?: (andRun: boolean) => void;
@@ -177,7 +180,7 @@ function SendBar({
         type="button"
         className="machine-run-primary machine-run-primary--send"
         onClick={() => exec(action)}
-        disabled={primaryDisabled}
+        disabled={primaryDisabled || !!sendStatus}
       >
         <span>{t(SEND_ACTION_I18N[action])}</span>
       </button>
@@ -229,6 +232,7 @@ export function ExposurePanel({
   onSendToSd,
   onSendAndRun,
   machineConnected = false,
+  sendStatus = null,
   onShowHatch,
   onStartSim,
   showHatch,
@@ -245,6 +249,7 @@ export function ExposurePanel({
   const [toolOpen, setToolOpen] = usePanelPref("camToolOpen");
   const hasResult = job !== null || engraveLineCount > 0;
   const generateBusy = generating || (previewStale && hasResult);
+  const origin = settings.origin ?? { mode: "current" as const, placeX: 0, placeY: 0 };
   const isMillDrill = isDrillMode && drillTool === "mill";
   const isLaserDrill = isDrillMode && drillTool === "laser";
   const isMillOutline = isOutlineMode;
@@ -636,16 +641,16 @@ export function ExposurePanel({
                     key={mode}
                     type="button"
                     className={`toggle-group__btn${
-                      settings.origin.mode === mode ? " toggle-group__btn--active" : ""
+                      origin.mode === mode ? " toggle-group__btn--active" : ""
                     }`}
-                    aria-pressed={settings.origin.mode === mode}
-                    onClick={() => onChange({ origin: { ...settings.origin, mode } })}
+                    aria-pressed={origin.mode === mode}
+                    onClick={() => onChange({ origin: { ...origin, mode } })}
                   >
                     {t(mode === "current" ? "exposure.originCurrent" : "exposure.originAbsolute")}
                   </button>
                 ))}
               </div>
-              {settings.origin.mode === "current" ? (
+              {origin.mode === "current" ? (
                 <p className="cam-field__hint">
                   {t(
                     isMillOutline
@@ -658,15 +663,15 @@ export function ExposurePanel({
               )}
             </div>
 
-            {settings.origin.mode === "absolute" ? (
+            {origin.mode === "absolute" ? (
               <>
                 <Field label={t("exposure.originPlaceX")}>
                   <Input
                     type="number"
                     step={1}
-                    value={settings.origin.placeX}
+                    value={origin.placeX}
                     onChange={(e) =>
-                      onChange({ origin: { ...settings.origin, placeX: Number(e.target.value) } })
+                      onChange({ origin: { ...origin, placeX: Number(e.target.value) } })
                     }
                   />
                 </Field>
@@ -674,9 +679,9 @@ export function ExposurePanel({
                   <Input
                     type="number"
                     step={1}
-                    value={settings.origin.placeY}
+                    value={origin.placeY}
                     onChange={(e) =>
-                      onChange({ origin: { ...settings.origin, placeY: Number(e.target.value) } })
+                      onChange({ origin: { ...origin, placeY: Number(e.target.value) } })
                     }
                   />
                 </Field>
@@ -771,6 +776,7 @@ export function ExposurePanel({
           <SendBar
             disabled={disabled || previewStale || generateBusy}
             machineConnected={machineConnected}
+            sendStatus={sendStatus}
             onSend={onGoToMachine}
             onSendAndRun={onSendAndRun}
             onSendToSd={onSendToSd}

@@ -461,7 +461,7 @@ export function MachinePanel({
   ]);
 
   useEffect(() => {
-    if (!panelActive || !connected || !driver.capabilities.sdCard) {
+    if (!connected || !driver.capabilities.sdCard) {
       onSdBinding?.(null);
       return;
     }
@@ -477,7 +477,7 @@ export function MachinePanel({
     return () => {
       onSdBinding?.(null);
     };
-  }, [panelActive, connected, driver, onSdBinding]);
+  }, [connected, driver, onSdBinding]);
 
   const handleJogCancel = useCallback(async () => {
     if (!driver.capabilities.jogCancel || !driver.jogCancel) {

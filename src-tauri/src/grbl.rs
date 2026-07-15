@@ -118,26 +118,42 @@ fn sanitize_event_handle(handle: &str) -> String {
         .collect()
 }
 
+/// Control/status flags for a connection. Deliberately kept OUTSIDE the
+/// transport mutex so they can be read and set without ever waiting on serial
+/// I/O. A long operation (XModem upload, active stream) holds the transport
+/// mutex, but the UI must still be able to poll stream state and set control
+/// flags (pause/resume/abort) without blocking — critically, synchronous Tauri
+/// commands run on the main thread, so a blocking `lock()` here would freeze
+/// the whole webview.
+#[derive(Default)]
+struct StreamFlags {
+    abort: AtomicBool,
+    pause: AtomicBool,
+    streaming: AtomicBool,
+    sent: AtomicUsize,
+    total: AtomicUsize,
+}
+
 struct ConnectionSlot {
     transport: Box<dyn Transport>,
-    abort_stream: Arc<AtomicBool>,
-    pause_stream: Arc<AtomicBool>,
-    streaming_active: Arc<AtomicBool>,
-    stream_sent: Arc<AtomicUsize>,
-    stream_total: Arc<AtomicUsize>,
+    flags: Arc<StreamFlags>,
     last_wco: Option<[f64; 3]>,
 }
 
 /// Each slot has its own Mutex so I/O on one port never blocks another.
-/// The outer HashMap is only locked briefly for slot lookup/insert/remove.
+/// The outer HashMaps are only locked briefly for lookup/insert/remove.
+/// `flags` mirrors each slot's `Arc<StreamFlags>` so control/status access
+/// never contends with in-flight serial I/O on the slot mutex.
 pub struct GrblState {
     slots: Mutex<HashMap<String, Arc<Mutex<ConnectionSlot>>>>,
+    flags: Mutex<HashMap<String, Arc<StreamFlags>>>,
 }
 
 impl Default for GrblState {
     fn default() -> Self {
         Self {
             slots: Mutex::new(HashMap::new()),
+            flags: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -145,6 +161,13 @@ impl Default for GrblState {
 impl GrblState {
     fn get_slot(&self, handle: &str) -> Result<Arc<Mutex<ConnectionSlot>>, String> {
         let map = self.slots.lock().map_err(|_| "lock poisoned".to_string())?;
+        map.get(handle)
+            .cloned()
+            .ok_or_else(|| "Not connected".to_string())
+    }
+
+    fn get_flags(&self, handle: &str) -> Result<Arc<StreamFlags>, String> {
+        let map = self.flags.lock().map_err(|_| "lock poisoned".to_string())?;
         map.get(handle)
             .cloned()
             .ok_or_else(|| "Not connected".to_string())
@@ -166,6 +189,12 @@ pub struct StreamProgress {
     response: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct UploadProgress {
+    sent: usize,
+    total: usize,
+}
+
 /// Snapshot of an in-flight (or just-finished) G-code stream for UI reconnect.
 #[derive(Debug, Clone, Serialize)]
 pub struct StreamState {
@@ -180,13 +209,12 @@ pub fn grbl_get_stream_state(
     handle: String,
     state: State<'_, GrblState>,
 ) -> Result<StreamState, String> {
-    let slot = state.get_slot(&handle)?;
-    let guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    let flags = state.get_flags(&handle)?;
     Ok(StreamState {
-        streaming: guard.streaming_active.load(Ordering::SeqCst),
-        paused: guard.pause_stream.load(Ordering::SeqCst),
-        sent: guard.stream_sent.load(Ordering::SeqCst),
-        total: guard.stream_total.load(Ordering::SeqCst),
+        streaming: flags.streaming.load(Ordering::SeqCst),
+        paused: flags.pause.load(Ordering::SeqCst),
+        sent: flags.sent.load(Ordering::SeqCst),
+        total: flags.total.load(Ordering::SeqCst),
     })
 }
 
@@ -215,15 +243,18 @@ pub fn grbl_connect(
         .open()
         .map_err(|err| err.to_string())?;
 
+    let flags = Arc::new(StreamFlags::default());
+    state
+        .flags
+        .lock()
+        .map_err(|_| "lock poisoned".to_string())?
+        .insert(handle.clone(), Arc::clone(&flags));
+
     map.insert(
         handle,
         Arc::new(Mutex::new(ConnectionSlot {
             transport: Box::new(SerialTransport { port: serial }),
-            abort_stream: Arc::new(AtomicBool::new(false)),
-            pause_stream: Arc::new(AtomicBool::new(false)),
-            streaming_active: Arc::new(AtomicBool::new(false)),
-            stream_sent: Arc::new(AtomicUsize::new(0)),
-            stream_total: Arc::new(AtomicUsize::new(0)),
+            flags,
             last_wco: None,
         })),
     );
@@ -257,15 +288,18 @@ pub fn grbl_connect_tcp(
         .map_err(|err| err.to_string())?;
     let _ = stream.set_nodelay(true);
 
+    let flags = Arc::new(StreamFlags::default());
+    state
+        .flags
+        .lock()
+        .map_err(|_| "lock poisoned".to_string())?
+        .insert(handle.clone(), Arc::clone(&flags));
+
     map.insert(
         handle,
         Arc::new(Mutex::new(ConnectionSlot {
             transport: Box::new(TcpTransport { stream }),
-            abort_stream: Arc::new(AtomicBool::new(false)),
-            pause_stream: Arc::new(AtomicBool::new(false)),
-            streaming_active: Arc::new(AtomicBool::new(false)),
-            stream_sent: Arc::new(AtomicUsize::new(0)),
-            stream_total: Arc::new(AtomicUsize::new(0)),
+            flags,
             last_wco: None,
         })),
     );
@@ -276,6 +310,9 @@ pub fn grbl_connect_tcp(
 pub fn grbl_disconnect(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
     let mut map = state.slots.lock().map_err(|_| "lock poisoned".to_string())?;
     map.remove(&handle);
+    if let Ok(mut flags) = state.flags.lock() {
+        flags.remove(&handle);
+    }
     Ok(())
 }
 
@@ -283,6 +320,34 @@ pub fn grbl_disconnect(handle: String, state: State<'_, GrblState>) -> Result<()
 pub fn grbl_is_connected(handle: String, state: State<'_, GrblState>) -> Result<bool, String> {
     let map = state.slots.lock().map_err(|_| "lock poisoned".to_string())?;
     Ok(map.contains_key(&handle))
+}
+
+/// How long a user-initiated command will wait for the port before giving up.
+/// Long enough to ride out a status poll (a few ms), short enough that it never
+/// hangs behind a big upload — the caller can retry.
+const PORT_WAIT_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Acquire the slot lock, waiting up to `timeout` by polling `try_lock`. Used by
+/// user-initiated async commands (which run off the main thread, so waiting is
+/// safe) so they queue behind a brief status poll instead of failing with
+/// "Port busy", yet never block forever behind a long operation like an upload.
+fn lock_slot_wait(
+    slot: &Arc<Mutex<ConnectionSlot>>,
+    timeout: Duration,
+) -> Result<std::sync::MutexGuard<'_, ConnectionSlot>, String> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match slot.try_lock() {
+            Ok(guard) => return Ok(guard),
+            Err(std::sync::TryLockError::WouldBlock) => {
+                if Instant::now() >= deadline {
+                    return Err("Port busy".into());
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => return Err("lock poisoned".into()),
+        }
+    }
 }
 
 #[tauri::command]
@@ -296,7 +361,7 @@ pub async fn grbl_send(
     let slot = state.get_slot(&handle)?;
     let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
     spawn_blocking(move || {
-        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        let mut guard = lock_slot_wait(&slot, PORT_WAIT_TIMEOUT)?;
         drain_input(guard.transport.as_mut(), 30);
         write_line(guard.transport.as_mut(), &line)?;
         let _ = app.emit(&event_name, format!("> {}", line));
@@ -316,10 +381,15 @@ pub fn grbl_soft_reset(
     state: State<'_, GrblState>,
 ) -> Result<(), String> {
     let slot = state.get_slot(&handle)?;
+    let mut guard = match slot.try_lock() {
+        Ok(g) => g,
+        Err(std::sync::TryLockError::WouldBlock) => {
+            return Err("Port busy".into());
+        }
+        Err(_) => return Err("lock poisoned".into()),
+    };
     let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
-    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
     write_realtime(guard.transport.as_mut(), 0x18)?;
-    // Soft reset leaves FluidNC/GRBL in Alarm; unlock so the next job is not error:9.
     recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &event_name)
 }
 
@@ -329,16 +399,23 @@ pub async fn grbl_query_status(
     state: State<'_, GrblState>,
 ) -> Result<GrblStatus, String> {
     let slot = state.get_slot(&handle)?;
+    let flags = state.get_flags(&handle)?;
+    // Skip the poll entirely while streaming (Rust injects `?` and status
+    // arrives via line events) — checked lock-free so we never contend with
+    // the stream loop that owns the port.
+    if flags.streaming.load(Ordering::SeqCst) {
+        return Err("Status query skipped during stream".into());
+    }
     spawn_blocking(move || {
-        // Check streaming_active before locking the slot to avoid blocking.
-        let streaming = {
-            let guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
-            guard.streaming_active.load(Ordering::SeqCst)
+        // A routine poll must never wait for the port: if a user command or
+        // upload holds it, just skip this tick (the next poll is 500ms away).
+        let mut guard = match slot.try_lock() {
+            Ok(g) => g,
+            Err(std::sync::TryLockError::WouldBlock) => {
+                return Err("Port busy".into());
+            }
+            Err(_) => return Err("lock poisoned".into()),
         };
-        if streaming {
-            return Err("Status query skipped during stream".into());
-        }
-        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
         query_status_blocking(&mut guard)
     })
     .await
@@ -354,23 +431,17 @@ pub async fn grbl_stream_gcode(
 ) -> Result<(), String> {
     let slot = state.get_slot(&handle)?;
 
-    let (abort, pause, streaming, stream_sent, stream_total) = {
+    let flags = {
         let guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
-        if guard.streaming_active.load(Ordering::SeqCst) {
+        if guard.flags.streaming.load(Ordering::SeqCst) {
             return Err("Stream already in progress".into());
         }
-        guard.abort_stream.store(false, Ordering::SeqCst);
-        guard.pause_stream.store(false, Ordering::SeqCst);
-        guard.streaming_active.store(true, Ordering::SeqCst);
-        guard.stream_sent.store(0, Ordering::SeqCst);
-        guard.stream_total.store(0, Ordering::SeqCst);
-        (
-            Arc::clone(&guard.abort_stream),
-            Arc::clone(&guard.pause_stream),
-            Arc::clone(&guard.streaming_active),
-            Arc::clone(&guard.stream_sent),
-            Arc::clone(&guard.stream_total),
-        )
+        guard.flags.abort.store(false, Ordering::SeqCst);
+        guard.flags.pause.store(false, Ordering::SeqCst);
+        guard.flags.streaming.store(true, Ordering::SeqCst);
+        guard.flags.sent.store(0, Ordering::SeqCst);
+        guard.flags.total.store(0, Ordering::SeqCst);
+        Arc::clone(&guard.flags)
     };
 
     let lines: Vec<String> = gcode
@@ -381,21 +452,13 @@ pub async fn grbl_stream_gcode(
         .collect();
 
     let total = lines.len();
-    stream_total.store(total, Ordering::SeqCst);
+    flags.total.store(total, Ordering::SeqCst);
     let handle_clone = handle.clone();
+    let loop_flags = Arc::clone(&flags);
 
     spawn_blocking(move || {
-        let result = stream_lines(
-            lines,
-            total,
-            &handle_clone,
-            app,
-            slot,
-            abort,
-            pause,
-            stream_sent,
-        );
-        streaming.store(false, Ordering::SeqCst);
+        let result = stream_lines(lines, total, &handle_clone, app, slot, loop_flags);
+        flags.streaming.store(false, Ordering::SeqCst);
         result
     })
     .await
@@ -404,17 +467,30 @@ pub async fn grbl_stream_gcode(
 
 #[tauri::command]
 pub fn grbl_abort_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
-    let slot = state.get_slot(&handle)?;
-    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
-    let was_streaming = guard.streaming_active.load(Ordering::SeqCst);
-    guard.abort_stream.store(true, Ordering::SeqCst);
-    guard.pause_stream.store(false, Ordering::SeqCst);
-    write_realtime(guard.transport.as_mut(), 0x18)?;
-    // If no stream thread will run recovery, unlock here so the next job works.
-    if !was_streaming {
-        let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
-        let _ = recover_after_soft_reset(guard.transport.as_mut(), None, &event_name);
+    let flags = state.get_flags(&handle)?;
+    let was_streaming = flags.streaming.load(Ordering::SeqCst);
+    // Set flags first (lock-free): an active stream loop will observe `abort`
+    // and perform the soft-reset + recovery itself, so we never need the
+    // transport lock in that path.
+    flags.abort.store(true, Ordering::SeqCst);
+    flags.pause.store(false, Ordering::SeqCst);
+
+    if was_streaming {
+        return Ok(());
     }
+
+    // No stream loop is running (e.g. aborting an SD-card job), so send the
+    // soft reset ourselves. Use try_lock: if a long operation holds the port
+    // we must not freeze the main thread.
+    let slot = state.get_slot(&handle)?;
+    let mut guard = match slot.try_lock() {
+        Ok(g) => g,
+        Err(std::sync::TryLockError::WouldBlock) => return Err("Port busy".into()),
+        Err(_) => return Err("lock poisoned".into()),
+    };
+    write_realtime(guard.transport.as_mut(), 0x18)?;
+    let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
+    let _ = recover_after_soft_reset(guard.transport.as_mut(), None, &event_name);
     Ok(())
 }
 
@@ -422,19 +498,39 @@ pub fn grbl_abort_stream(handle: String, state: State<'_, GrblState>) -> Result<
 /// while held. The streaming loop stops pushing new lines until resume.
 #[tauri::command]
 pub fn grbl_pause_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
-    let slot = state.get_slot(&handle)?;
-    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
-    guard.pause_stream.store(true, Ordering::SeqCst);
-    write_realtime(guard.transport.as_mut(), 0x21)
+    // Set the flag lock-free. For an internal stream, the loop applies the
+    // feed-hold byte on the flag transition (see `stream_lines`). For an
+    // SD-card job (no loop) we deliver `!` immediately below.
+    let flags = state.get_flags(&handle)?;
+    flags.pause.store(true, Ordering::SeqCst);
+    if flags.streaming.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    best_effort_realtime(&state, &handle, 0x21)
 }
 
 /// Resume a feed-held stream (`~`).
 #[tauri::command]
 pub fn grbl_resume_stream(handle: String, state: State<'_, GrblState>) -> Result<(), String> {
-    let slot = state.get_slot(&handle)?;
-    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
-    guard.pause_stream.store(false, Ordering::SeqCst);
-    write_realtime(guard.transport.as_mut(), 0x7e)
+    let flags = state.get_flags(&handle)?;
+    flags.pause.store(false, Ordering::SeqCst);
+    if flags.streaming.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    best_effort_realtime(&state, &handle, 0x7e)
+}
+
+/// Try to send a realtime byte without ever blocking on the transport mutex.
+/// If the port is busy (streaming loop or upload holds it) we silently skip —
+/// the stream loop applies pause/resume from the flag instead.
+fn best_effort_realtime(state: &GrblState, handle: &str, byte: u8) -> Result<(), String> {
+    let slot = state.get_slot(handle)?;
+    let result = match slot.try_lock() {
+        Ok(mut guard) => write_realtime(guard.transport.as_mut(), byte),
+        Err(std::sync::TryLockError::WouldBlock) => Ok(()),
+        Err(_) => Err("lock poisoned".into()),
+    };
+    result
 }
 
 #[tauri::command]
@@ -447,7 +543,7 @@ pub async fn grbl_send_collect(
     let slot = state.get_slot(&handle)?;
     let event_name = format!("grbl-line:{}", sanitize_event_handle(&handle));
     spawn_blocking(move || {
-        let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+        let mut guard = lock_slot_wait(&slot, PORT_WAIT_TIMEOUT)?;
         drain_input(guard.transport.as_mut(), 30);
         write_line(guard.transport.as_mut(), &line)?;
         let _ = app.emit(&event_name, format!("> {}", line));
@@ -460,7 +556,13 @@ pub async fn grbl_send_collect(
 #[tauri::command]
 pub fn grbl_realtime(handle: String, byte: u8, state: State<'_, GrblState>) -> Result<(), String> {
     let slot = state.get_slot(&handle)?;
-    let mut guard = slot.lock().map_err(|_| "lock poisoned".to_string())?;
+    let mut guard = match slot.try_lock() {
+        Ok(g) => g,
+        Err(std::sync::TryLockError::WouldBlock) => {
+            return Err("Port busy".into());
+        }
+        Err(_) => return Err("lock poisoned".into()),
+    };
     write_realtime(guard.transport.as_mut(), byte)
 }
 
@@ -474,10 +576,15 @@ fn stream_lines(
     handle: &str,
     app: AppHandle,
     slot: Arc<Mutex<ConnectionSlot>>,
-    abort: Arc<AtomicBool>,
-    pause: Arc<AtomicBool>,
-    stream_sent: Arc<AtomicUsize>,
+    flags: Arc<StreamFlags>,
 ) -> Result<(), String> {
+    let abort = &flags.abort;
+    let pause = &flags.pause;
+    let stream_sent = &flags.sent;
+    // Track the pause byte we've applied so a pause/resume request set on the
+    // lock-free flag is delivered to the controller from inside this loop
+    // (which owns the port), even if the command couldn't get the lock.
+    let mut applied_pause = false;
     const ACK_TIMEOUT: Duration = Duration::from_secs(10);
     // Cap progress events to ~20 Hz so a fast job cannot flood the IPC bridge.
     const PROGRESS_INTERVAL: Duration = Duration::from_millis(50);
@@ -516,6 +623,16 @@ fn stream_lines(
             // does not fail with error:9.
             let _ = recover_after_soft_reset(guard.transport.as_mut(), Some(&app), &line_event);
             return Err("Stream aborted".into());
+        }
+
+        // Apply pause/resume requested via the lock-free flag. `!`/`~` are only
+        // written on a transition so we don't spam the controller.
+        let want_pause = pause.load(Ordering::SeqCst);
+        if want_pause != applied_pause {
+            if let Ok(mut guard) = slot.lock() {
+                let _ = write_realtime(guard.transport.as_mut(), if want_pause { 0x21 } else { 0x7e });
+                applied_pause = want_pause;
+            }
         }
 
         // Realtime `?` — response is a `<...>` line handled below (not an `ok`).
@@ -915,8 +1032,14 @@ fn xmodem_read_byte(transport: &mut dyn Transport, timeout: Duration) -> Result<
 
 /// Send `data` to the controller via XModem-CRC (128-byte blocks).
 /// The caller must have already sent `$Xmodem/Receive=<path>\n` and
-/// drained the command echo/ok.
-fn xmodem_send(transport: &mut dyn Transport, data: &[u8]) -> Result<(), String> {
+/// drained the command echo/ok. Progress (bytes sent / total) is emitted on
+/// `progress_event`, throttled to ~10 Hz plus a final 100% event.
+fn xmodem_send(
+    transport: &mut dyn Transport,
+    data: &[u8],
+    app: &AppHandle,
+    progress_event: &str,
+) -> Result<(), String> {
     // Wait for the receiver to send 'C' (CRC mode handshake).
     let mut got_c = false;
     for _ in 0..60 {
@@ -936,7 +1059,9 @@ fn xmodem_send(transport: &mut dyn Transport, data: &[u8]) -> Result<(), String>
     }
 
     let total_blocks = (data.len() + XMODEM_BLOCK_SIZE - 1) / XMODEM_BLOCK_SIZE;
+    let total = data.len();
     let mut seq: u8 = 1;
+    let mut last_progress = Instant::now() - Duration::from_millis(200);
 
     for block_idx in 0..total_blocks.max(1) {
         let start = block_idx * XMODEM_BLOCK_SIZE;
@@ -987,6 +1112,12 @@ fn xmodem_send(transport: &mut dyn Transport, data: &[u8]) -> Result<(), String>
         }
 
         seq = seq.wrapping_add(1);
+
+        let sent = end.min(total);
+        if last_progress.elapsed() >= Duration::from_millis(100) || block_idx + 1 == total_blocks {
+            last_progress = Instant::now();
+            let _ = app.emit(progress_event, UploadProgress { sent, total });
+        }
     }
 
     // Send EOT, wait for ACK
@@ -1028,8 +1159,6 @@ pub async fn grbl_upload_localfs(
         write_line(transport, &format!("$Xmodem/Receive={}", dest))?;
         let _ = app.emit(&event_name, format!("> $Xmodem/Receive={}", dest));
 
-        // Drain the echo/ok before XModem handshake begins
-        // FluidNC may echo the command back; skip lines until we see nothing or ok
         let drain_deadline = Instant::now() + Duration::from_millis(500);
         while Instant::now() < drain_deadline {
             match read_line(transport, Duration::from_millis(200))? {
@@ -1047,7 +1176,6 @@ pub async fn grbl_upload_localfs(
 
         let _ = app.emit(&event_name, format!("Upload complete: {}", dest));
 
-        // Drain post-transfer messages
         for _ in 0..20 {
             match read_line(transport, Duration::from_millis(200))? {
                 Some(line) if !line.is_empty() => {

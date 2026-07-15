@@ -225,7 +225,7 @@ export function useMachineConnection(
       return true;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (/skipped during stream/i.test(message)) {
+      if (/skipped during|port busy/i.test(message)) {
         return true;
       }
       return true;

@@ -41,6 +41,10 @@ interface MachineFilesPanelProps {
   sdBinding?: MachineSdBinding | null;
   /** Passed separately so sdBinding stays referentially stable. */
   sdGrblState?: string | null;
+  /** Pending SD upload — panel handles the full flow. */
+  pendingSdUpload?: { name: string; gcode: string; andRun: boolean } | null;
+  onSdUploadDone?: () => void;
+  onSdStatus?: (status: string | null) => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
 }
@@ -171,6 +175,9 @@ export function MachineFilesPanel({
   jobBinding = null,
   sdBinding = null,
   sdGrblState = null,
+  pendingSdUpload = null,
+  onSdUploadDone,
+  onSdStatus,
   onSelect,
   onDelete,
 }: MachineFilesPanelProps) {
@@ -183,6 +190,7 @@ export function MachineFilesPanel({
   const [sdFiles, setSdFiles] = useState<SdCardEntry[]>([]);
   const [sdInfo, setSdInfo] = useState<{ free: number; used: number; total: number } | null>(null);
   const [sdLoading, setSdLoading] = useState(false);
+  const [sdStatus, setSdStatus] = useState<string | null>(null);
   const [sdError, setSdError] = useState<string | null>(null);
   const [sdSortKey, setSdSortKey] = useState<SdSortKey>("name");
   const [sdSortDir, setSdSortDir] = useState<SortDir>("asc");
@@ -214,6 +222,62 @@ export function MachineFilesPanel({
       void loadSdFiles();
     }
   }, [tab, sdBinding, loadSdFiles]);
+
+  const sdUploadBusyRef = useRef(false);
+  useEffect(() => {
+    if (!pendingSdUpload || !sdBinding || sdUploadBusyRef.current) return;
+    sdUploadBusyRef.current = true;
+
+    setTab("sd");
+
+    const upload = pendingSdUpload;
+    void (async () => {
+      try {
+        setSdLoading(true);
+        setSdError(null);
+
+        const step = (key: string, params?: Record<string, string | number>) => {
+          const msg = t(key, params);
+          setSdStatus(msg);
+          onSdStatus?.(msg);
+        };
+
+        step("machine.sdStepListing");
+        const info = await sdBinding.listFiles();
+        setSdFiles(info.files);
+        setSdInfo({ free: info.freeBytes, used: info.usedBytes, total: info.totalBytes });
+        sdLoadedRef.current = true;
+
+        step("machine.sdStepUploading", { name: upload.name });
+        await sdBinding.uploadFile(upload.name, upload.gcode);
+
+        await new Promise((r) => setTimeout(r, 500));
+
+        step("machine.sdStepRefreshing");
+        const updated = await sdBinding.listFiles();
+        setSdFiles(updated.files);
+        setSdInfo({ free: updated.freeBytes, used: updated.usedBytes, total: updated.totalBytes });
+
+        if (upload.andRun) {
+          step("machine.sdStepRunning", { name: upload.name });
+          await new Promise((r) => setTimeout(r, 500));
+          await sdBinding.runFile(upload.name);
+          setSdActiveFile(upload.name);
+        }
+
+        setSdStatus(null);
+        onSdStatus?.(null);
+      } catch (err) {
+        setSdError(err instanceof Error ? err.message : String(err));
+        setSdStatus(null);
+        onSdStatus?.(null);
+      } finally {
+        setSdLoading(false);
+        sdUploadBusyRef.current = false;
+        onSdUploadDone?.();
+      }
+    })();
+  }, [pendingSdUpload, sdBinding]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!sdBinding) {
@@ -351,7 +415,10 @@ export function MachineFilesPanel({
           </div>
         ) : sdLoading ? (
           <div className="machine-jobs__empty">
-            <p className="machine-jobs__empty-hint">{t("machine.sdLoading")}</p>
+            <p className="machine-jobs__empty-hint">
+              <span className="cam-panel__spinner" aria-hidden />
+              {sdStatus || t("machine.sdLoading")}
+            </p>
           </div>
         ) : sdError ? (
           <div className="machine-jobs__empty">

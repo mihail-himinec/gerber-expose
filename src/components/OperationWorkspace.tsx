@@ -89,6 +89,7 @@ interface OperationWorkspaceProps {
   onSendToSd?: (andRun: boolean) => void;
   onSendAndRun?: () => void;
   machineConnected?: boolean;
+  sendStatus?: string | null;
   onPreview: (snap: OperationPreviewSnapshot) => void;
   onError: (message: string | null) => void;
   initial?: OperationInitialState;
@@ -109,6 +110,7 @@ export function OperationWorkspace({
   onSendToSd,
   onSendAndRun,
   machineConnected = false,
+  sendStatus = null,
   onPreview,
   onError,
   initial,
@@ -517,6 +519,7 @@ export function OperationWorkspace({
         onSendToSd={onSendToSd}
         onSendAndRun={onSendAndRun}
         machineConnected={machineConnected}
+        sendStatus={sendStatus}
         onShowHatch={handleShowHatch}
         onStartSim={onStartSim}
         showHatch={showHatch}
