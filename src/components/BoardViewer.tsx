@@ -998,12 +998,28 @@ export function BoardViewer({
       return;
     }
 
+    // Redraw directly (like the "fit" button) instead of via scheduleViewUpdate:
+    // that path shares viewRafRef, which can get stuck non-null if a pending RAF
+    // is dropped (tab hidden / window blurred), leaving resize a no-op until the
+    // user clicks "fit". A dedicated local RAF is always reset, so resize is reliable.
+    let resizeRaf: number | null = null;
     const observer = new ResizeObserver(() => {
-      scheduleViewUpdate(true);
+      if (resizeRaf != null) {
+        return;
+      }
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        applyFullViewRef.current();
+      });
     });
     observer.observe(stage);
-    return () => observer.disconnect();
-  }, [scheduleViewUpdate]);
+    return () => {
+      if (resizeRaf != null) {
+        cancelAnimationFrame(resizeRaf);
+      }
+      observer.disconnect();
+    };
+  }, []);
 
   const endDrag = useCallback(() => {
     draggingRef.current = false;
