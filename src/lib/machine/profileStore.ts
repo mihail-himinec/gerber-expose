@@ -55,9 +55,9 @@ function normalizeProfile(raw: Record<string, unknown>): MachineProfile | null {
     return null;
   }
 
-  const firmware = raw.firmware === "moonraker" ? "moonraker" : "grbl";
-  const connection =
-    raw.connection === "network" ? "network" : firmware === "moonraker" ? "network" : "serial";
+  // Moonraker profiles are migrated to GRBL until that driver ships.
+  const firmware = "grbl";
+  const connection = raw.connection === "network" ? "network" : "serial";
   const tool = raw.tool === "mill" ? "mill" : "laser";
 
   return {

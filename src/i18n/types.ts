@@ -458,7 +458,6 @@ export interface Messages {
     configNotConnected: string;
     connecting: string;
     connectError: string;
-    moonrakerNotImplemented: string;
     connectNoDevice: string;
     profilePortRequired: string;
     connectNoResponse: string;
@@ -485,7 +484,6 @@ export interface Messages {
     profileCopySuffix: string;
     firmware: {
       grbl: string;
-      moonraker: string;
     };
     profileFirmware: string;
     profileTool: string;

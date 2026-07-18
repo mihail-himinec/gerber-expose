@@ -563,10 +563,6 @@ export function MachinePanel({
 
           {connecting ? <p className="machine-notice">{t("machine.connecting")}</p> : null}
 
-          {activeProfile.firmware === "moonraker" ? (
-            <p className="machine-notice machine-notice--warning">{t("machine.moonrakerNotImplemented")}</p>
-          ) : null}
-
           <div className="machine-actions">
           <div className={`machine-position${connected ? "" : " machine-position--offline"}`}>
             <div className="machine-position__row">

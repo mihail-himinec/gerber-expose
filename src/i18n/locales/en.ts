@@ -463,8 +463,6 @@ export const en: Messages = {
     configNotConnected: "Connect to the machine to manage configuration.",
     connecting: "Connecting…",
     connectError: "Failed to connect to controller",
-    moonrakerNotImplemented:
-      "Klipper / Moonraker support is not available yet. Switch the profile firmware to GRBL to connect.",
     connectNoDevice:
       "No controller found. Connect the machine via USB, power it on, then click Refresh ports.",
     profilePortRequired: "Set the COM port in profile settings before connecting.",
@@ -497,7 +495,6 @@ export const en: Messages = {
     profileCopySuffix: "copy",
     firmware: {
       grbl: "GRBL",
-      moonraker: "Klipper / Moonraker",
     },
     profileFirmware: "Firmware",
     profileTool: "Tool head",

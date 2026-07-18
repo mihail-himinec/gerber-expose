@@ -463,8 +463,6 @@ export const ru = {
     configNotConnected: "Подключитесь к станку для управления конфигурацией.",
     connecting: "Подключение…",
     connectError: "Не удалось подключиться к контроллеру",
-    moonrakerNotImplemented:
-      "Поддержка Klipper / Moonraker пока недоступна. Переключите прошивку профиля на GRBL для подключения.",
     connectNoDevice:
       "Контроллер не найден. Подключите станок по USB, включите питание и нажмите «Обновить порты».",
     profilePortRequired: "Укажите COM-порт в настройках профиля перед подключением.",
@@ -497,7 +495,6 @@ export const ru = {
     profileCopySuffix: "копия",
     firmware: {
       grbl: "GRBL",
-      moonraker: "Klipper / Moonraker",
     },
     profileFirmware: "Прошивка",
     profileTool: "Рабочая головка",

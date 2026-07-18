@@ -1,29 +1,41 @@
 # Gerber Expose
 
-Gerber viewer + photoresist exposure CAM + GRBL sender for **MKS LS ESP32 PRO**.
+Gerber viewer + photoresist exposure CAM + GRBL sender for laser/CNC controllers (**MKS LS ESP32 PRO**, FluidNC, classic GRBL).
 
 ## Stack
 
 - **Tauri 2** + **React** + **TypeScript**
-- **@tracespace/core** — Gerber viewer (как onlinegerberviewer)
-- **Hybrid CAM** — WYSIWYG mask islands, concentric + serpentine, paint_connect, NN ordering
-- **serialport (Rust)** — USB GRBL @ 115200
+- **@tracespace/core** — Gerber parse / board preview
+- **Hybrid CAM** — copper fill, isolation, drill, outline → G-code
+- **serialport (Rust)** — USB GRBL; TCP for network GRBL; SD card / FluidNC config when supported
 
-## Features (MVP)
+## What works (0.1)
 
-- Drag & drop Gerber (`.gtl`, `.gbl`, `.gko`, `.drl`, ...)
-- Layer list, top/bottom board preview, SVG export per layer
-- Copper layer → hatch fill → GRBL G-code
-- USB connect, frame, stream job, console
+- Open Gerber sets (drag & drop or samples); save / restore projects
+- Layer visibility, top / bottom view, CAM overlay + G-code simulation
+- Operations: laser expose (engrave / clear / isolation), mill drill, mill outline
+- Machine profiles: GRBL over USB or network; jog, home, zero, frame, stream, pause/stop
+- FluidNC: SD jobs, config file edit/upload (when controller supports it)
+- UI: EN / RU, prepare + machine tabs, resizable panels
+
+## What is not ready yet
+
+- Klipper / Moonraker control (hidden; planned later)
+- Viewer select / measure tools
+- Wi‑Fi control via MKS web UI (beyond GRBL TCP)
+- Two-sided alignment with fiducials
+- Signed / notarized installers (CI can produce unsigned builds)
+
+See [CHANGELOG.md](./CHANGELOG.md) for release notes.
 
 ## Sample files
 
-Gerber проекта **GyverControl** лежат в `samples/`.
+Gerbers for **GyverControl**, **ColorMusic**, and other boards live in `samples/`.
 
 ## Prerequisites
 
 1. [Node.js](https://nodejs.org/) 20+
-2. [Rust](https://www.rust-lang.org/tools/install) (для Tauri)
+2. [Rust](https://www.rust-lang.org/tools/install) (for Tauri)
 3. macOS: Xcode Command Line Tools
 
 ## Run
@@ -33,7 +45,7 @@ npm install
 npm run tauri dev
 ```
 
-Web-only preview (без USB serial):
+Web-only preview (no USB serial):
 
 ```bash
 npm run dev
@@ -43,7 +55,7 @@ npm run dev
 
 - Baud: **115200**
 - `$32=1` laser mode
-- `$30=1000` S-max (должен совпадать с CAM)
+- `$30=1000` S-max (must match CAM)
 - Dynamic power: **M4**
 
 ## Project layout
@@ -53,15 +65,13 @@ src/
   lib/gerber/     # tracespace pipeline
   lib/cam/        # geometry + hatch + gcode
   lib/grbl/       # Tauri invoke wrappers
+  lib/machine/    # profiles + drivers
   components/     # UI panels
 src-tauri/
-  src/grbl.rs     # serial + streaming
-samples/          # GyverControl Gerbers
+  src/            # serial, streaming, SD, FluidNC
+samples/          # example Gerbers
 ```
 
-## Next steps
+## License
 
-- [ ] Exposure test pattern (speed/power matrix)
-- [ ] Drill layer as separate pass
-- [ ] Wi‑Fi control via MKS web UI
-- [ ] 2-sided alignment with fiducials
+[PolyForm Noncommercial 1.0.0](./LICENSE) — see `LICENSE` for terms.

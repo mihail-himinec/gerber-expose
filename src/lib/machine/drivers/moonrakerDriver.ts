@@ -6,6 +6,8 @@ import { MachineDriverError } from "../types";
  *
  * Planned implementation:
  * - connect: HTTP/WebSocket to `{hostUrl}/server/info`
+ * Not exposed in the profile UI yet — kept as a stub for a future release.
+ *
  * - status: `printer.objects.query` (toolhead, print_stats, extruder temps)
  * - jog: `printer.gcode.script` with G91/G0
  * - home: `G28`; setWorkZero: `G92 X0 Y0`; emergencyStop: `M112`
