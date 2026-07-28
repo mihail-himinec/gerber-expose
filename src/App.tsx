@@ -7,6 +7,7 @@ import { AppStatusBar } from "./components/AppStatusBar";
 import { AppToolbar, type MachineStatusChip } from "./components/AppToolbar";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposureSimIsland, type ExposureSimIslandHandle } from "./components/ExposureSimIsland";
+import { LiveRunIsland } from "./components/LiveRunIsland";
 import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
 import { LayerPanel } from "./components/LayerPanel";
 import { LoadingSplash, type LoadingPhase } from "./components/LoadingSplash";
@@ -15,6 +16,7 @@ import {
   MachineTerminalDock,
   type MachineTerminalBinding,
 } from "./components/MachineTerminalDock";
+import { MachineBar } from "./components/MachineBar";
 import { MachinePanel } from "./components/MachinePanel";
 import { MachineFilesPanel, type MachineJobBinding, type MachineSdBinding } from "./components/MachineFilesPanel";
 import { OperationModePicker } from "./components/OperationModePicker";
@@ -28,6 +30,7 @@ import { StartScreen } from "./components/StartScreen";
 import { ViewSideIsland } from "./components/ViewSideIsland";
 import { ViewerToolsIsland, type ViewerTool } from "./components/ViewerToolsIsland";
 import type { BoardViewMode } from "./lib/viewer/viewMode";
+import { usePanelPref } from "./lib/ui/panelPrefs";
 import { DEFAULT_EXPOSURE_SETTINGS } from "./lib/cam/defaultSettings";
 import type { EngraveChain } from "./lib/cam/serpentine";
 import { formatCount } from "./lib/formatCount";
@@ -64,7 +67,6 @@ import { loadGerberFiles } from "./lib/gerber/loadGerber";
 import { fetchSampleFiles, listSampleProjects } from "./lib/gerber/loadSamples";
 import type { GerberProject } from "./lib/gerber/types";
 import { clearAutosave, loadAutosave, saveAutosave } from "./lib/project/autosave";
-import { usePanelPref } from "./lib/ui/panelPrefs";
 import { confirmDialog } from "./lib/ui/confirmDialog";
 import { syncNativeAppMenu } from "./lib/app/nativeMenu";
 import {
@@ -150,6 +152,7 @@ function App() {
   const [visibleLayerIds, setVisibleLayerIds] = useState<Set<string>>(new Set());
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [layerOpacities, setLayerOpacities] = useState<Record<string, number>>({});
+  const [layerColors, setLayerColors] = useState<Record<string, string>>({});
 
   const [profilesData, setProfilesData] = useState<MachineProfilesData>(() =>
     loadMachineProfiles(),
@@ -183,10 +186,12 @@ function App() {
   const [leftPanelCollapsed, setLeftPanelCollapsed] = usePanelPref("leftPanelCollapsed");
   const [rightPanelCollapsed, setRightPanelCollapsed] = usePanelPref("rightPanelCollapsed");
   const [terminalCollapsed, setTerminalCollapsed] = usePanelPref("terminalCollapsed");
-  const [appTab, setAppTab] = usePanelPref("appTab");
+  const [workspaceMode, setWorkspaceMode] = usePanelPref("workspaceMode");
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
   const [jobBinding, setJobBinding] = useState<MachineJobBinding | null>(null);
+  const jobBindingRef = useRef<MachineJobBinding | null>(null);
+  jobBindingRef.current = jobBinding;
   const pendingRunRef = useRef<GcodeJob | null>(null);
   const [pendingSdUpload, setPendingSdUpload] = useState<{ name: string; gcode: string; andRun: boolean } | null>(null);
   const [sdUploadStatus, setSdUploadStatus] = useState<string | null>(null);
@@ -380,13 +385,19 @@ function App() {
     setSdBinding(binding);
   }, []);
 
-  useEffect(() => {
+  const tryStartPendingRun = useCallback(() => {
     const pending = pendingRunRef.current;
-    if (pending && jobBinding && !jobBinding.runDisabled) {
-      pendingRunRef.current = null;
-      void jobBinding.runJob(pending);
+    const binding = jobBindingRef.current;
+    if (!pending || !binding || binding.runDisabled) {
+      return;
     }
-  }, [jobBinding]);
+    pendingRunRef.current = null;
+    void binding.runJob(pending);
+  }, []);
+
+  useEffect(() => {
+    tryStartPendingRun();
+  }, [jobBinding, tryStartPendingRun]);
 
   useEffect(() => {
     if (machineStatus.streaming) {
@@ -445,6 +456,7 @@ function App() {
       setVisibleLayerIds(session.visibleLayerIds);
       setSelectedLayerId(session.selectedLayerId);
       setLayerOpacities(session.layerOpacities);
+      setLayerColors(session.layerColors);
       setViewMode(session.viewMode);
       setDisplayUnit(session.displayUnit);
       setGridStep(session.gridStep);
@@ -468,6 +480,7 @@ function App() {
       setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
       setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
       setLayerOpacities({});
+      setLayerColors({});
 
       const initialView = inferInitialViewMode(
         loaded.readResult.layers,
@@ -572,6 +585,7 @@ function App() {
       visibleLayerIds,
       selectedLayerId,
       layerOpacities,
+      layerColors,
       displayUnit,
       gridStep,
       gridStyle,
@@ -589,6 +603,7 @@ function App() {
     visibleLayerIds,
     selectedLayerId,
     layerOpacities,
+    layerColors,
     displayUnit,
     gridStep,
     gridStyle,
@@ -733,8 +748,8 @@ function App() {
           }
         : layerOpacities;
 
-    return buildBoardScene(project, viewMode, visibleLayerIds, opacities);
-  }, [project, viewMode, visibleLayerIds, layerOpacities, showHatch, previews, activeOp]);
+    return buildBoardScene(project, viewMode, visibleLayerIds, opacities, layerColors);
+  }, [project, viewMode, visibleLayerIds, layerOpacities, layerColors, showHatch, previews, activeOp]);
 
   const simMap = useMemo(() => (job ? buildGcodeSimMap(job.gcode) : null), [job]);
   gcodeSimMapRef.current = simMap;
@@ -757,7 +772,11 @@ function App() {
         machineStatus.progressSent < machineStatus.progressTotal));
 
   const camOverlayVisible =
-    showHatch && !camSimActive && !liveRunActive && displayChains.length > 0;
+    workspaceMode !== "board" &&
+    showHatch &&
+    !camSimActive &&
+    !liveRunActive &&
+    displayChains.length > 0;
 
   const machineOverlay = useMemo<{
     head: [number, number] | null;
@@ -840,6 +859,16 @@ function App() {
     setShowGcodeMinimap(false);
   }, [activeOp, job]);
 
+  // Open G-code panel and switch to Run when a live job starts.
+  const wasLiveRunRef = useRef(false);
+  useEffect(() => {
+    if (liveRunActive && !wasLiveRunRef.current) {
+      setShowGcodeMinimap(true);
+      setWorkspaceMode("run");
+    }
+    wasLiveRunRef.current = liveRunActive;
+  }, [liveRunActive, setWorkspaceMode]);
+
   const syncSimUi = useCallback(
     (progress: number) => {
       setSimProgress(progress);
@@ -860,10 +889,11 @@ function App() {
     if (displayChains.length === 0) {
       return;
     }
+    setWorkspaceMode("path");
     setSimOpen(true);
     setSimProgress(0);
     setSimPlaying(true);
-  }, [displayChains.length]);
+  }, [displayChains.length, setWorkspaceMode]);
 
   const handleCloseSim = useCallback(() => {
     setSimOpen(false);
@@ -944,6 +974,21 @@ function App() {
 
   function setLayerOpacity(layerId: string, opacity: number) {
     setLayerOpacities((prev) => ({ ...prev, [layerId]: opacity }));
+  }
+
+  function setLayerColor(layerId: string, color: string) {
+    setLayerColors((prev) => ({ ...prev, [layerId]: color.toLowerCase() }));
+  }
+
+  function resetLayerColor(layerId: string) {
+    setLayerColors((prev) => {
+      if (!(layerId in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[layerId];
+      return next;
+    });
   }
 
   async function handleSaveProject() {
@@ -1040,8 +1085,9 @@ function App() {
     setVisibleLayerIds(new Set());
     setSelectedLayerId(null);
     setLayerOpacities({});
+    setLayerColors({});
     setActiveOp("exposure");
-    setAppTab("prepare");
+    setWorkspaceMode("path");
     setInitialOps({ exposure: undefined, mill: undefined });
     setWorkspaceEpoch((n) => n + 1);
     resetSharedSession();
@@ -1100,42 +1146,51 @@ function App() {
     }
   }, [refreshGcodeFiles, t]);
 
-  const handleSendToMachine = useCallback(async () => {
-    const preview = previews[activeOp];
-    if (!project || !preview?.job || preview.previewStale || preview.generating) {
-      return;
-    }
-    const layer = preview.layerId
-      ? project.readResult.layers.find((item) => item.id === preview.layerId)
-      : null;
-    const name = layer ? gcodeFilenameForLayer(layer) : `${activeOp}.nc`;
-    try {
-      const saved = await saveGcodeFile({
-        name,
-        operation: activeOp,
-        layerId: preview.layerId,
-        layerLabel: layer ? exposureLayerLabel(layer, t) : null,
-        projectName: projectSource ? projectDisplayName(projectSource) : null,
-        job: preview.job,
-        geometryFingerprint: preview.geometryFingerprint,
-      });
-      await refreshGcodeFiles();
-      setSelectedGcodeId(saved.id);
-      setAppTab("machine");
-      setFlashMessage(null);
-      setError(null);
-    } catch {
-      setError(t("errors.downloadGcode"));
-    }
-  }, [
-    previews,
-    activeOp,
-    project,
-    projectSource,
-    projectDisplayName,
-    refreshGcodeFiles,
-    t,
-  ]);
+  const handleSendToMachine = useCallback(
+    async (options?: { andRun?: boolean }) => {
+      const preview = previews[activeOp];
+      if (!project || !preview?.job || preview.previewStale || preview.generating) {
+        return;
+      }
+      const layer = preview.layerId
+        ? project.readResult.layers.find((item) => item.id === preview.layerId)
+        : null;
+      const name = layer ? gcodeFilenameForLayer(layer) : `${activeOp}.nc`;
+      try {
+        const saved = await saveGcodeFile({
+          name,
+          operation: activeOp,
+          layerId: preview.layerId,
+          layerLabel: layer ? exposureLayerLabel(layer, t) : null,
+          projectName: projectSource ? projectDisplayName(projectSource) : null,
+          job: preview.job,
+          geometryFingerprint: preview.geometryFingerprint,
+        });
+        await refreshGcodeFiles();
+        setSelectedGcodeId(saved.id);
+        setWorkspaceMode("run");
+        setFlashMessage(null);
+        setError(null);
+        if (options?.andRun) {
+          pendingRunRef.current = preview.job;
+          tryStartPendingRun();
+        }
+      } catch {
+        setError(t("errors.downloadGcode"));
+      }
+    },
+    [
+      previews,
+      activeOp,
+      project,
+      projectSource,
+      projectDisplayName,
+      refreshGcodeFiles,
+      t,
+      setWorkspaceMode,
+      tryStartPendingRun,
+    ],
+  );
 
   const getActiveJobInfo = useCallback(() => {
     const preview = previews[activeOp];
@@ -1148,20 +1203,17 @@ function App() {
   }, [previews, activeOp, project]);
 
   const handleSendAndRun = useCallback(async () => {
-    const info = getActiveJobInfo();
-    if (!info) return;
-    pendingRunRef.current = info.job;
-    await handleSendToMachine();
-  }, [getActiveJobInfo, handleSendToMachine]);
+    await handleSendToMachine({ andRun: true });
+  }, [handleSendToMachine]);
 
   const handleSendToSd = useCallback(
     (andRun: boolean) => {
       const info = getActiveJobInfo();
       if (!info) return;
       setPendingSdUpload({ name: info.name, gcode: info.job.gcode, andRun });
-      setAppTab("machine");
+      setWorkspaceMode("run");
     },
-    [getActiveJobInfo],
+    [getActiveJobInfo, setWorkspaceMode],
   );
 
   const handleDeleteGcodeFile = useCallback(
@@ -1368,10 +1420,8 @@ function App() {
         onGridStepChange={setGridStep}
         onGridStyleChange={setGridStyle}
         onUnitChange={handleUnitChange}
-        appTab={appTab}
-        onAppTabChange={setAppTab}
-        machineChip={machineChip}
-        onMachineChipClick={() => setAppTab(appTab === "machine" ? "prepare" : "machine")}
+        workspaceMode={workspaceMode}
+        onWorkspaceModeChange={setWorkspaceMode}
         leftPanelCollapsed={leftPanelCollapsed}
         rightPanelCollapsed={rightPanelCollapsed}
         terminalCollapsed={terminalCollapsed}
@@ -1422,30 +1472,48 @@ function App() {
           onOpenProject={() => void handleOpenProject()}
         />
       ) : project ? (
-        <>
-          <div
-            className="workspace"
-            hidden={appTab !== "prepare"}
-            aria-hidden={appTab !== "prepare"}
-          >
+        <div className="workspace-stack">
+          <div className="workspace">
             <ResizablePanel
               side="left"
-              title={t("panels.layers")}
+              title={workspaceMode === "run" ? t("machine.filesTitle") : t("panels.layers")}
               defaultWidth={300}
               collapsed={leftPanelCollapsed}
             >
-              <LayerPanel
-                layers={project.readResult.layers}
-                visibleLayerIds={visibleLayerIds}
-                selectedLayerId={selectedLayerId}
-                exposureLayerId={previews[activeOp]?.layerId ?? null}
-                layerOpacities={layerOpacities}
-                onToggleVisibility={toggleLayerVisibility}
-                onShowAll={showAllLayers}
-                onHideAll={hideAllLayers}
-                onSelectLayer={selectLayer}
-                onOpacityChange={setLayerOpacity}
-              />
+              <div hidden={workspaceMode === "run"} className="left-panel-slot">
+                <LayerPanel
+                  layers={project.readResult.layers}
+                  visibleLayerIds={visibleLayerIds}
+                  selectedLayerId={selectedLayerId}
+                  exposureLayerId={previews[activeOp]?.layerId ?? null}
+                  layerOpacities={layerOpacities}
+                  layerColors={layerColors}
+                  onToggleVisibility={toggleLayerVisibility}
+                  onShowAll={showAllLayers}
+                  onHideAll={hideAllLayers}
+                  onSelectLayer={selectLayer}
+                  onOpacityChange={setLayerOpacity}
+                  onColorChange={setLayerColor}
+                  onColorReset={resetLayerColor}
+                />
+              </div>
+              <div hidden={workspaceMode !== "run"} className="left-panel-slot">
+                <MachineFilesPanel
+                  files={gcodeFiles}
+                  selectedId={selectedGcodeId}
+                  disabled={machineBusy}
+                  jobBinding={jobBinding}
+                  sdBinding={sdBinding}
+                  sdGrblState={machineStatus.grblState?.toLowerCase().split(":")[0] ?? null}
+                  sdControllerActive={machineStatus.sdActive}
+                  pendingSdUpload={pendingSdUpload}
+                  onSdUploadDone={() => setPendingSdUpload(null)}
+                  onSdStatus={setSdUploadStatus}
+                  onSdProgress={setSdUploadProgress}
+                  onSelect={(id) => void selectMachineGcode(id)}
+                  onDelete={(id) => void handleDeleteGcodeFile(id)}
+                />
+              </div>
             </ResizablePanel>
 
             <section className="center-stage">
@@ -1459,11 +1527,9 @@ function App() {
                     flipHorizontal={flipHorizontal}
                     onFlipHorizontalChange={setFlipHorizontal}
                   />
-                  {(camSimActive && showGcodeMinimap) || liveRunActive
-                    ? job
-                      ? <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
-                      : null
-                    : null}
+                  {(camSimActive || liveRunActive) && showGcodeMinimap && job ? (
+                    <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
+                  ) : null}
                 </div>
                 <BoardViewer
                   boardScene={boardScene}
@@ -1506,7 +1572,27 @@ function App() {
                 />
                 <div className="viewer-islands-bar">
                   <ViewSideIsland viewMode={viewMode} onViewModeChange={setViewMode} />
-                  {camSimActive ? (
+                  {liveRunActive ? (
+                    <LiveRunIsland
+                      progress={
+                        machineStatus.progressTotal > 0
+                          ? machineStatus.progressSent / machineStatus.progressTotal
+                          : 0
+                      }
+                      durationSec={simDurationSec > 0 ? simDurationSec : 0}
+                      paused={Boolean(jobBinding?.paused)}
+                      canPause={Boolean(jobBinding?.canPause)}
+                      pauseDisabled={!jobBinding || jobBinding.pauseDisabled}
+                      onPauseResume={() => jobBinding?.onPauseResume()}
+                      stopDisabled={!jobBinding || jobBinding.stopDisabled}
+                      onStop={() => jobBinding?.onStop()}
+                      canEmergencyStop={Boolean(jobBinding?.canEmergencyStop)}
+                      emergencyStopDisabled={!jobBinding || jobBinding.emergencyStopDisabled}
+                      onEmergencyStop={() => jobBinding?.onEmergencyStop()}
+                      showMinimap={showGcodeMinimap}
+                      onToggleMinimap={() => setShowGcodeMinimap((prev) => !prev)}
+                    />
+                  ) : camSimActive ? (
                     <ExposureSimIsland
                       ref={exposureSimRef}
                       playing={simPlaying}
@@ -1533,14 +1619,43 @@ function App() {
 
             <ResizablePanel
               side="right"
-              title={t("panels.operation")}
+              title={workspaceMode === "run" ? t("panels.machine") : t("panels.operation")}
               defaultWidth={340}
               collapsed={rightPanelCollapsed}
             >
-              <div className="right-panel">
+              <div
+                className="right-panel right-panel--machine"
+                hidden={workspaceMode !== "run"}
+                aria-hidden={workspaceMode !== "run"}
+              >
+                <MachinePanel
+                  profilesData={profilesData}
+                  onProfilesChange={persistProfiles}
+                  profileId={profilesData.assignments[activeOp]}
+                  onSelectProfile={(id) => assignProfile(activeOp, id)}
+                  panelActive
+                  consoleRef={machineConsoleRef}
+                  onTerminalBinding={handleTerminalBinding}
+                  onJobBinding={handleJobBinding}
+                  onSdBinding={handleSdBinding}
+                  onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
+                  onStreamUiFrame={(progress, streaming) =>
+                    handleStreamUiFrame(activeOp, progress, streaming)
+                  }
+                  sharedWarning={sharedProfileWarning}
+                />
+              </div>
+              <div
+                className="right-panel"
+                hidden={workspaceMode === "run"}
+                aria-hidden={workspaceMode === "run"}
+              >
                 <OperationModePicker value={activeOp} onChange={setActiveOp} disabled={machineBusy} />
                 <div className="right-panel__content">
-                  <div className="right-panel__cam">
+                  <p className="board-mode-hint" hidden={workspaceMode !== "board"}>
+                    {t("exposure.boardModeHint")}
+                  </p>
+                  <div className="right-panel__cam" hidden={workspaceMode === "board"}>
                     {OPERATION_KINDS.map((op) => (
                       <div
                         key={op}
@@ -1557,57 +1672,38 @@ function App() {
             </ResizablePanel>
           </div>
 
-          <div
-            className="workspace workspace--machine"
-            hidden={appTab !== "machine"}
-            aria-hidden={appTab !== "machine"}
-          >
-            <section className="machine-stage">
-              <div className="machine-stage__body">
-                <MachineFilesPanel
-                  files={gcodeFiles}
-                  selectedId={selectedGcodeId}
-                  disabled={machineBusy}
-                  jobBinding={jobBinding}
-                  sdBinding={sdBinding}
-                  sdGrblState={machineStatus.grblState?.toLowerCase().split(":")[0] ?? null}
-                  sdControllerActive={machineStatus.sdActive}
-                  pendingSdUpload={pendingSdUpload}
-                  onSdUploadDone={() => setPendingSdUpload(null)}
-                  onSdStatus={setSdUploadStatus}
-                  onSdProgress={setSdUploadProgress}
-                  onSelect={(id) => void selectMachineGcode(id)}
-                  onDelete={(id) => void handleDeleteGcodeFile(id)}
-                />
-                <div className="machine-stage__panel">
-                  <MachinePanel
-                    profilesData={profilesData}
-                    onProfilesChange={persistProfiles}
-                    profileId={profilesData.assignments[activeOp]}
-                    onSelectProfile={(id) => assignProfile(activeOp, id)}
-                    panelActive={appTab === "machine"}
-                    consoleRef={machineConsoleRef}
-                    onTerminalBinding={handleTerminalBinding}
-                    onJobBinding={handleJobBinding}
-                    onSdBinding={handleSdBinding}
-                    onStatusChange={(snapshot) => handleMachineStatus(activeOp, snapshot)}
-                    onStreamUiFrame={(progress, streaming) =>
-                      handleStreamUiFrame(activeOp, progress, streaming)
-                    }
-                    sharedWarning={sharedProfileWarning}
-                  />
-                </div>
-              </div>
-              <MachineTerminalDock
-                consoleRef={machineConsoleRef}
-                binding={terminalBinding}
-                collapsed={terminalCollapsed}
-                height={terminalHeight}
-                onHeightChange={setTerminalHeight}
-              />
-            </section>
-          </div>
-        </>
+          <MachineTerminalDock
+            consoleRef={machineConsoleRef}
+            binding={terminalBinding}
+            collapsed={terminalCollapsed}
+            height={terminalHeight}
+            onHeightChange={setTerminalHeight}
+          />
+
+          <MachineBar
+            chip={machineChip}
+            streaming={Boolean(jobBinding?.streaming || machineStatus.streaming)}
+            paused={Boolean(jobBinding?.paused)}
+            canPause={Boolean(jobBinding?.canPause)}
+            pauseDisabled={!jobBinding || jobBinding.pauseDisabled}
+            stopDisabled={!jobBinding || jobBinding.stopDisabled}
+            canEmergencyStop={Boolean(jobBinding?.canEmergencyStop)}
+            emergencyStopDisabled={!jobBinding || jobBinding.emergencyStopDisabled}
+            jobLabel={selectedGcodeMeta?.name ?? null}
+            progressPercent={
+              machineStatus.streaming && machineStatus.progressTotal > 0
+                ? Math.min(
+                    100,
+                    Math.round((machineStatus.progressSent / machineStatus.progressTotal) * 100),
+                  )
+                : null
+            }
+            onPauseResume={() => jobBinding?.onPauseResume()}
+            onStop={() => jobBinding?.onStop()}
+            onEmergencyStop={() => jobBinding?.onEmergencyStop()}
+            onFocusRun={() => setWorkspaceMode("run")}
+          />
+        </div>
       ) : null}
 
       {appSettingsOpen ? (
@@ -1624,7 +1720,7 @@ function App() {
         unit={displayUnit}
         cursor={viewerCursor}
         zoom={project ? viewerZoom : 100}
-        appTab={project ? appTab : "prepare"}
+        workspaceMode={project ? workspaceMode : "path"}
         hasProject={project !== null}
         machineLine={machineFooterLine}
         message={

@@ -53,6 +53,7 @@ export function buildProjectSnapshot(input: ProjectSnapshotInput): LaserProjectV
       visibleLayerIds: [...input.visibleLayerIds],
       selectedLayerId: input.selectedLayerId,
       layerOpacities: input.layerOpacities,
+      layerColors: input.layerColors,
       exposureLayerId: exposureOp.layerId,
       displayUnit: input.displayUnit,
       gridStep: input.gridStep,

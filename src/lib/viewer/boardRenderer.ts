@@ -217,7 +217,14 @@ function getMaskCanvas(w: number, h: number): HTMLCanvasElement {
 /**
  * Composite PCB look: substrate → copper → translucent soldermask (with pad openings)
  * → drill knockout → solder paste → silkscreen → board edge.
+ *
+ * Uses the realistic PCB palette by default; per-layer custom colors override the
+ * matching role when the user has set them.
  */
+function roleColor(layers: BoardLayerScene[], fallback: string): string {
+  return layers.find((layer) => layer.customColor)?.customColor ?? fallback;
+}
+
 function drawComposite(
   ctx: CanvasRenderingContext2D,
   scene: BoardScene,
@@ -238,7 +245,7 @@ function drawComposite(
   for (const layer of roles.copper) {
     const paths = cache.byLayerId.get(layer.id);
     if (paths) {
-      fillLayer(ctx, paths, PALETTE.copper, layer.opacity);
+      fillLayer(ctx, paths, layer.customColor ?? PALETTE.copper, layer.opacity);
     }
   }
 
@@ -252,7 +259,7 @@ function drawComposite(
       mctx.setTransform(1, 0, 0, 1, 0, 0);
       mctx.clearRect(0, 0, w, h);
       applyBoardTransform(mctx, opts, dpr);
-      mctx.fillStyle = PALETTE.maskTint;
+      mctx.fillStyle = roleColor(roles.soldermask, PALETTE.maskTint);
       mctx.fillRect(0, 0, boardWidthPx, boardHeightPx);
       mctx.globalCompositeOperation = "destination-out";
       for (const layer of roles.soldermask) {
@@ -279,7 +286,7 @@ function drawComposite(
   for (const layer of roles.drill) {
     const paths = cache.byLayerId.get(layer.id);
     if (paths) {
-      fillLayer(ctx, paths, PALETTE.drill, 1);
+      fillLayer(ctx, paths, layer.customColor ?? PALETTE.drill, 1);
     }
   }
 
@@ -287,7 +294,7 @@ function drawComposite(
   for (const layer of roles.solderpaste) {
     const paths = cache.byLayerId.get(layer.id);
     if (paths) {
-      fillLayer(ctx, paths, PALETTE.paste, layer.opacity * 0.9);
+      fillLayer(ctx, paths, layer.customColor ?? PALETTE.paste, layer.opacity * 0.9);
     }
   }
 
@@ -295,12 +302,11 @@ function drawComposite(
   for (const layer of roles.silkscreen) {
     const paths = cache.byLayerId.get(layer.id);
     if (paths) {
-      fillLayer(ctx, paths, PALETTE.silk, layer.opacity);
+      fillLayer(ctx, paths, layer.customColor ?? PALETTE.silk, layer.opacity);
     }
   }
 
   // Board edge
-  ctx.strokeStyle = PALETTE.outline;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   for (const layer of roles.outline) {
@@ -308,6 +314,7 @@ function drawComposite(
     if (!paths) {
       continue;
     }
+    ctx.strokeStyle = layer.customColor ?? PALETTE.outline;
     for (const stroke of paths.strokes) {
       const widthBoard = strokeWidthBoardPx(stroke.width, scene.viewBox, boardWidthPx);
       ctx.lineWidth = Math.max(widthBoard, 1 / opts.totalScale);

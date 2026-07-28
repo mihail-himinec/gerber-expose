@@ -21,6 +21,23 @@ export function layerColor(layer: Layer): string {
   return TYPE_COLORS[layer.type ?? "unknown"] ?? TYPE_COLORS.unknown;
 }
 
+/** Resolve display color: custom override if set, otherwise the default type color. */
+export function resolveLayerColor(layer: Layer, overrides: Record<string, string> = {}): string {
+  return pickCustomLayerColor(layer.id, overrides) ?? layerColor(layer);
+}
+
+/** Valid user color override for a layer, or null when using the type default. */
+export function pickCustomLayerColor(
+  layerId: string,
+  overrides: Record<string, string> = {},
+): string | null {
+  const custom = overrides[layerId];
+  if (typeof custom === "string" && /^#[0-9a-fA-F]{6}$/.test(custom)) {
+    return custom.toLowerCase();
+  }
+  return null;
+}
+
 const KNOWN_LAYER_TYPES = new Set([
   "outline",
   "copper",

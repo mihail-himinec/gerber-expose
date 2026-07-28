@@ -140,7 +140,7 @@ interface MachinePanelProps {
   onStatusChange?: (snapshot: MachineStatusSnapshot) => void;
   /** Optional warning shown when both operations target the same profile. */
   sharedWarning?: string | null;
-  /** False when this operation tab is hidden — reduces polling and event load. */
+  /** False when machine UI should sleep — polling / line events off. Keep true while a project is open. */
   panelActive?: boolean;
   /** Shared bottom terminal canvas — owned by App center stage. */
   consoleRef: RefObject<MachineConsoleHandle | null>;
@@ -411,6 +411,7 @@ export function MachinePanel({
     runJob: async (_next: GcodeJob) => {},
     pauseResume: () => {},
     stop: () => {},
+    emergencyStop: () => {},
     sdStop: () => {},
     sdPauseResume: () => {},
   });
@@ -421,6 +422,9 @@ export function MachinePanel({
     },
     stop: () => {
       void handleStopJob();
+    },
+    emergencyStop: () => {
+      void handleEmergencyStop();
     },
     sdStop: () => {
       void handleSdStop();
@@ -447,11 +451,7 @@ export function MachinePanel({
   }, [panelActive, onTerminalBinding, machineDisabled]);
 
   useEffect(() => {
-    if (!panelActive) {
-      onJobBinding?.(null);
-      return;
-    }
-
+    // Keep job controls available in every workspace mode (viewer live island + machine bar).
     onJobBinding?.({
       streaming,
       paused,
@@ -459,16 +459,18 @@ export function MachinePanel({
       runDisabled: !connected || streaming || commandBusy || !canStream,
       pauseDisabled: !connected || !streaming,
       stopDisabled: !connected || !streaming || !driver.capabilities.abortStream,
+      canEmergencyStop: driver.capabilities.emergencyStop,
+      emergencyStopDisabled: !connected || !driver.capabilities.emergencyStop,
       runJob: (nextJob) => jobActionsRef.current.runJob(nextJob),
       onPauseResume: () => jobActionsRef.current.pauseResume(),
       onStop: () => jobActionsRef.current.stop(),
+      onEmergencyStop: () => jobActionsRef.current.emergencyStop(),
     });
 
     return () => {
       onJobBinding?.(null);
     };
   }, [
-    panelActive,
     onJobBinding,
     streaming,
     paused,
@@ -477,6 +479,7 @@ export function MachinePanel({
     canStream,
     driver.capabilities.pauseResume,
     driver.capabilities.abortStream,
+    driver.capabilities.emergencyStop,
   ]);
 
   useEffect(() => {

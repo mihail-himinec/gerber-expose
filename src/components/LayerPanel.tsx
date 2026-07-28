@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
-import { layerColor, layerTypeLabel } from "../lib/gerber/layerColors";
+import { layerColor, layerTypeLabel, resolveLayerColor } from "../lib/gerber/layerColors";
 import type { Layer } from "../lib/gerber/types";
 import { usePanelPref } from "../lib/ui/panelPrefs";
 import { useI18n } from "../i18n";
@@ -11,11 +11,14 @@ interface LayerPanelProps {
   selectedLayerId: string | null;
   exposureLayerId: string | null;
   layerOpacities: Record<string, number>;
+  layerColors: Record<string, string>;
   onToggleVisibility: (layerId: string) => void;
   onShowAll: () => void;
   onHideAll: () => void;
   onSelectLayer: (layerId: string) => void;
   onOpacityChange: (layerId: string, opacity: number) => void;
+  onColorChange: (layerId: string, color: string) => void;
+  onColorReset: (layerId: string) => void;
 }
 
 export function LayerPanel({
@@ -24,11 +27,14 @@ export function LayerPanel({
   selectedLayerId,
   exposureLayerId,
   layerOpacities,
+  layerColors,
   onToggleVisibility,
   onShowAll,
   onHideAll,
   onSelectLayer,
   onOpacityChange,
+  onColorChange,
+  onColorReset,
 }: LayerPanelProps) {
   const { t } = useI18n();
   const [open, setOpen] = usePanelPref("layersOpen");
@@ -44,7 +50,11 @@ export function LayerPanel({
       if (!(target instanceof Element)) {
         return;
       }
-      if (target.closest(".layer-row") || target.closest(".layer-row__opacity")) {
+      if (
+        target.closest(".layer-row") ||
+        target.closest(".layer-row__opacity") ||
+        target.closest(".layer-row__swatch")
+      ) {
         return;
       }
       setSettingsLayerId(null);
@@ -155,7 +165,9 @@ export function LayerPanel({
                     visible={visibleLayerIds.has(layer.id)}
                     selected={selectedLayerId === layer.id}
                     exposure={exposureLayerId === layer.id}
-                    color={layerColor(layer)}
+                    color={resolveLayerColor(layer, layerColors)}
+                    defaultColor={layerColor(layer)}
+                    colorCustom={Boolean(layerColors[layer.id])}
                     opacity={layerOpacities[layer.id] ?? 100}
                     settingsOpen={settingsLayerId === layer.id}
                     onToggleVisibility={() => onToggleVisibility(layer.id)}
@@ -164,6 +176,8 @@ export function LayerPanel({
                       setSettingsLayerId((current) => (current === layer.id ? null : layer.id))
                     }
                     onOpacityChange={(opacity) => onOpacityChange(layer.id, opacity)}
+                    onColorChange={(color) => onColorChange(layer.id, color)}
+                    onColorReset={() => onColorReset(layer.id)}
                   />
                 ))}
               </div>
@@ -181,24 +195,32 @@ function LayerRow({
   selected,
   exposure,
   color,
+  defaultColor,
+  colorCustom,
   opacity,
   settingsOpen,
   onToggleVisibility,
   onSelect,
   onToggleSettings,
   onOpacityChange,
+  onColorChange,
+  onColorReset,
 }: {
   layer: Layer;
   visible: boolean;
   selected: boolean;
   exposure: boolean;
   color: string;
+  defaultColor: string;
+  colorCustom: boolean;
   opacity: number;
   settingsOpen: boolean;
   onToggleVisibility: () => void;
   onSelect: () => void;
   onToggleSettings: () => void;
   onOpacityChange: (opacity: number) => void;
+  onColorChange: (color: string) => void;
+  onColorReset: () => void;
 }) {
   const { t } = useI18n();
 
@@ -240,7 +262,21 @@ function LayerRow({
           {visible ? <IconEye /> : <IconEyeOff muted />}
         </button>
 
-        <span className="layer-row__swatch" style={{ backgroundColor: color }} aria-hidden />
+        <label
+          className={`layer-row__swatch${colorCustom ? " layer-row__swatch--custom" : ""}`}
+          style={{ backgroundColor: color }}
+          title={t("layers.layerColor")}
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <input
+            type="color"
+            className="layer-row__swatch-input"
+            value={color}
+            aria-label={t("layers.layerColorFor", { filename: layer.filename })}
+            onChange={(event) => onColorChange(event.target.value)}
+          />
+        </label>
 
         <div className="layer-row__meta">
           <div className="layer-row__type">
@@ -259,8 +295,8 @@ function LayerRow({
             event.stopPropagation();
             onToggleSettings();
           }}
-          title={t("layers.layerOpacity")}
-          aria-label={t("layers.layerOpacity")}
+          title={t("layers.layerSettings")}
+          aria-label={t("layers.layerSettings")}
           aria-expanded={settingsOpen}
         >
           <IconSettings />
@@ -273,6 +309,19 @@ function LayerRow({
           onClick={(event) => event.stopPropagation()}
           onPointerDown={(event) => event.stopPropagation()}
         >
+          <label
+            className="layer-row__color"
+            style={{ backgroundColor: color }}
+            title={t("layers.layerColor")}
+          >
+            <input
+              type="color"
+              className="layer-row__swatch-input"
+              value={color}
+              aria-label={t("layers.layerColorFor", { filename: layer.filename })}
+              onChange={(event) => onColorChange(event.target.value)}
+            />
+          </label>
           <input
             type="range"
             className="layer-row__slider"
@@ -284,6 +333,19 @@ function LayerRow({
             onChange={(event) => onOpacityChange(Number(event.target.value))}
           />
           <span className="layer-row__opacity-value">{opacity}%</span>
+          {colorCustom ? (
+            <button
+              type="button"
+              className="layer-row__color-reset"
+              title={t("layers.resetColor")}
+              aria-label={t("layers.resetColor")}
+              onClick={onColorReset}
+              style={{ "--layer-default-color": defaultColor } as CSSProperties}
+            >
+              <span className="layer-row__color-reset-swatch" aria-hidden />
+              {t("layers.reset")}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

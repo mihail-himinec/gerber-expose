@@ -109,6 +109,13 @@ export function restoredSessionFromProject(
     }
   }
 
+  const layerColors: Record<string, string> = {};
+  for (const [layerId, color] of Object.entries(project.ui.layerColors ?? {})) {
+    if (layerIds.has(layerId) && typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)) {
+      layerColors[layerId] = color.toLowerCase();
+    }
+  }
+
   // Legacy single-op files: fold the top-level exposure/gcode into the exposure op.
   const legacyExposure: SavedOperationState = {
     settings: project.exposure,
@@ -125,6 +132,7 @@ export function restoredSessionFromProject(
     visibleLayerIds,
     selectedLayerId: pickExistingLayerId(layerIds, project.ui.selectedLayerId),
     layerOpacities,
+    layerColors,
     displayUnit: project.ui.displayUnit,
     gridStep: project.ui.gridStep,
     gridStyle: project.ui.gridStyle ?? DEFAULT_GRID_STYLE,

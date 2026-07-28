@@ -1,6 +1,6 @@
 import type { GerberProject, Layer } from "../gerber/types";
 import { isLayerVisibleForView } from "../gerber/composeBoard";
-import { layerColor } from "../gerber/layerColors";
+import { pickCustomLayerColor, resolveLayerColor } from "../gerber/layerColors";
 import type { BoardViewMode } from "./viewMode";
 import type { FlattenedLayer } from "../layer";
 
@@ -10,8 +10,10 @@ export interface BoardLayerScene {
   id: string;
   type: string | null;
   side: LayerSide;
-  /** Per-layer inspection color (used in "layers" view mode). */
+  /** Resolved display color (custom override or type default). */
   color: string;
+  /** User override; when set, composite top/bottom view uses it instead of the PCB palette. */
+  customColor: string | null;
   opacity: number;
   flattened: FlattenedLayer;
 }
@@ -35,6 +37,7 @@ export function buildBoardScene(
   viewMode: BoardViewMode,
   visibleLayerIds: Set<string>,
   layerOpacities: Record<string, number> = {},
+  layerColors: Record<string, string> = {},
 ): BoardScene {
   const { viewBox, readResult, flattenedLayersById } = project;
 
@@ -51,7 +54,8 @@ export function buildBoardScene(
       id: layer.id,
       type: layer.type,
       side: layer.side,
-      color: layerColor(layer),
+      color: resolveLayerColor(layer, layerColors),
+      customColor: pickCustomLayerColor(layer.id, layerColors),
       opacity: (layerOpacities[layer.id] ?? 100) / 100,
       flattened,
     });

@@ -35,9 +35,6 @@ export interface Messages {
     gridStylePlus: string;
     unit: string;
     unitPicker: string;
-    machineChip: string;
-    machineChipOpen: string;
-    machineChipOpenPrepare: string;
     appSettings: string;
     settingsMenu: string;
   };
@@ -111,15 +108,20 @@ export interface Messages {
     resizeHeight: string;
     showLayers: string;
     hideLayers: string;
+    showJobs: string;
+    hideJobs: string;
     showProperties: string;
     hideProperties: string;
+    showMachine: string;
+    hideMachine: string;
     showTerminal: string;
     hideTerminal: string;
     layout: string;
   };
   tabs: {
-    prepare: string;
-    machine: string;
+    board: string;
+    path: string;
+    run: string;
     switcher: string;
   };
   viewMode: {
@@ -132,6 +134,11 @@ export interface Messages {
     showAll: string;
     hideAll: string;
     layerOpacity: string;
+    layerColor: string;
+    layerColorFor: string;
+    layerSettings: string;
+    resetColor: string;
+    reset: string;
     showLayer: string;
     hideLayer: string;
     layerOpacityFor: string;
@@ -268,6 +275,10 @@ export interface Messages {
     simDurationHintDrill: string;
     simMinimapShow: string;
     simMinimapHide: string;
+    liveToolbar: string;
+    liveDurationHint: string;
+    liveEmergencyStop: string;
+    boardModeHint: string;
   };
   traceOffset: {
     chamferBridge: string;
@@ -315,6 +326,7 @@ export interface Messages {
     setZero: string;
     goToZero: string;
     emergencyStop: string;
+    barLabel: string;
     sectionPositioning: string;
     frame: string;
     streaming: string;

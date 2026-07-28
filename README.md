@@ -16,7 +16,7 @@ Gerber viewer + photoresist exposure CAM + GRBL sender for laser/CNC controllers
 - Operations: laser expose (engrave / clear / isolation), mill drill, mill outline
 - Machine profiles: GRBL over USB or network; jog, home, zero, frame, stream, pause/stop
 - FluidNC: SD jobs, config file edit/upload (when controller supports it)
-- UI: EN / RU, prepare + machine tabs, resizable panels
+- UI: EN / RU, Board / Path / Run workspace modes, persistent machine bar, resizable panels
 
 ## What is not ready yet
 

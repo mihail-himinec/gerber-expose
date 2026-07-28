@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
 import {
   JOG_FEED_DEFAULT,
@@ -33,15 +33,6 @@ function formatZStep(mm: number): string {
   return `${mm > 0 ? "+" : "−"}${body}`;
 }
 
-/** SVG dial geometry (viewBox units). */
-const CX = 50;
-const CY = 41;
-const RX = 48;
-const RY = 39;
-const INNER_R = 13.5;
-/** Half-gap between segments, degrees. */
-const SEG_GAP = 0.9;
-
 interface MachineJogPadProps {
   disabled?: boolean;
   /** When false, center is a non-interactive hub instead of Home. */
@@ -53,13 +44,13 @@ interface MachineJogPadProps {
   onJogError?: (err: unknown) => void;
 }
 
-interface JogSegment {
+interface JogCell {
   id: string;
   dx: number;
   dy: number;
-  /** Center angle in SVG degrees (0 = +X / right, 90 = +Y / down). */
-  angle: number;
   kind: "cardinal" | "diag";
+  /** CSS grid area name. */
+  area: string;
   labelKey:
     | "jogYPlus"
     | "jogYMinus"
@@ -70,58 +61,26 @@ interface JogSegment {
     | "jogDiagSE"
     | "jogDiagSW";
   short?: string;
+  /** Arrow rotation in degrees (0 = up). */
+  arrowDeg: number;
 }
 
-const SEGMENTS: JogSegment[] = [
-  { id: "yp", dx: 0, dy: 1, angle: -90, kind: "cardinal", labelKey: "jogYPlus", short: "Y+" },
-  { id: "ne", dx: 1, dy: 1, angle: -45, kind: "diag", labelKey: "jogDiagNE" },
-  { id: "xp", dx: 1, dy: 0, angle: 0, kind: "cardinal", labelKey: "jogXPlus", short: "X+" },
-  { id: "se", dx: 1, dy: -1, angle: 45, kind: "diag", labelKey: "jogDiagSE" },
-  { id: "ym", dx: 0, dy: -1, angle: 90, kind: "cardinal", labelKey: "jogYMinus", short: "Y−" },
-  { id: "sw", dx: -1, dy: -1, angle: 135, kind: "diag", labelKey: "jogDiagSW" },
-  { id: "xm", dx: -1, dy: 0, angle: 180, kind: "cardinal", labelKey: "jogXMinus", short: "X−" },
-  { id: "nw", dx: -1, dy: 1, angle: 225, kind: "diag", labelKey: "jogDiagNW" },
+/** Square 3×3 stick: diagonals in corners, cardinals on edges. */
+const JOG_CELLS: JogCell[] = [
+  { id: "nw", dx: -1, dy: 1, kind: "diag", area: "nw", labelKey: "jogDiagNW", arrowDeg: -45 },
+  { id: "yp", dx: 0, dy: 1, kind: "cardinal", area: "n", labelKey: "jogYPlus", short: "Y+", arrowDeg: 0 },
+  { id: "ne", dx: 1, dy: 1, kind: "diag", area: "ne", labelKey: "jogDiagNE", arrowDeg: 45 },
+  { id: "xm", dx: -1, dy: 0, kind: "cardinal", area: "w", labelKey: "jogXMinus", short: "X−", arrowDeg: -90 },
+  { id: "xp", dx: 1, dy: 0, kind: "cardinal", area: "e", labelKey: "jogXPlus", short: "X+", arrowDeg: 90 },
+  { id: "sw", dx: -1, dy: -1, kind: "diag", area: "sw", labelKey: "jogDiagSW", arrowDeg: -135 },
+  { id: "ym", dx: 0, dy: -1, kind: "cardinal", area: "s", labelKey: "jogYMinus", short: "Y−", arrowDeg: 180 },
+  { id: "se", dx: 1, dy: -1, kind: "diag", area: "se", labelKey: "jogDiagSE", arrowDeg: 135 },
 ];
-
-function degToRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
-function ellipsePoint(rx: number, ry: number, deg: number): [number, number] {
-  const rad = degToRad(deg);
-  return [CX + rx * Math.cos(rad), CY + ry * Math.sin(rad)];
-}
-
-/** Donut wedge: elliptical outer rim, circular inner hole. */
-function wedgePath(a0: number, a1: number): string {
-  const [ox0, oy0] = ellipsePoint(RX, RY, a0);
-  const [ox1, oy1] = ellipsePoint(RX, RY, a1);
-  const [ix0, iy0] = ellipsePoint(INNER_R, INNER_R, a0);
-  const [ix1, iy1] = ellipsePoint(INNER_R, INNER_R, a1);
-  const sweep = ((a1 - a0) % 360 + 360) % 360;
-  const large = sweep > 180 ? 1 : 0;
-  return [
-    `M ${ix0.toFixed(2)} ${iy0.toFixed(2)}`,
-    `L ${ox0.toFixed(2)} ${oy0.toFixed(2)}`,
-    `A ${RX} ${RY} 0 ${large} 1 ${ox1.toFixed(2)} ${oy1.toFixed(2)}`,
-    `L ${ix1.toFixed(2)} ${iy1.toFixed(2)}`,
-    `A ${INNER_R} ${INNER_R} 0 ${large} 0 ${ix0.toFixed(2)} ${iy0.toFixed(2)}`,
-    "Z",
-  ].join(" ");
-}
-
-function labelPoint(deg: number, radius: number): [number, number] {
-  return ellipsePoint(radius, radius * (RY / RX), deg);
-}
 
 function unitDirection(dx: number, dy: number, dz: number): { dx: number; dy: number; dz: number } {
   const scale = Math.hypot(dx, dy, dz) || 1;
   return { dx: dx / scale, dy: dy / scale, dz: dz / scale };
 }
-
-/** Text sits closer to home; arrow further out — same wedge, no overlap. */
-const LABEL_TEXT_R = INNER_R + 8.5;
-const LABEL_ARROW_R = INNER_R + 15.5;
 
 const HOME_ICON = (
   <svg className="machine-jog__home-icon" viewBox="0 0 20 20" width="15" height="15" aria-hidden>
@@ -135,6 +94,21 @@ const HOME_ICON = (
     />
   </svg>
 );
+
+function JogArrow({ deg }: { deg: number }) {
+  return (
+    <svg
+      className="machine-jog__cell-arrow"
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      aria-hidden
+      style={{ transform: `rotate(${deg}deg)` }}
+    >
+      <path d="M6 1.5 10 8.5H2Z" fill="currentColor" />
+    </svg>
+  );
+}
 
 export function MachineJogPad({
   disabled = false,
@@ -170,18 +144,6 @@ export function MachineJogPad({
   onJogCompleteRef.current = onJogComplete;
   onJogErrorRef.current = onJogError;
 
-  const segmentPaths = useMemo(
-    () =>
-      SEGMENTS.map((seg) => {
-        const a0 = seg.angle - 22.5 + SEG_GAP;
-        const a1 = seg.angle + 22.5 - SEG_GAP;
-        const [tx, ty] = labelPoint(seg.angle, LABEL_TEXT_R);
-        const [ax, ay] = labelPoint(seg.angle, LABEL_ARROW_R);
-        return { seg, d: wedgePath(a0, a1), tx, ty, ax, ay };
-      }),
-    [],
-  );
-
   const clearHoldDelay = useCallback(() => {
     if (holdDelayRef.current !== null) {
       window.clearTimeout(holdDelayRef.current);
@@ -209,7 +171,6 @@ export function MachineJogPad({
       return;
     }
     const shouldCancel = repeatingRef.current;
-    // Invalidate any in-flight sends before/while cancel runs.
     sessionRef.current += 1;
     activeJogRef.current = null;
     repeatingRef.current = false;
@@ -217,12 +178,10 @@ export function MachineJogPad({
     clearHoldDelay();
 
     if (shouldCancel) {
-      // Realtime 0x85 — fire immediately, do not await UI/status refresh.
       void onJogCancelRef.current().catch(() => {
         // ignore cancel errors when already idle
       });
     }
-    // Defer status poll so cancel is not blocked behind React work.
     window.setTimeout(() => {
       onJogCompleteRef.current?.();
     }, 0);
@@ -238,7 +197,6 @@ export function MachineJogPad({
     const dir = unitDirection(axis.dx, axis.dy, axis.dz);
 
     void (async () => {
-      // Drop the discrete step jog, then one long move until release cancels.
       try {
         await onJogCancelRef.current();
       } catch {
@@ -369,70 +327,45 @@ export function MachineJogPad({
       </div>
 
       <div className="machine-jog__layout">
-        <div className="machine-jog__pad" aria-label={t("machine.jogTitle")}>
-          <svg className="machine-jog__dial" viewBox="0 0 100 82" aria-hidden={false}>
-            <ellipse
-              className="machine-jog__dial-shell"
-              cx={CX}
-              cy={CY}
-              rx={RX}
-              ry={RY}
-            />
-            {segmentPaths.map(({ seg, d, tx, ty, ax, ay }) => {
-              const label = t(`machine.${seg.labelKey}`);
-              return (
-                <g key={seg.id} className={`machine-jog__seg machine-jog__seg--${seg.kind}`}>
-                  <path
-                    className="machine-jog__seg-hit"
-                    d={d}
-                    role="button"
-                    tabIndex={disabled ? -1 : 0}
-                    aria-label={label}
-                    aria-disabled={disabled || undefined}
-                    {...bindJog(seg.dx, seg.dy, 0)}
-                    onKeyDown={(event) => {
-                      if (disabled) {
-                        return;
-                      }
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        startJog(seg.dx, seg.dy, 0);
-                      }
-                    }}
-                    onKeyUp={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        stopJog();
-                      }
-                    }}
-                  />
-                  <g className="machine-jog__seg-label" pointerEvents="none">
-                    <path
-                      className="machine-jog__seg-tri"
-                      d={seg.kind === "diag" ? "M0 -3.4 2.9 2.3H-2.9Z" : "M0 -2.5 2.1 1.6H-2.1Z"}
-                      transform={`translate(${ax} ${ay}) rotate(${seg.angle + 90})`}
-                    />
-                    {seg.short ? (
-                      <text
-                        className="machine-jog__seg-text"
-                        x={tx}
-                        y={ty}
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                      >
-                        {seg.short}
-                      </text>
-                    ) : null}
-                  </g>
-                </g>
-              );
-            })}
-            <circle className="machine-jog__dial-inner" cx={CX} cy={CY} r={INNER_R} />
-          </svg>
+        <div className="machine-jog__pad" role="group" aria-label={t("machine.jogTitle")}>
+          {JOG_CELLS.map((cell) => {
+            const label = t(`machine.${cell.labelKey}`);
+            return (
+              <button
+                key={cell.id}
+                type="button"
+                className={`machine-jog__cell machine-jog__cell--${cell.kind} machine-jog__cell--${cell.area}`}
+                style={{ gridArea: cell.area }}
+                disabled={disabled}
+                aria-label={label}
+                title={label}
+                {...bindJog(cell.dx, cell.dy, 0)}
+                onKeyDown={(event) => {
+                  if (disabled) {
+                    return;
+                  }
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    startJog(cell.dx, cell.dy, 0);
+                  }
+                }}
+                onKeyUp={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    stopJog();
+                  }
+                }}
+              >
+                <JogArrow deg={cell.arrowDeg} />
+                {cell.short ? <span className="machine-jog__cell-label">{cell.short}</span> : null}
+              </button>
+            );
+          })}
 
           {homeEnabled && onHome ? (
             <button
               type="button"
-              className="machine-jog__home"
+              className="machine-jog__cell machine-jog__cell--home"
+              style={{ gridArea: "c" }}
               disabled={disabled}
               aria-label={t("machine.home")}
               title={t("machine.home")}
@@ -444,7 +377,7 @@ export function MachineJogPad({
               <span>{t("machine.jogHomeShort")}</span>
             </button>
           ) : (
-            <span className="machine-jog__hub" aria-hidden />
+            <span className="machine-jog__cell machine-jog__cell--hub" style={{ gridArea: "c" }} aria-hidden />
           )}
         </div>
 

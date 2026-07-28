@@ -82,22 +82,22 @@ export function ResizablePanel({
       aria-label={title}
       aria-hidden={collapsed}
     >
-      {!collapsed ? (
-        <>
-          <div className="dock-panel__body">{children}</div>
-          <div
-            className={`dock-resize-handle dock-resize-handle--${side}`}
-            onPointerDown={startResize}
-            title={t("panels.resize")}
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t("panels.resizeWidth", { title })}
-          />
-        </>
-      ) : (
+      <div className="dock-panel__body" hidden={collapsed}>
+        {children}
+      </div>
+      {collapsed ? (
         <div className="dock-panel__collapsed">
           <span className="dock-panel__collapsed-label">{title}</span>
         </div>
+      ) : (
+        <div
+          className={`dock-resize-handle dock-resize-handle--${side}`}
+          onPointerDown={startResize}
+          title={t("panels.resize")}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t("panels.resizeWidth", { title })}
+        />
       )}
     </aside>
   );

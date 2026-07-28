@@ -19,9 +19,12 @@ export interface MachineJobBinding {
   runDisabled: boolean;
   pauseDisabled: boolean;
   stopDisabled: boolean;
+  canEmergencyStop: boolean;
+  emergencyStopDisabled: boolean;
   runJob: (job: GcodeJob) => Promise<void>;
   onPauseResume: () => void;
   onStop: () => void;
+  onEmergencyStop: () => void;
 }
 
 export interface MachineSdBinding {

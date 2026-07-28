@@ -2,7 +2,8 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "gerber-expose.panel-prefs";
 
-export type AppTabPref = "prepare" | "machine";
+/** Workspace modes around a shared board viewer (replaces prepare/machine tabs). */
+export type WorkspaceMode = "board" | "path" | "run";
 
 export type PanelPrefs = {
   layersOpen: boolean;
@@ -11,7 +12,7 @@ export type PanelPrefs = {
   leftPanelCollapsed: boolean;
   rightPanelCollapsed: boolean;
   terminalCollapsed: boolean;
-  appTab: AppTabPref;
+  workspaceMode: WorkspaceMode;
 };
 
 const DEFAULTS: PanelPrefs = {
@@ -21,11 +22,21 @@ const DEFAULTS: PanelPrefs = {
   leftPanelCollapsed: false,
   rightPanelCollapsed: false,
   terminalCollapsed: true,
-  appTab: "prepare",
+  workspaceMode: "path",
 };
 
-function coerceAppTab(value: unknown): AppTabPref {
-  return value === "machine" ? "machine" : "prepare";
+function coerceWorkspaceMode(value: unknown): WorkspaceMode {
+  if (value === "board" || value === "path" || value === "run") {
+    return value;
+  }
+  // Migrate legacy prepare/machine tab prefs.
+  if (value === "machine") {
+    return "run";
+  }
+  if (value === "prepare") {
+    return "path";
+  }
+  return DEFAULTS.workspaceMode;
 }
 
 let prefs: PanelPrefs = readStored();
@@ -40,7 +51,7 @@ function readStored(): PanelPrefs {
     if (!raw) {
       return { ...DEFAULTS };
     }
-    const parsed = JSON.parse(raw) as Partial<PanelPrefs>;
+    const parsed = JSON.parse(raw) as Partial<PanelPrefs> & { appTab?: unknown };
     return {
       layersOpen: typeof parsed.layersOpen === "boolean" ? parsed.layersOpen : DEFAULTS.layersOpen,
       camToolOpen: typeof parsed.camToolOpen === "boolean" ? parsed.camToolOpen : DEFAULTS.camToolOpen,
@@ -58,7 +69,7 @@ function readStored(): PanelPrefs {
         typeof parsed.terminalCollapsed === "boolean"
           ? parsed.terminalCollapsed
           : DEFAULTS.terminalCollapsed,
-      appTab: coerceAppTab(parsed.appTab),
+      workspaceMode: coerceWorkspaceMode(parsed.workspaceMode ?? parsed.appTab),
     };
   } catch {
     return { ...DEFAULTS };

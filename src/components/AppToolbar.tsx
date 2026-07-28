@@ -10,12 +10,13 @@ import type { Locale } from "../i18n";
 import type { SampleProject } from "../lib/gerber/loadSamples";
 import type { RecentProjectMeta } from "../lib/project/recentProjects";
 import { buildSampleMenuItem } from "../lib/gerber/sampleMenu";
+import type { WorkspaceMode } from "../lib/ui/panelPrefs";
 import type { MenuItem } from "./ui/Menu";
 import { useI18n } from "../i18n";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
 
-export type AppTab = "prepare" | "machine";
+export type { WorkspaceMode };
 
 export type MachineChipTone = "offline" | "idle" | "run" | "alarm";
 
@@ -27,6 +28,8 @@ export interface MachineStatusChip {
   detail: string | null;
 }
 
+const WORKSPACE_MODES: WorkspaceMode[] = ["board", "path", "run"];
+
 interface AppToolbarProps {
   loading: boolean;
   hasProject: boolean;
@@ -35,10 +38,8 @@ interface AppToolbarProps {
   gridStep: number;
   gridStyle: GridStyle;
   displayUnit: DisplayUnit;
-  appTab?: AppTab;
-  onAppTabChange?: (tab: AppTab) => void;
-  machineChip?: MachineStatusChip | null;
-  onMachineChipClick?: () => void;
+  workspaceMode?: WorkspaceMode;
+  onWorkspaceModeChange?: (mode: WorkspaceMode) => void;
   onOpen: () => void;
   onGoHome: () => void;
   onLoadSample: (sampleId: string) => void;
@@ -68,10 +69,8 @@ export function AppToolbar({
   gridStep,
   gridStyle,
   displayUnit,
-  appTab = "prepare",
-  onAppTabChange,
-  machineChip = null,
-  onMachineChipClick,
+  workspaceMode = "path",
+  onWorkspaceModeChange,
   onOpen,
   onGoHome,
   onLoadSample,
@@ -93,6 +92,7 @@ export function AppToolbar({
 }: AppToolbarProps) {
   const { t, locale, setLocale } = useI18n();
   const unitSuffix = unitLabel(displayUnit);
+  const showGridTools = workspaceMode !== "run";
 
   const recentMenuItem: MenuItem =
     recentProjects.length === 0
@@ -120,29 +120,6 @@ export function AppToolbar({
           <span className="brand-mark" aria-hidden>G</span>
           <span className="toolbar-brand__title">Gerber Expose</span>
         </button>
-
-        {hasProject && onAppTabChange ? (
-          <div className="toolbar-app-tabs" role="tablist" aria-label={t("tabs.switcher")}>
-            <button
-              type="button"
-              role="tab"
-              className={`toolbar-app-tab${appTab === "prepare" ? " toolbar-app-tab--active" : ""}`}
-              aria-selected={appTab === "prepare"}
-              onClick={() => onAppTabChange("prepare")}
-            >
-              {t("tabs.prepare")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className={`toolbar-app-tab${appTab === "machine" ? " toolbar-app-tab--active" : ""}`}
-              aria-selected={appTab === "machine"}
-              onClick={() => onAppTabChange("machine")}
-            >
-              {t("tabs.machine")}
-            </button>
-          </div>
-        ) : null}
 
         {!useNativeFileMenu ? (
           <div className="toolbar-left__actions">
@@ -185,33 +162,27 @@ export function AppToolbar({
         ) : null}
       </div>
 
-      {hasProject && machineChip ? (
+      {hasProject && onWorkspaceModeChange ? (
         <div className="toolbar-center">
-          <button
-            type="button"
-            className={`toolbar-machine-chip toolbar-machine-chip--${machineChip.tone}`}
-            onClick={onMachineChipClick}
-            title={
-              appTab === "machine" ? t("toolbar.machineChipOpenPrepare") : t("toolbar.machineChipOpen")
-            }
-            aria-label={t("toolbar.machineChip")}
-          >
-            <span className="toolbar-machine-chip__dot" aria-hidden />
-            <span className="toolbar-machine-chip__text">
-              <span className="toolbar-machine-chip__primary">{machineChip.primary}</span>
-              {machineChip.secondary ? (
-                <span className="toolbar-machine-chip__secondary">{machineChip.secondary}</span>
-              ) : null}
-              {machineChip.detail ? (
-                <span className="toolbar-machine-chip__detail">{machineChip.detail}</span>
-              ) : null}
-            </span>
-          </button>
+          <div className="toolbar-app-tabs" role="tablist" aria-label={t("tabs.switcher")}>
+            {WORKSPACE_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                className={`toolbar-app-tab${workspaceMode === mode ? " toolbar-app-tab--active" : ""}`}
+                aria-selected={workspaceMode === mode}
+                onClick={() => onWorkspaceModeChange(mode)}
+              >
+                {t(`tabs.${mode}`)}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
 
       <div className="toolbar-right">
-        {appTab !== "machine" ? (
+        {showGridTools ? (
           <>
             <div className="toolbar-grid-group" role="group" aria-label={t("toolbar.gridStyle")}>
               {GRID_STYLES.map((style) => (
@@ -282,12 +253,13 @@ export function AppToolbar({
         {!useNativeFileMenu && onOpenAppSettings ? (
           <button
             type="button"
-            className="toolbar-text-btn"
+            className="toolbar-icon-btn"
             onClick={onOpenAppSettings}
             disabled={loading}
             title={t("toolbar.appSettings")}
+            aria-label={t("toolbar.appSettings")}
           >
-            {t("toolbar.settingsMenu")}
+            <IconSettings />
           </button>
         ) : null}
 
@@ -295,25 +267,41 @@ export function AppToolbar({
           <>
             <div className="toolbar-divider" aria-hidden />
             <div className="toolbar-panel-toggles" role="group" aria-label={t("panels.layout")}>
-              {appTab === "prepare" && onLeftPanelToggle ? (
+              {onLeftPanelToggle ? (
                 <ToolbarPanelToggle
                   active={!leftPanelCollapsed}
-                  label={leftPanelCollapsed ? t("panels.showLayers") : t("panels.hideLayers")}
+                  label={
+                    leftPanelCollapsed
+                      ? workspaceMode === "run"
+                        ? t("panels.showJobs")
+                        : t("panels.showLayers")
+                      : workspaceMode === "run"
+                        ? t("panels.hideJobs")
+                        : t("panels.hideLayers")
+                  }
                   onClick={onLeftPanelToggle}
                 >
                   <IconLayoutSidebarLeft />
                 </ToolbarPanelToggle>
               ) : null}
-              {appTab === "prepare" && onRightPanelToggle ? (
+              {onRightPanelToggle ? (
                 <ToolbarPanelToggle
                   active={!rightPanelCollapsed}
-                  label={rightPanelCollapsed ? t("panels.showProperties") : t("panels.hideProperties")}
+                  label={
+                    rightPanelCollapsed
+                      ? workspaceMode === "run"
+                        ? t("panels.showMachine")
+                        : t("panels.showProperties")
+                      : workspaceMode === "run"
+                        ? t("panels.hideMachine")
+                        : t("panels.hideProperties")
+                  }
                   onClick={onRightPanelToggle}
                 >
                   <IconLayoutSidebarRight />
                 </ToolbarPanelToggle>
               ) : null}
-              {appTab === "machine" && onTerminalToggle ? (
+              {onTerminalToggle ? (
                 <ToolbarPanelToggle
                   active={!terminalCollapsed}
                   label={terminalCollapsed ? t("panels.showTerminal") : t("panels.hideTerminal")}
@@ -344,6 +332,15 @@ function IconSave() {
       <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
       <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
       <path d="M7 3v4a1 1 0 0 0 1 1h7" />
+    </svg>
+  );
+}
+
+function IconSettings() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   );
 }
@@ -400,7 +397,6 @@ function ToolbarPanelToggle({
   );
 }
 
-/** VS Code / Cursor layout icons — shape is fixed; only the toolbar button highlight changes. */
 function IconLayoutSidebarLeft() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>

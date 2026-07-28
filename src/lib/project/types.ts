@@ -41,6 +41,7 @@ export interface LaserProjectV1 {
     visibleLayerIds: string[];
     selectedLayerId: string | null;
     layerOpacities: Record<string, number>;
+    layerColors?: Record<string, string>;
     exposureLayerId: string | null;
     displayUnit: DisplayUnit;
     gridStep: number;
@@ -75,6 +76,7 @@ export interface ProjectSnapshotInput {
   visibleLayerIds: Set<string>;
   selectedLayerId: string | null;
   layerOpacities: Record<string, number>;
+  layerColors: Record<string, string>;
   displayUnit: DisplayUnit;
   gridStep: number;
   gridStyle: GridStyle;
@@ -89,6 +91,7 @@ export interface RestoredSessionUi {
   visibleLayerIds: Set<string>;
   selectedLayerId: string | null;
   layerOpacities: Record<string, number>;
+  layerColors: Record<string, string>;
   displayUnit: DisplayUnit;
   gridStep: number;
   gridStyle: GridStyle;

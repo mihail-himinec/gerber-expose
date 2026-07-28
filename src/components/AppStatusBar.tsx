@@ -1,6 +1,6 @@
 import { formatCoord, type DisplayUnit, unitLabel } from "../lib/viewer/units";
+import type { WorkspaceMode } from "../lib/ui/panelPrefs";
 import { useI18n } from "../i18n";
-import type { AppTab } from "./AppToolbar";
 
 interface AppStatusBarProps {
   unit: DisplayUnit;
@@ -8,7 +8,7 @@ interface AppStatusBarProps {
   zoom: number;
   message: string;
   machineLine?: string | null;
-  appTab?: AppTab;
+  workspaceMode?: WorkspaceMode;
   hasProject?: boolean;
 }
 
@@ -18,15 +18,15 @@ export function AppStatusBar({
   zoom,
   message,
   machineLine = null,
-  appTab = "prepare",
+  workspaceMode = "path",
   hasProject = false,
 }: AppStatusBarProps) {
   const { t } = useI18n();
   const suffix = unitLabel(unit);
-  const showViewerStats = hasProject && appTab === "prepare";
+  const showViewerStats = hasProject;
 
   return (
-    <footer className={`app-statusbar app-statusbar--${appTab}`}>
+    <footer className={`app-statusbar app-statusbar--${workspaceMode}`}>
       <span className="app-statusbar-coords">
         {showViewerStats ? (
           <>
@@ -36,7 +36,7 @@ export function AppStatusBar({
         ) : machineLine ? (
           <span className="app-statusbar-machine app-statusbar-machine--lead">{machineLine}</span>
         ) : (
-          t(`tabs.${appTab}`)
+          t(`tabs.${workspaceMode}`)
         )}
       </span>
       <span className="app-statusbar-message">{message}</span>
