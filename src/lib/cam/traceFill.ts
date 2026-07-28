@@ -206,7 +206,7 @@ function contourOffsets(halfInset: number, pitch: number): number[] {
   return offsets;
 }
 
-function buildCorridor(centerline: Point[], width: number, closed: boolean): Point[] | null {
+export function buildTraceCorridor(centerline: Point[], width: number, closed: boolean): Point[] | null {
   const loop = closed ? [...centerline, centerline[0]] : centerline;
   const corridors = bufferOpenPolyline(loop, Math.max(width / 2, 0.005));
   if (corridors.length === 0) {
@@ -214,6 +214,22 @@ function buildCorridor(centerline: Point[], width: number, closed: boolean): Poi
   }
   return corridors.reduce((best, candidate) =>
     candidate.length > best.length ? candidate : best,
+  );
+}
+
+/**
+ * Full stroke footprint — outer boundary AND the interior void of ring-shaped
+ * closed strokes (O/P/e letters, annular marks). buildTraceCorridor keeps only
+ * the longest contour and would fill the counter solid.
+ */
+export function buildTraceCorridorContours(
+  centerline: Point[],
+  width: number,
+  closed: boolean,
+): Point[][] {
+  const loop = closed ? [...centerline, centerline[0]] : centerline;
+  return bufferOpenPolyline(loop, Math.max(width / 2, 0.005)).filter(
+    (contour) => contour.length >= 3,
   );
 }
 
@@ -317,7 +333,7 @@ export function generateTraceFill(
   const sampleStep = Math.min(pitch, Math.max(width / 4, pitch * 0.5));
   const arcStep = Math.min(pitch * 0.35, spotRadius * 0.45);
 
-  const corridor = buildCorridor(centerline, width, closed);
+  const corridor = buildTraceCorridor(centerline, width, closed);
   if (!corridor) {
     return [];
   }

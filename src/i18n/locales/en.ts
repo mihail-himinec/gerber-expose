@@ -187,6 +187,7 @@ export const en: Messages = {
     fillAlgorithm: "Fill algorithm",
     algorithmHatch: "Hatch (whole layer)",
     algorithmOffset: "Trace offset",
+    fillEngine: "Fill engine",
     traceOffset: "Trace offset strategy",
     spotDiameter: "Spot diameter, mm",
     overlap: "Overlap, %",
@@ -289,6 +290,10 @@ export const en: Messages = {
     chamferBridge: "ChamferBridge",
     analyticWalk: "Analytic walk",
     analyticLegs: "Analytic legs",
+  },
+  fillEngine: {
+    legacy: "Legacy (v1)",
+    v2: "v2 (canonical)",
   },
   gcodeViewer: {
     title: "G-code",

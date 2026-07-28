@@ -18,9 +18,8 @@ import type { FlattenedLayer } from "../layer";
 
 /**
  * True copper area as polygons-with-holes. Each island is resolved with its own
- * fill rule first (even-odd islands keep their interior voids — the bowls of
- * "o"/"e", digit centers, annular rings), then all islands are merged. The holes
- * survive into the negative so copper-free interiors get ablated in clear mode.
+ * fill rule (even-odd keeps letter counters / annular voids). Islands are NOT
+ * re-unioned with NonZero — that would fill holes back in and break clear mode.
  */
 export function copperFootprint(flattened: FlattenedLayer): Point[][] {
   const islandPolys: Point[][] = [];
@@ -34,10 +33,7 @@ export function copperFootprint(flattened: FlattenedLayer): Point[][] {
       : unionPolygons(contours);
     islandPolys.push(...resolved);
   }
-  if (islandPolys.length === 0) {
-    return [];
-  }
-  return unionPolygons(islandPolys);
+  return islandPolys;
 }
 
 /** Axis-aligned board rectangle from copper bounds, expanded by a border (source units). */

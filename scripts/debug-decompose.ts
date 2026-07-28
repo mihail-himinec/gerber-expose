@@ -14,8 +14,11 @@ import {
 import { decomposeRegionAtNecks } from "../src/lib/cam/regionDecompose.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const samplesDir = path.join(__dirname, "../samples");
-const filePaths = fs.readdirSync(samplesDir).map((name) => path.join(samplesDir, name));
+const samplesDir = path.join(__dirname, "../samples/clockblock");
+const filePaths = fs
+  .readdirSync(samplesDir)
+  .filter((name) => !name.startsWith("."))
+  .map((name) => path.join(samplesDir, name));
 
 const readResult = await read(filePaths);
 const plotResult = plot(readResult);
@@ -51,24 +54,18 @@ for (const polygon of merged) {
   }
 }
 
+let decomposedParts = 0;
+for (const polygon of merged) {
+  const parts = decomposeRegionAtNecks(polygon, pitchIn);
+  decomposedParts += parts.length;
+}
+
 console.log({
+  sample: "clockblock",
+  raw: raw.length,
   merged: merged.length,
   complexCount,
   splitCandidates,
-  pitchIn,
+  decomposedParts,
+  thinMerged: merged.filter((p) => polygonMinDimension(p) < pitchIn * 2).length,
 });
-
-const worst = merged
-  .map((p) => ({ p, n: maxScanlineIntervalCount(p, pitchIn) }))
-  .sort((a, b) => b.n - a.n)[0];
-
-if (worst) {
-  const minDim = polygonMinDimension(worst.p);
-  console.log("worst minDim:", minDim, "inches?", minDim * 25.4, "mm");
-  for (const d of [minDim * 0.3, minDim * 0.45, minDim * 0.6, pitchIn * 5, pitchIn * 10]) {
-    const shrunk = offsetPolygons([worst.p], -d);
-    console.log("  erosion", d.toFixed(6), "→ parts", shrunk.length);
-  }
-  const parts = decomposeRegionAtNecks(worst.p, pitchIn);
-  console.log("worst region intervals:", worst.n, "decomposed into:", parts.length);
-}

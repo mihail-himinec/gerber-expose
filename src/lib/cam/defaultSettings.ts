@@ -1,5 +1,6 @@
 import { DEFAULT_JOB_ORIGIN } from "./gcode";
 import type { ExposurePlanSettings } from "./exposure";
+import { DEFAULT_FILL_ENGINE } from "./fillEngine";
 
 /** Default CAM settings shared by exposure and drill operations. */
 export const DEFAULT_EXPOSURE_SETTINGS: ExposurePlanSettings = {
@@ -10,6 +11,7 @@ export const DEFAULT_EXPOSURE_SETTINGS: ExposurePlanSettings = {
   margin: 0,
   fillAlgorithm: "hatch",
   traceOffsetStrategy: "clipper-seam",
+  fillEngine: DEFAULT_FILL_ENGINE,
   processMode: "engrave",
   clearBorderMm: 1,
   isolationPasses: 4,

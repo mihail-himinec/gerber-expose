@@ -1,6 +1,6 @@
 import type { Element, Root } from "hast";
 
-import { bufferOpenPolyline, offsetPolygons, polygonArea } from "./clipperGeom";
+import { bufferOpenPolyline, differencePolygons, offsetPolygons, polygonArea } from "./clipperGeom";
 import type { Point } from "./extractGeometry";
 import { pointInsidePolygon } from "./polygonTopology";
 
@@ -354,7 +354,7 @@ function appendStrokeSubpathFootprint(
     }
     regions.push({
       contours: plotContours(ringContours),
-      evenOdd: ringContours.length > 1,
+      evenOdd: false,
       strokeFootprint: true,
     });
     return;
@@ -390,7 +390,8 @@ function strokeRingContours(subpath: Point[], half: number): Point[][] {
     return outer;
   }
 
-  return [...outer, ...inner];
+  // True ring via boolean difference — not outer+inner even-odd pairing.
+  return differencePolygons(outer, inner);
 }
 
 function walk(node: HastNode, visit: (element: Element) => void): void {

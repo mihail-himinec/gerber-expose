@@ -2,14 +2,19 @@ import type { GerberTree } from "@tracespace/parser";
 import type { ImageTree } from "@tracespace/plotter";
 import type { Element } from "hast";
 
+import { buildLayerModel, flattenLayerModel } from "../layer";
 import {
   DEFAULT_EXPOSURE_FILL_ALGORITHM,
   type ExposureFillAlgorithm,
 } from "./exposureAlgorithm";
 import { buildHatchExposureFill } from "./exposureFillHatch";
 import { buildVectorHatchExposureFill } from "./exposureFillVector";
-import { buildOffsetExposureFill } from "./exposureFillOffset";
+import {
+  buildOffsetExposureFill,
+  buildOffsetExposureFillV2,
+} from "./exposureFillOffset";
 import type { ExposureCamParams } from "./exposurePitch";
+import { DEFAULT_FILL_ENGINE, type FillEngine } from "./fillEngine";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
 import {
@@ -44,6 +49,8 @@ export interface ExposureFillOptions {
   parseTree?: GerberTree;
   /** vector = plot flatten (default); svg = legacy render WYSIWYG. */
   fillSource?: ExposureFillSource;
+  /** Geometry engine — v2 uses FlattenedLayer + polarity for offset. */
+  fillEngine?: FillEngine;
 }
 
 export function buildExposureFill(
@@ -54,6 +61,8 @@ export function buildExposureFill(
   const margin = options.margin ?? 0;
   const algorithm = options.algorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM;
   const fillSource = options.fillSource ?? "vector";
+  const fillEngine = options.fillEngine ?? DEFAULT_FILL_ENGINE;
+  const strategy = options.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY;
 
   if (algorithm === "hatch") {
     if (fillSource === "svg") {
@@ -72,10 +81,16 @@ export function buildExposureFill(
     });
   }
 
-  return buildOffsetExposureFill(
-    plotTree,
-    params,
-    margin,
-    options.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
-  );
+  if (fillEngine === "v2") {
+    if (!options.parseTree) {
+      throw new Error("Fill engine v2 requires parseTree for LayerModel");
+    }
+    const model = buildLayerModel("", options.parseTree, plotTree, params.rowStep);
+    const flattened = flattenLayerModel(model, params.rowStep);
+    return buildOffsetExposureFillV2(model, flattened, params, margin, strategy, {
+      layerType: options.layerType,
+    });
+  }
+
+  return buildOffsetExposureFill(plotTree, params, margin, strategy);
 }

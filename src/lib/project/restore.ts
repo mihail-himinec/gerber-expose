@@ -75,7 +75,10 @@ function buildOperationState(
       : firstLayerIdMatching(layers, (l) => !isDrillLayer(l) && !isOutlineLayer(l)));
 
   return {
-    settings: saved?.settings ?? DEFAULT_EXPOSURE_SETTINGS,
+    settings: {
+      ...DEFAULT_EXPOSURE_SETTINGS,
+      ...(saved?.settings ?? {}),
+    },
     layerId: pickExistingLayerId(layerIds, preferredLayer ?? null),
     showHatch: saved?.showHatch ?? false,
     job: saved?.gcode?.job ?? null,

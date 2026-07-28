@@ -2,7 +2,7 @@ import type { ImageTree } from "@tracespace/plotter";
 import type { Element } from "hast";
 
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
-import { offsetPolygons, polygonArea } from "./clipperGeom";
+import { offsetPolygons, orientContoursForInset, polygonArea } from "./clipperGeom";
 import { countElementsByKind, extractExposureElements } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
 import { extractFillRegionsFromRender, type RenderFillRegion } from "./extractRenderGeometry";
@@ -57,51 +57,6 @@ function shouldHatchStrokeFootprint(
   return minDim < 0.012 || aspect > 10;
 }
 
-function signedArea(polygon: Point[]): number {
-  let sum = 0;
-  for (let i = 0; i < polygon.length; i += 1) {
-    const [x1, y1] = polygon[i];
-    const [x2, y2] = polygon[(i + 1) % polygon.length];
-    sum += x1 * y2 - x2 * y1;
-  }
-  return sum / 2;
-}
-
-function pointInPolygon(point: Point, polygon: Point[]): boolean {
-  const [px, py] = point;
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
-    const [xi, yi] = polygon[i];
-    const [xj, yj] = polygon[j];
-    if (yi > py !== yj > py) {
-      const xCross = xi + ((py - yi) / (yj - yi)) * (xj - xi);
-      if (xCross > px) {
-        inside = !inside;
-      }
-    }
-  }
-  return inside;
-}
-
-/** Outer rings CCW (positive area), holes CW — required for a correct Clipper inset. */
-function orientForOffset(contours: Point[][], evenOdd: boolean): Point[][] {
-  if (!evenOdd) {
-    return contours.map((c) => (signedArea(c) < 0 ? [...c].reverse() : c));
-  }
-  return contours.map((c, i) => {
-    let depth = 0;
-    const probe = c[0];
-    for (let j = 0; j < contours.length; j += 1) {
-      if (j !== i && contours[j].length >= 3 && pointInPolygon(probe, contours[j])) {
-        depth += 1;
-      }
-    }
-    const wantOuter = depth % 2 === 0;
-    const isCCW = signedArea(c) > 0;
-    return isCCW === wantOuter ? c : [...c].reverse();
-  });
-}
-
 /**
  * Kerf compensation: inset the region by the spot radius so the laser spot EDGE
  * tracks the Gerber boundary instead of the spot CENTER. Without this the burn
@@ -119,7 +74,7 @@ function kerfCompensateContours(
   if (spotRadius <= 1e-6) {
     return contours;
   }
-  const oriented = orientForOffset(contours, evenOdd);
+  const oriented = orientContoursForInset(contours, evenOdd);
   const inset = offsetPolygons(oriented, -spotRadius);
   const minArea = pitch * pitch * 0.02;
   const significant = inset.filter((c) => c.length >= 3 && polygonArea(c) >= minArea);
@@ -205,8 +160,22 @@ export function buildHatchFromFillRegions(
     const compensated =
       layerType === "silkscreen"
         ? valid
-        : kerfCompensateContours(valid, region.evenOdd, params.spotRadius, params.rowStep) ??
-          valid;
+        : (() => {
+            const inset = kerfCompensateContours(
+              valid,
+              region.evenOdd,
+              params.spotRadius,
+              params.rowStep,
+            );
+            if (inset == null) {
+              console.debug(
+                "[fill] kerf inset emptied a region — keeping original contours",
+                { contours: valid.length, evenOdd: region.evenOdd },
+              );
+              return valid;
+            }
+            return inset;
+          })();
 
     const fillRegion: RenderFillRegion = { ...region, contours: compensated };
     const { chains, travelSegments } = hatchRegion(fillRegion, params, margin, layerType);

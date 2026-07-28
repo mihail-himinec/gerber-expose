@@ -1,13 +1,16 @@
 import type { LayerModel, FlattenedLayer } from "../layer";
-import { flattenLayerModel } from "../layer";
+import { canonicalRegionsFromFlattened, flattenLayerModel } from "../layer";
 import { buildClearFill, buildIsolationFill } from "./copperClear";
 import type { ExposureFillAlgorithm } from "./exposureAlgorithm";
 import type { ExposureFillResult } from "./exposureFill";
 import { buildHatchFromFillRegions } from "./exposureFillHatch";
-import { buildOffsetExposureFill } from "./exposureFillOffset";
+import {
+  buildOffsetExposureFill,
+  buildOffsetExposureFillV2,
+} from "./exposureFillOffset";
 import type { Point } from "./extractGeometry";
-import type { RenderFillRegion } from "./extractRenderGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
+import { DEFAULT_FILL_ENGINE, type FillEngine } from "./fillEngine";
 import { DEFAULT_PROCESS_MODE, type ProcessMode } from "./processMode";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
@@ -29,6 +32,8 @@ export interface CamPlanOptions {
   isolationPasses?: number;
   /** Optional explicit board outline (source units, plot space) for clear mode. */
   boardOutline?: Point[][] | null;
+  /** Fill geometry engine — v2 uses FlattenedLayer + polarity for all algorithms. */
+  fillEngine?: FillEngine;
 }
 
 /** Vector toolpath plan — geometry + hatch/engrave chains. No SVG involved. */
@@ -36,14 +41,6 @@ export interface CamPlan {
   model: LayerModel;
   flattened: FlattenedLayer;
   fill: ExposureFillResult;
-}
-
-function flattenedToFillRegions(flattened: FlattenedLayer): RenderFillRegion[] {
-  return flattened.islands.map((island) => ({
-    contours: island.contours,
-    evenOdd: island.evenOdd,
-    strokeFootprint: false,
-  }));
 }
 
 /**
@@ -58,6 +55,7 @@ export function buildCamPlan(
   const margin = options.margin ?? 0;
   const algorithm = options.algorithm ?? "hatch";
   const processMode = options.processMode ?? DEFAULT_PROCESS_MODE;
+  const fillEngine = options.fillEngine ?? DEFAULT_FILL_ENGINE;
   const flattened = flattenLayerModel(model, params.rowStep);
 
   let fill: ExposureFillResult;
@@ -76,11 +74,20 @@ export function buildCamPlan(
       options.isolationPasses ?? 4,
     );
   } else if (algorithm === "hatch") {
-    const regions = flattenedToFillRegions(flattened);
+    const regions = canonicalRegionsFromFlattened(flattened);
     fill = buildHatchFromFillRegions(regions, model.plotTree, params, {
       margin,
       layerType: options.layerType,
     });
+  } else if (fillEngine === "v2") {
+    fill = buildOffsetExposureFillV2(
+      model,
+      flattened,
+      params,
+      margin,
+      options.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
+      { layerType: options.layerType },
+    );
   } else {
     fill = buildOffsetExposureFill(
       model.plotTree,

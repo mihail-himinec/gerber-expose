@@ -20,8 +20,11 @@ import { decomposeRegionAtNecks } from "../src/lib/cam/regionDecompose.ts";
 import { mmToSourceUnits } from "../src/lib/gerber/sourceUnits.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const samplesDir = path.join(__dirname, "../samples");
-const filePaths = fs.readdirSync(samplesDir).map((name) => path.join(samplesDir, name));
+const samplesDir = path.join(__dirname, "../samples/clockblock");
+const filePaths = fs
+  .readdirSync(samplesDir)
+  .filter((name) => !name.startsWith("."))
+  .map((name) => path.join(samplesDir, name));
 
 const readResult = await read(filePaths);
 const plotResult = plot(readResult);

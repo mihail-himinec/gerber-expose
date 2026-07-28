@@ -189,6 +189,7 @@ export interface Messages {
     fillAlgorithm: string;
     algorithmHatch: string;
     algorithmOffset: string;
+    fillEngine: string;
     traceOffset: string;
     spotDiameter: string;
     overlap: string;
@@ -284,6 +285,10 @@ export interface Messages {
     chamferBridge: string;
     analyticWalk: string;
     analyticLegs: string;
+  };
+  fillEngine: {
+    legacy: string;
+    v2: string;
   };
   gcodeViewer: {
     title: string;

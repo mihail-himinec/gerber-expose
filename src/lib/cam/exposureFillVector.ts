@@ -1,12 +1,11 @@
 import type { LayerModel } from "../layer";
-import { buildLayerModel, flattenLayerModel } from "../layer";
+import { buildLayerModel, canonicalRegionsFromFlattened, flattenLayerModel } from "../layer";
 
 import type { ExposureFillResult } from "./exposureFill";
 import {
   buildHatchFromFillRegions,
   type HatchExposureFillOptions,
 } from "./exposureFillHatch";
-import type { RenderFillRegion } from "./extractRenderGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 
 export { buildCamPlan, type CamPlan, type CamPlanOptions } from "./camPlan";
@@ -19,15 +18,6 @@ export function buildLayerModelFromTrees(
   pitch: number,
 ): LayerModel {
   return buildLayerModel(layerId, parseTree, plotTree, pitch);
-}
-
-function flattenedToRegions(model: LayerModel, pitch: number): RenderFillRegion[] {
-  const { islands } = flattenLayerModel(model, pitch);
-  return islands.map((island) => ({
-    contours: island.contours,
-    evenOdd: island.evenOdd,
-    strokeFootprint: false,
-  }));
 }
 
 /**
@@ -45,6 +35,7 @@ export function buildVectorHatchExposureFill(
   }
 
   const model = buildLayerModel("", parseTree, plotTree, params.rowStep);
-  const regions = flattenedToRegions(model, params.rowStep);
+  const flattened = flattenLayerModel(model, params.rowStep);
+  const regions = canonicalRegionsFromFlattened(flattened);
   return buildHatchFromFillRegions(regions, plotTree, params, options);
 }

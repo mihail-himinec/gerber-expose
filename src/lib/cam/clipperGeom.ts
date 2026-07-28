@@ -34,6 +34,8 @@ export function fromPaths64(paths: Paths64): Point[][] {
     .map((path) => path.map(({ x, y }) => [x / CLIPPER_SCALE, y / CLIPPER_SCALE] as Point));
 }
 
+/** NonZero union of simple outer contours. Prefer unionPolygonsEvenOdd when the
+ *  input may include nested holes (letter counters, annular rings). */
 export function unionPolygons(polygons: Point[][]): Point[][] {
   const paths = toPaths64(polygons);
   if (paths.length === 0) {
@@ -83,7 +85,9 @@ export function differencePolygons(subject: Point[][], clip: Point[][]): Point[]
   return fromPaths64(result);
 }
 
-/** Union overlapping copper — no morphological heal (avoids bridging nearby islands). */
+/** Union overlapping copper — no morphological heal (avoids bridging nearby islands).
+ *  Do NOT call this on outer+hole compound sets — use unionPolygonsEvenOdd instead,
+ *  otherwise NonZero fill fills letter counters and annular voids. */
 export function cleanMergedPolygons(polygons: Point[][]): Point[][] {
   if (polygons.length === 0) {
     return [];
@@ -91,6 +95,11 @@ export function cleanMergedPolygons(polygons: Point[][]): Point[][] {
   return unionPolygons(polygons);
 }
 
+/**
+ * Clipper polygon offset (inset/outset).
+ * Contours that may contain holes must be oriented (outer CCW, holes CW) before a
+ * negative offset, or Clipper may expand holes / collapse regions.
+ */
 export function offsetPolygons(polygons: Point[][], deltaSource: number): Point[][] {
   const paths = toPaths64(polygons);
   if (paths.length === 0) {
@@ -238,4 +247,81 @@ export function polygonArea(polygon: Point[]): number {
     sum += x1 * y2 - x2 * y1;
   }
   return Math.abs(sum) / 2;
+}
+
+function signedPolygonArea(polygon: Point[]): number {
+  if (polygon.length < 3) {
+    return 0;
+  }
+  let sum = 0;
+  for (let i = 0; i < polygon.length; i += 1) {
+    const [x1, y1] = polygon[i];
+    const [x2, y2] = polygon[(i + 1) % polygon.length];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return sum / 2;
+}
+
+function pointInContour(point: Point, polygon: Point[]): boolean {
+  const [px, py] = point;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const [xi, yi] = polygon[i];
+    const [xj, yj] = polygon[j];
+    if (yi > py !== yj > py) {
+      const xCross = xi + ((py - yi) / (yj - yi)) * (xj - xi);
+      if (xCross > px) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
+
+/**
+ * Orient contours for Clipper inset: outers CCW (positive area), holes CW.
+ * Nesting depth uses the smallest containing polygon as parent — stable on
+ * touching / shared-edge contours where a raw probe-point count fails.
+ */
+export function orientContoursForInset(contours: Point[][], compound = true): Point[][] {
+  if (!compound || contours.length <= 1) {
+    return contours.map((c) => (signedPolygonArea(c) < 0 ? [...c].reverse() : c));
+  }
+
+  const areas = contours.map((c) => Math.abs(signedPolygonArea(c)));
+  const parent = new Array<number>(contours.length).fill(-1);
+
+  for (let i = 0; i < contours.length; i += 1) {
+    const probe = contours[i][0];
+    let bestParent = -1;
+    let bestArea = Infinity;
+    for (let j = 0; j < contours.length; j += 1) {
+      if (j === i || contours[j].length < 3) {
+        continue;
+      }
+      if (areas[j] <= areas[i]) {
+        continue;
+      }
+      if (!pointInContour(probe, contours[j])) {
+        continue;
+      }
+      if (areas[j] < bestArea) {
+        bestParent = j;
+        bestArea = areas[j];
+      }
+    }
+    parent[i] = bestParent;
+  }
+
+  return contours.map((c, i) => {
+    let depth = 0;
+    let current = parent[i];
+    while (current !== -1) {
+      depth += 1;
+      current = parent[current];
+    }
+    const wantOuter = depth % 2 === 0;
+    const isCCW = signedPolygonArea(c) > 0;
+    return isCCW === wantOuter ? c : [...c].reverse();
+  });
 }
