@@ -1520,17 +1520,15 @@ function App() {
               <div className="center-stage__viewer">
                 <div className="viewer-islands-bar viewer-islands-bar--top">
                   <ViewerToolsIsland
-                    activeTool={viewerTool}
-                    onToolChange={setViewerTool}
                     onFitView={() => viewerActionsRef.current?.fitView()}
                     onResetView={() => viewerActionsRef.current?.resetView()}
                     flipHorizontal={flipHorizontal}
                     onFlipHorizontalChange={setFlipHorizontal}
                   />
-                  {(camSimActive || liveRunActive) && showGcodeMinimap && job ? (
-                    <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
-                  ) : null}
                 </div>
+                {(camSimActive || liveRunActive) && showGcodeMinimap && job ? (
+                  <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
+                ) : null}
                 <BoardViewer
                   boardScene={boardScene}
                   camChains={displayChains}

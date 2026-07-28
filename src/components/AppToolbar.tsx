@@ -13,6 +13,7 @@ import { buildSampleMenuItem } from "../lib/gerber/sampleMenu";
 import type { WorkspaceMode } from "../lib/ui/panelPrefs";
 import type { MenuItem } from "./ui/Menu";
 import { useI18n } from "../i18n";
+import { BrandMark } from "./BrandMark";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
 
@@ -117,7 +118,7 @@ export function AppToolbar({
           disabled={loading}
           aria-label={t("toolbar.goHome")}
         >
-          <span className="brand-mark" aria-hidden>G</span>
+          <BrandMark />
           <span className="toolbar-brand__title">Gerber Expose</span>
         </button>
 
