@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from "react";
 
 import type { EngraveChain } from "../lib/cam/serpentine";
-import { boardPixelSize, pxToMm } from "../lib/viewer/displayScale";
+import { boardPixelSize, pxToMm, PX_PER_MM } from "../lib/viewer/displayScale";
 import { viewBoxToMm } from "../lib/gerber/sourceUnits";
 import type { SourceUnits } from "../lib/gerber/sourceUnits";
 import { drawCamOverlay, drawMachineOverlay } from "../lib/viewer/camCanvas";
@@ -102,6 +102,12 @@ interface BoardViewerProps {
   flipHorizontal?: boolean;
   /** Pan tool must be active for left-drag pan; wheel zoom is always enabled. */
   viewerTool?: ViewerTool;
+  /** Absolute job origin mode: Alt+drag updates placeX/Y (mm). */
+  placementActive?: boolean;
+  placeX?: number;
+  placeY?: number;
+  onPlacementChange?: (placeX: number, placeY: number) => void;
+  onPlacementCommit?: () => void;
   onStatusChange?: (status: { cursor: { x: number; y: number } | null; zoom: number }) => void;
   onRegisterActions?: (actions: ViewerActions) => void;
 }
@@ -152,12 +158,18 @@ export function BoardViewer({
   gridStyle = "lines",
   flipHorizontal = false,
   viewerTool = "pan",
+  placementActive = false,
+  placeX = 0,
+  placeY = 0,
+  onPlacementChange,
+  onPlacementCommit,
   onStatusChange,
   onRegisterActions,
 }: BoardViewerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const gridCanvasRef = useRef<HTMLCanvasElement>(null);
+  const bedCanvasRef = useRef<HTMLCanvasElement>(null);
   const boardCanvasRef = useRef<HTMLCanvasElement>(null);
   const camCanvasRef = useRef<HTMLCanvasElement>(null);
   const headCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -168,7 +180,14 @@ export function BoardViewer({
   const panRef = useRef({ x: 0, y: 0 });
   const zoomRef = useRef(1);
   const draggingRef = useRef(false);
+  const placingRef = useRef(false);
   const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const placeStartRef = useRef({ x: 0, y: 0, placeX: 0, placeY: 0 });
+  const placementActiveRef = useRef(placementActive);
+  const placeXRef = useRef(placeX);
+  const placeYRef = useRef(placeY);
+  const onPlacementChangeRef = useRef(onPlacementChange);
+  const onPlacementCommitRef = useRef(onPlacementCommit);
 
   const viewRafRef = useRef<number | null>(null);
   const statusRafRef = useRef<number | null>(null);
@@ -239,6 +258,11 @@ export function BoardViewer({
   viewModeRef.current = viewMode;
   flipHorizontalRef.current = flipHorizontal;
   viewerToolRef.current = viewerTool;
+  placementActiveRef.current = placementActive;
+  placeXRef.current = placeX;
+  placeYRef.current = placeY;
+  onPlacementChangeRef.current = onPlacementChange;
+  onPlacementCommitRef.current = onPlacementCommit;
   headMarkerRef.current = headMarkerSource;
   workAreaRef.current = workAreaSource;
   workZeroRef.current = workZeroSource;
@@ -469,6 +493,7 @@ export function BoardViewer({
   const redrawHeadLayer = useCallback(() => {
     const stage = stageRef.current;
     const headCanvas = headCanvasRef.current;
+    const bedCanvas = bedCanvasRef.current;
     if (!stage || !headCanvas) {
       return;
     }
@@ -484,27 +509,44 @@ export function BoardViewer({
     const pan = panRef.current;
     const totalScale = fitScaleRef.current * zoomRef.current;
     const pad = MACHINE_OVERLAY_PAD_PX;
+    const cssW = stage.clientWidth + pad * 2;
+    const cssH = stage.clientHeight + pad * 2;
+    const overlayOpts = {
+      viewBox: viewBoxRef.current,
+      boardWidthPx: boardW,
+      boardHeightPx: boardH,
+      viewMode: "top" as const,
+      // Bed / zero / head stay in absolute machine coords; only board+CAM flip.
+      flipHorizontal: false,
+      pan: { x: pan.x + pad, y: pan.y + pad },
+      totalScale,
+      cssScale: 1,
+      toolDiameterSource: camDrillModeRef.current
+        ? camToolDiameterSourceRef.current
+        : undefined,
+    };
 
-    if (marker || area || zero) {
+    if (bedCanvas) {
+      if (area) {
+        drawMachineOverlay(bedCanvas, cssW, cssH, overlayOpts, { workArea: area }, "bed");
+        bedCanvas.style.visibility = "visible";
+      } else {
+        const bedCtx = bedCanvas.getContext("2d");
+        if (bedCtx) {
+          bedCtx.clearRect(0, 0, bedCanvas.width, bedCanvas.height);
+        }
+        bedCanvas.style.visibility = "hidden";
+      }
+    }
+
+    if (marker || zero) {
       drawMachineOverlay(
         headCanvas,
-        stage.clientWidth + pad * 2,
-        stage.clientHeight + pad * 2,
-        {
-          viewBox: viewBoxRef.current,
-          boardWidthPx: boardW,
-          boardHeightPx: boardH,
-          viewMode: "top",
-          // Bed / zero / head stay in absolute machine coords; only board+CAM flip.
-          flipHorizontal: false,
-          pan: { x: pan.x + pad, y: pan.y + pad },
-          totalScale,
-          cssScale: 1,
-          toolDiameterSource: camDrillModeRef.current
-            ? camToolDiameterSourceRef.current
-            : undefined,
-        },
-        { workArea: area, workZero: zero, head: marker },
+        cssW,
+        cssH,
+        overlayOpts,
+        { workZero: zero, head: marker },
+        "markers",
       );
       headCanvas.style.visibility = "visible";
       return;
@@ -749,11 +791,18 @@ export function BoardViewer({
     applyFitRef.current();
   }, [widthPx, heightPx]);
 
+  // Fit only when a board first appears — later scene refreshes (opacity, hatch
+  // dimming, placement edits) must not reset the user's pan/zoom.
+  const hadBoardSceneRef = useRef(false);
   useEffect(() => {
     if (!boardScene) {
+      hadBoardSceneRef.current = false;
       return;
     }
-    applyFitRef.current();
+    if (!hadBoardSceneRef.current) {
+      hadBoardSceneRef.current = true;
+      applyFitRef.current();
+    }
   }, [boardScene]);
 
   const resetCamSim = useCallback(() => {
@@ -1025,8 +1074,14 @@ export function BoardViewer({
   }, []);
 
   const endDrag = useCallback(() => {
+    const wasPlacing = placingRef.current;
     draggingRef.current = false;
+    placingRef.current = false;
     stageRef.current?.classList.remove("dragging");
+    stageRef.current?.classList.remove("placing");
+    if (wasPlacing) {
+      onPlacementCommitRef.current?.();
+    }
   }, []);
 
   const zoomAtScreenPoint = useCallback(
@@ -1095,6 +1150,22 @@ export function BoardViewer({
     }
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+
+    const placeWithAlt = event.button === 0 && event.altKey && placementActiveRef.current;
+    if (placeWithAlt) {
+      placingRef.current = true;
+      draggingRef.current = false;
+      stageRef.current?.classList.add("placing");
+      placeStartRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        placeX: placeXRef.current,
+        placeY: placeYRef.current,
+      };
+      return;
+    }
+
+    placingRef.current = false;
     draggingRef.current = true;
     stageRef.current?.classList.add("dragging");
     dragStartRef.current = {
@@ -1124,6 +1195,19 @@ export function BoardViewer({
         y: minYMm + pxToMm(localY),
       });
 
+      if (placingRef.current) {
+        const start = placeStartRef.current;
+        const mmPerPx = 1 / (scale * PX_PER_MM);
+        const dPlaceX = (event.clientX - start.x) * mmPerPx;
+        const dPlaceY = -(event.clientY - start.y) * mmPerPx;
+        const nextX = Math.round((start.placeX + dPlaceX) * 10) / 10;
+        const nextY = Math.round((start.placeY + dPlaceY) * 10) / 10;
+        if (nextX !== placeXRef.current || nextY !== placeYRef.current) {
+          onPlacementChangeRef.current?.(nextX, nextY);
+        }
+        return;
+      }
+
       if (!draggingRef.current) {
         return;
       }
@@ -1143,7 +1227,7 @@ export function BoardViewer({
 
   const handlePointerUp = useCallback(
     (event: React.PointerEvent) => {
-      if (draggingRef.current) {
+      if (draggingRef.current || placingRef.current) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
       endDrag();
@@ -1153,7 +1237,7 @@ export function BoardViewer({
 
   const handlePointerCancel = useCallback(
     (event: React.PointerEvent) => {
-      if (draggingRef.current) {
+      if (draggingRef.current || placingRef.current) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
       endDrag();
@@ -1177,6 +1261,7 @@ export function BoardViewer({
         onPointerLeave={handlePointerLeave}
       >
         <canvas ref={gridCanvasRef} className="viewer-stage-grid" aria-hidden />
+        <canvas ref={bedCanvasRef} className="viewer-stage-bed" aria-hidden />
         <div
           ref={contentRef}
           className="viewer-stage-content"

@@ -388,5 +388,8 @@ export function exposureGeometryFingerprint(
     plungeFeedMm: settings.plungeFeedMm,
     toolDiameterMm: settings.toolDiameterMm,
     spindleRpm: settings.spindleRpm,
+    originMode: settings.origin?.mode ?? "current",
+    placeX: Math.round((settings.origin?.placeX ?? 0) * 10) / 10,
+    placeY: Math.round((settings.origin?.placeY ?? 0) * 10) / 10,
   });
 }

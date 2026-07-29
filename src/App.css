@@ -4962,6 +4962,10 @@ select:focus-visible {
   cursor: grabbing;
 }
 
+.viewer-stage.viewer-stage--pan.placing {
+  cursor: move;
+}
+
 .viewer-stage-grid {
   position: absolute;
   inset: 0;
@@ -4971,13 +4975,23 @@ select:focus-visible {
   z-index: 0;
 }
 
+.viewer-stage-bed {
+  position: absolute;
+  inset: -28px;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  z-index: 1;
+  background: transparent;
+}
+
 .viewer-stage-content {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
   will-change: transform;
   overflow: visible;
 }

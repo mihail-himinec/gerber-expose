@@ -205,7 +205,7 @@ export const en: Messages = {
     originCurrentHintOutline:
       "Zero is the toolpath corner (cutter stays on the bed). The board corner sits inset by about the tool radius — match that on the machine.",
     originAbsoluteHint:
-      "Bottom-left of the artwork is placed at fixed bed coordinates (requires homing).",
+      "Bottom-left of the artwork is placed at fixed bed coordinates (requires homing). Alt-drag on the preview to set the corner.",
     originPlaceX: "Corner X, mm",
     originPlaceY: "Corner Y, mm",
     autoPitch: "Auto pitch from spot",

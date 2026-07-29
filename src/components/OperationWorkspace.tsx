@@ -72,6 +72,11 @@ export interface OperationInitialState {
   geometryFingerprint?: string | null;
 }
 
+export interface PlacementHandlers {
+  setPlace: (placeX: number, placeY: number) => void;
+  commit: () => void;
+}
+
 interface OperationWorkspaceProps {
   kind: OperationKind;
   project: GerberProject;
@@ -93,6 +98,8 @@ interface OperationWorkspaceProps {
   onPreview: (snap: OperationPreviewSnapshot) => void;
   onError: (message: string | null) => void;
   initial?: OperationInitialState;
+  /** Active op registers placeX/Y handlers for the shared BoardViewer Alt-drag. */
+  onRegisterPlacement?: (handlers: PlacementHandlers | null) => void;
 }
 
 export function OperationWorkspace({
@@ -114,6 +121,7 @@ export function OperationWorkspace({
   onPreview,
   onError,
   initial,
+  onRegisterPlacement,
 }: OperationWorkspaceProps) {
   const { t } = useI18n();
   const isMillOp = kind === "mill";
@@ -423,6 +431,34 @@ export function OperationWorkspace({
     }, 450);
     return () => window.clearTimeout(timer);
   }, [camDisabled, layerId, geometryKey, generate]);
+
+  // Shared BoardViewer Alt-drag writes placeX/Y into this op's settings.
+  useEffect(() => {
+    if (!active || !onRegisterPlacement) {
+      return;
+    }
+    onRegisterPlacement({
+      setPlace: (nextX, nextY) => {
+        setSettings((prev) => {
+          const origin = {
+            ...DEFAULT_EXPOSURE_SETTINGS.origin,
+            ...(prev.origin ?? {}),
+          };
+          if (origin.placeX === nextX && origin.placeY === nextY && origin.mode === "absolute") {
+            return prev;
+          }
+          return {
+            ...prev,
+            origin: { ...origin, mode: "absolute", placeX: nextX, placeY: nextY },
+          };
+        });
+      },
+      commit: () => {
+        void generate();
+      },
+    });
+    return () => onRegisterPlacement(null);
+  }, [active, onRegisterPlacement, generate]);
 
   const handleLayerChange = useCallback(
     (id: string) => {

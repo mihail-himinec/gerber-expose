@@ -34,8 +34,10 @@ const MILL_PASS_PALETTE: { band: string; center: string }[] = [
 function millPassStyle(passIndex: number): { band: string; center: string } {
   return MILL_PASS_PALETTE[((passIndex % MILL_PASS_PALETTE.length) + MILL_PASS_PALETTE.length) % MILL_PASS_PALETTE.length];
 }
-const WORK_AREA_FILL_RGBA = "rgba(120, 180, 255, 0.04)";
-const WORK_AREA_RGBA = "rgba(140, 190, 255, 0.72)";
+const WORK_AREA_FILL_RGBA = "rgba(150, 165, 180, 0.10)";
+const WORK_AREA_RGBA = "rgba(190, 205, 220, 0.78)";
+const WORK_AREA_SLOT_RGBA = "rgba(40, 50, 65, 0.28)";
+const WORK_AREA_SLOT_LIP_RGBA = "rgba(120, 135, 155, 0.18)";
 const WORK_ZERO_RGBA = "rgba(100, 205, 255, 0.9)";
 
 export interface CamCanvasDrawOptions {
@@ -945,8 +947,8 @@ export interface MachineOverlayParams {
 }
 
 /**
- * Machine overlay (own top canvas layer): bed bounds, work origin and the
- * toolhead marker. Cleared and repainted in a single pass so all parts coexist.
+ * Machine overlay: bed (fill/slots/outline) and/or work-zero + toolhead.
+ * Bed is painted on a stage layer *under* the board; markers stay on top.
  */
 export function drawMachineOverlay(
   canvas: HTMLCanvasElement,
@@ -954,11 +956,15 @@ export function drawMachineOverlay(
   cssHeight: number,
   options: HeadMarkerOptions,
   params: MachineOverlayParams,
+  layers: "bed" | "markers" | "all" = "all",
 ): void {
   const ctx = prepareDisplayCanvas(canvas, cssWidth, cssHeight);
   if (!ctx) {
     return;
   }
+
+  const drawBed = layers === "bed" || layers === "all";
+  const drawMarkers = layers === "markers" || layers === "all";
 
   const toScreen = (x: number, y: number): [number, number] =>
     sourceToScreen(
@@ -973,7 +979,7 @@ export function drawMachineOverlay(
       options.totalScale,
     );
 
-  if (params.workArea) {
+  if (drawBed && params.workArea) {
     const [minX, minY, maxX, maxY] = params.workArea;
     const [x0, y0] = toScreen(minX, minY);
     const [x1, y1] = toScreen(maxX, maxY);
@@ -981,20 +987,66 @@ export function drawMachineOverlay(
     const top = Math.min(y0, y1);
     const width = Math.abs(x1 - x0);
     const height = Math.abs(y1 - y0);
-    const strokePx = screenStablePx(1.75, options.cssScale);
-    const dash = screenStablePx(6, options.cssScale);
-    const gap = screenStablePx(4, options.cssScale);
+    const strokePx = screenStablePx(2.25, options.cssScale);
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, width, height);
+    ctx.clip();
+
     ctx.fillStyle = WORK_AREA_FILL_RGBA;
     ctx.fillRect(left, top, width, height);
+
+    // Schematic mill T-slots along the long axis of the bed.
+    const alongX = width >= height;
+    const span = alongX ? height : width;
+    const slotCount = Math.max(4, Math.min(8, Math.round(span / screenStablePx(28, options.cssScale))));
+    const pitch = span / (slotCount + 1);
+    const slotW = Math.max(screenStablePx(2.5, options.cssScale), pitch * 0.12);
+    const lipW = slotW * 2.4;
+    for (let i = 1; i <= slotCount; i += 1) {
+      const c = pitch * i;
+      if (alongX) {
+        const cy = top + c;
+        ctx.fillStyle = WORK_AREA_SLOT_LIP_RGBA;
+        ctx.fillRect(left, cy - lipW / 2, width, lipW);
+        ctx.fillStyle = WORK_AREA_SLOT_RGBA;
+        ctx.fillRect(left, cy - slotW / 2, width, slotW);
+      } else {
+        const cx = left + c;
+        ctx.fillStyle = WORK_AREA_SLOT_LIP_RGBA;
+        ctx.fillRect(cx - lipW / 2, top, lipW, height);
+        ctx.fillStyle = WORK_AREA_SLOT_RGBA;
+        ctx.fillRect(cx - slotW / 2, top, slotW, height);
+      }
+    }
+
+    ctx.restore();
+
+    ctx.save();
     ctx.strokeStyle = WORK_AREA_RGBA;
     ctx.lineWidth = strokePx;
-    ctx.setLineDash([dash, gap]);
+    ctx.setLineDash([]);
     ctx.strokeRect(left, top, width, height);
+    // Corner ticks — mill-table cue without cluttering the interior.
+    const tick = Math.min(screenStablePx(10, options.cssScale), Math.min(width, height) * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(left, top + tick);
+    ctx.lineTo(left, top);
+    ctx.lineTo(left + tick, top);
+    ctx.moveTo(left + width - tick, top);
+    ctx.lineTo(left + width, top);
+    ctx.lineTo(left + width, top + tick);
+    ctx.moveTo(left + width, top + height - tick);
+    ctx.lineTo(left + width, top + height);
+    ctx.lineTo(left + width - tick, top + height);
+    ctx.moveTo(left + tick, top + height);
+    ctx.lineTo(left, top + height);
+    ctx.lineTo(left, top + height - tick);
+    ctx.stroke();
     ctx.restore();
   }
 
-  if (params.workZero) {
+  if (drawMarkers && params.workZero) {
     const [zx, zy] = toScreen(params.workZero[0], params.workZero[1]);
     const arm = screenStablePx(7, options.cssScale);
     ctx.strokeStyle = WORK_ZERO_RGBA;
@@ -1007,7 +1059,7 @@ export function drawMachineOverlay(
     ctx.stroke();
   }
 
-  if (params.head) {
+  if (drawMarkers && params.head) {
     const [hx, hy] = toScreen(params.head[0], params.head[1]);
     const millR = toolRadiusScreenPx(
       options.toolDiameterSource,

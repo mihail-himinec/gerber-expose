@@ -24,6 +24,7 @@ import {
   OperationWorkspace,
   type OperationInitialState,
   type OperationPreviewSnapshot,
+  type PlacementHandlers,
 } from "./components/OperationWorkspace";
 import { ResizablePanel } from "./components/ResizablePanel";
 import { StartScreen } from "./components/StartScreen";
@@ -138,6 +139,7 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const projectInputRef = useRef<HTMLInputElement>(null);
   const viewerActionsRef = useRef<ViewerActions | null>(null);
+  const placementHandlersRef = useRef<PlacementHandlers | null>(null);
   const skipPersistRef = useRef(true);
   const [project, setProject] = useState<GerberProject | null>(null);
   const [projectSource, setProjectSource] = useState<ProjectSource | null>(null);
@@ -407,6 +409,18 @@ function App() {
 
   const handlePreview = useCallback((snapshot: OperationPreviewSnapshot) => {
     setPreviews((prev) => ({ ...prev, [snapshot.op]: snapshot }));
+  }, []);
+
+  const handleRegisterPlacement = useCallback((handlers: PlacementHandlers | null) => {
+    placementHandlersRef.current = handlers;
+  }, []);
+
+  const handlePlacementChange = useCallback((nextX: number, nextY: number) => {
+    placementHandlersRef.current?.setPlace(nextX, nextY);
+  }, []);
+
+  const handlePlacementCommit = useCallback(() => {
+    placementHandlersRef.current?.commit();
   }, []);
 
   const sharedProfileWarning = useMemo(() => {
@@ -739,7 +753,7 @@ function App() {
       return null;
     }
 
-    const exposureLayerId = previews[activeOp]?.layerId ?? null;
+    const exposureLayerId = activePreview?.layerId ?? null;
     const opacities =
       showHatch && exposureLayerId
         ? {
@@ -749,7 +763,15 @@ function App() {
         : layerOpacities;
 
     return buildBoardScene(project, viewMode, visibleLayerIds, opacities, layerColors);
-  }, [project, viewMode, visibleLayerIds, layerOpacities, layerColors, showHatch, previews, activeOp]);
+  }, [
+    project,
+    viewMode,
+    visibleLayerIds,
+    layerOpacities,
+    layerColors,
+    showHatch,
+    activePreview?.layerId,
+  ]);
 
   const simMap = useMemo(() => (job ? buildGcodeSimMap(job.gcode) : null), [job]);
   gcodeSimMapRef.current = simMap;
@@ -789,7 +811,22 @@ function App() {
     }
 
     const units = project.sourceUnits;
-    const zero = jobMmToDisplay(0, 0, job, displayChains, units);
+    const origin = activePreview?.settings.origin;
+    // Live placeX/Y from settings so panel edits and Alt-drag move the bed
+    // immediately — G-code catches up on the next regenerate.
+    const overlayJob =
+      job.originAnchorMm && origin?.mode === "absolute"
+        ? {
+            ...job,
+            originAnchorMm: {
+              ...job.originAnchorMm,
+              placeX: origin.placeX,
+              placeY: origin.placeY,
+            },
+          }
+        : job;
+
+    const zero = jobMmToDisplay(0, 0, overlayJob, displayChains, units);
     if (!zero) {
       return empty;
     }
@@ -797,8 +834,8 @@ function App() {
     let area: [number, number, number, number] | null = null;
     const wa = machineStatus.workAreaMm;
     if (wa) {
-      const a0 = jobMmToDisplay(0, 0, job, displayChains, units);
-      const a1 = jobMmToDisplay(wa.width, wa.height, job, displayChains, units);
+      const a0 = jobMmToDisplay(0, 0, overlayJob, displayChains, units);
+      const a1 = jobMmToDisplay(wa.width, wa.height, overlayJob, displayChains, units);
       if (a0 && a1) {
         area = [
           Math.min(a0[0], a1[0]),
@@ -823,6 +860,7 @@ function App() {
     project,
     machineStatus.workAreaMm,
     liveRunActive,
+    activePreview?.settings.origin,
   ]);
 
   useEffect(() => {
@@ -1345,6 +1383,7 @@ function App() {
         onPreview={handlePreview}
         onError={setError}
         initial={initialOps[op]}
+        onRegisterPlacement={activeOp === op ? handleRegisterPlacement : undefined}
       />
     ) : null;
 
@@ -1545,6 +1584,13 @@ function App() {
                   gridStyle={gridStyle}
                   flipHorizontal={flipHorizontal}
                   viewerTool={viewerTool}
+                  placementActive={
+                    (activePreview?.settings.origin?.mode ?? "current") === "absolute"
+                  }
+                  placeX={activePreview?.settings.origin?.placeX ?? 0}
+                  placeY={activePreview?.settings.origin?.placeY ?? 0}
+                  onPlacementChange={handlePlacementChange}
+                  onPlacementCommit={handlePlacementCommit}
                   onStatusChange={handleViewerStatus}
                   onRegisterActions={handleViewerActions}
                 />
