@@ -33,7 +33,7 @@ import {
 } from "./traceFill";
 import type { TraceOffsetStrategy } from "./traceOffsetStrategy";
 
-function prepareExposureElements(elements: ExposureElement[], junctionTolerance: number): ExposureElement[] {
+export function prepareExposureElements(elements: ExposureElement[], junctionTolerance: number): ExposureElement[] {
   const traces: TraceElement[] = [];
   const rest: ExposureElement[] = [];
 
@@ -563,12 +563,10 @@ export function buildOffsetExposureFillV2(
     }
 
     // Wide core left after the last ring — hatch it, or the island center
-    // stays unexposed. Thin slivers were already traced as outline passes.
-    const wideResidual = residual.filter(
-      (c) => polygonMinDimension(c) >= params.rowStep * 0.5,
-    );
-    if (wideResidual.length > 0) {
-      const center = hatchResidual(wideResidual, params, 0);
+    // stays unexposed. Thin slivers were already traced as outline passes;
+    // the generator only returns pieces wider than the spot here.
+    if (residual.length > 0) {
+      const center = hatchResidual(residual, params, 0);
       chains.push(...center.chains);
       allTravel.push(...center.travelSegments);
     }

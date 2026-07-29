@@ -7,6 +7,7 @@ export interface IslandConcentricOptions {
   pitch: number;
   margin: number;
   spotRadius: number;
+  debug?: (line: string) => void;
 }
 
 export interface IslandConcentricResult {
@@ -88,8 +89,10 @@ export function generateIslandConcentric(
   let residual: Point[][] = [];
 
   for (let ring = 0; ring < maxRings; ring += 1) {
-    const allowSmall = ring === 0;
-    const significant = significantPaths(current, pitch, allowSmall);
+    // Every surviving part gets a ring — thin slivers are the center passes of
+    // strands/pads, not dust. Filtering them out strands their interior beyond
+    // the previous ring's spot swath (hollow pad centers).
+    const significant = significantPaths(current, pitch, true);
     if (significant.length === 0) {
       break;
     }
@@ -102,53 +105,76 @@ export function generateIslandConcentric(
         ringChains.push({ points: closed });
       }
     }
-    if (ringChains.length === 0) {
-      break;
+    if (ringChains.length > 0) {
+      ringGroups.push(ringChains);
     }
-    ringGroups.push(ringChains);
 
-    // Advance per part: either it survives another pitch inset (concentric
-    // continues) or this level was its last ring and the core must be covered
-    // now. Morphological tests only — no bbox heuristics, so diagonal and
-    // curved corridors classify correctly.
-    const strong: Point[][] = [];
-    const coreChains: EngraveChain[] = [];
-    for (const part of significant) {
-      const survivors = significantPaths(offsetPolygons([part], -pitch), pitch, true);
-      // Region that gets no further ring: the whole part when nothing survives,
-      // otherwise the part minus the surviving cores buffered back out (this
-      // catches thin necks that vanished while a bulb elsewhere continued).
-      let finished: Point[][];
-      if (survivors.length === 0) {
-        finished = [part];
-      } else {
-        strong.push(...survivors);
-        finished = differencePolygons([part], offsetPolygons(survivors, pitch));
-      }
-      // Strip the current ring's spot swath — only the truly uncovered core.
-      const core = significantPaths(offsetPolygons(finished, -spotRadius), pitch, true);
-      for (const path of core) {
-        if (offsetPolygons([path], -spotRadius).length === 0) {
-          // Sliver the spot diameter spans: an outline pass is the trace
-          // center pass.
-          const closed = closeRing(path);
-          if (closed.length >= 3) {
-            ringCount += 1;
-            coreChains.push({ points: closed });
+    // Compound inset: hole contours grow while outers shrink, so ring-shaped
+    // stroke corridors (letters 'O'/'P'/'e', annular pads) keep their
+    // counters open. Per-part insetting would treat a hole as a solid and
+    // shrink it — filling the counter and breaking band coverage.
+    const survivors = significantPaths(offsetPolygons(significant, -pitch), pitch, true);
+
+    // Coverage-exact core: copper deeper than the spot swath (P⊖r) minus what
+    // the next ring level can still reach (survivors⊕r). Dilation by r (not p)
+    // cannot leak through notches the swaths don't cover, so necks and final
+    // slivers always get their center pass; with pitch ≤ 2r this is empty
+    // wherever rings alone already overlap.
+    const eroded = offsetPolygons(significant, -spotRadius);
+    if (eroded.length > 0) {
+      const reach =
+        survivors.length > 0 ? offsetPolygons(survivors, spotRadius) : [];
+      const core = (reach.length > 0 ? differencePolygons(eroded, reach) : eroded).filter(
+        (path) => path.length >= 3 && Math.abs(polygonArea(path)) > pitch * pitch * 1e-4,
+      );
+      options.debug?.(
+        `ring=${ring} sig=${significant.length} surv=${survivors.length} core=${core.length} ` +
+          `sigAreas=${significant.map((p) => polygonArea(p).toFixed(3)).join("/")}`,
+      );
+      if (core.length > 0) {
+        // Split per piece: parts the spot diameter spans get outline passes
+        // (band/trace center passes); wider parts go to the caller for hatch.
+        // A batch-wide test would dump slivers into residual where the hatch
+        // filter drops them — reopening strand gaps next to wide pad cores.
+        const wideEroded = offsetPolygons(core, -spotRadius);
+        if (wideEroded.length === 0) {
+          const coreChains: EngraveChain[] = [];
+          for (const path of core) {
+            const closed = closeRing(path);
+            if (closed.length >= 3) {
+              ringCount += 1;
+              coreChains.push({ points: closed });
+            }
+          }
+          if (coreChains.length > 0) {
+            ringGroups.push(coreChains);
           }
         } else {
-          // Core wider than the spot — caller hatches it.
-          residual.push(path);
+          const wideReach = offsetPolygons(wideEroded, spotRadius);
+          const thin = differencePolygons(core, wideReach).filter(
+            (path) => path.length >= 3 && Math.abs(polygonArea(path)) > pitch * pitch * 1e-4,
+          );
+          const coreChains: EngraveChain[] = [];
+          for (const path of thin) {
+            const closed = closeRing(path);
+            if (closed.length >= 3) {
+              ringCount += 1;
+              coreChains.push({ points: closed });
+            }
+          }
+          if (coreChains.length > 0) {
+            ringGroups.push(coreChains);
+          }
+          // wideReach = (core⊖r)⊕r ⊆ core — the pieces wider than the spot,
+          // in closed form (slight over-cover ≤ r overlaps the ring swaths).
+          residual.push(...wideReach.filter((path) => path.length >= 3));
         }
       }
     }
-    if (coreChains.length > 0) {
-      ringGroups.push(coreChains);
-    }
-    if (strong.length === 0) {
+    if (survivors.length === 0) {
       break;
     }
-    current = strong;
+    current = survivors;
   }
 
   if (ringGroups.length === 0) {
