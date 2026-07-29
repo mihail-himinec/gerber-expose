@@ -167,14 +167,7 @@ export function buildHatchFromFillRegions(
               params.spotRadius,
               params.rowStep,
             );
-            if (inset == null) {
-              console.debug(
-                "[fill] kerf inset emptied a region — keeping original contours",
-                { contours: valid.length, evenOdd: region.evenOdd },
-              );
-              return valid;
-            }
-            return inset;
+            return inset ?? valid;
           })();
 
     const fillRegion: RenderFillRegion = { ...region, contours: compensated };

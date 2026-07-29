@@ -25,8 +25,6 @@ import {
   DEFAULT_TRACE_OFFSET_STRATEGY,
   type TraceOffsetStrategy,
 } from "./traceOffsetStrategy";
-import { DEFAULT_FILL_ENGINE, type FillEngine } from "./fillEngine";
-
 export interface ExposurePlanSettings extends ExposureGcodeSettings {
   linePitch: number;
   autoPitch: boolean;
@@ -35,8 +33,6 @@ export interface ExposurePlanSettings extends ExposureGcodeSettings {
   margin: number;
   fillAlgorithm: ExposureFillAlgorithm;
   traceOffsetStrategy: TraceOffsetStrategy;
-  /** Geometry engine for fill — v2 uses FlattenedLayer + polarity everywhere. */
-  fillEngine: FillEngine;
   /** Laser process — engrave copper, isolate around it, or clear the negative. */
   processMode: ProcessMode;
   /** Copper-clear border around the board (mm). */
@@ -311,7 +307,6 @@ export function planExposureFromLayer(
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
-    fillEngine: settings.fillEngine ?? DEFAULT_FILL_ENGINE,
     layerType: layer?.type ?? null,
     processMode,
     clearBorder: mmToSourceUnits(settings.clearBorderMm ?? 1, units),
@@ -383,7 +378,6 @@ export function exposureGeometryFingerprint(
     margin: settings.margin,
     fillAlgorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
     traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
-    fillEngine: settings.fillEngine ?? DEFAULT_FILL_ENGINE,
     processMode: settings.processMode ?? DEFAULT_PROCESS_MODE,
     clearBorderMm: settings.clearBorderMm,
     isolationPasses: settings.isolationPasses,

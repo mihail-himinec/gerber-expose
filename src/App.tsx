@@ -1277,19 +1277,6 @@ function App() {
     return parts.join(" · ");
   }, [machineStatus, locale, t]);
 
-  const activeOperationLabel = useMemo(() => {
-    if (activeOp === "mill") {
-      if (millLayerType === "drill") {
-        return t("drill.title");
-      }
-      if (millLayerType === "outline") {
-        return t("outline.title");
-      }
-      return t("mill.title");
-    }
-    return t("exposure.title");
-  }, [activeOp, millLayerType, t]);
-
   const machineChip = useMemo((): MachineStatusChip | null => {
     if (!project) {
       return null;
@@ -1313,15 +1300,13 @@ function App() {
       ? machineStatus.port || t("machine.summaryConnected")
       : t("machine.offline");
 
-    let secondary: string | null;
+    let secondary: string | null = null;
     if (machineStatus.connected && machineStatus.streaming && machineStatus.paused) {
       secondary = t("machine.states.hold");
     } else if (machineStatus.connected && machineStatus.streaming) {
       secondary = t("machine.streaming");
     } else if (machineStatus.connected && machineStatus.grblState) {
       secondary = formatGrblStateShort(machineStatus.grblState, (key: GrblStateKey) => t(`machine.states.${key}`));
-    } else {
-      secondary = activeOperationLabel;
     }
 
     let detail: string | null = null;
@@ -1333,15 +1318,10 @@ function App() {
       detail = selectedGcodeMeta ? `${selectedGcodeMeta.name} ${percent}%` : `${percent}%`;
     } else if (machineStatus.streaming && selectedGcodeMeta) {
       detail = selectedGcodeMeta.name;
-    } else {
-      detail = activeOperationLabel;
-      if (secondary === activeOperationLabel) {
-        detail = null;
-      }
     }
 
     return { tone, connected: machineStatus.connected, primary, secondary, detail };
-  }, [project, machineStatus, activeOperationLabel, selectedGcodeMeta, t]);
+  }, [project, machineStatus, selectedGcodeMeta, t]);
 
   const renderWorkspace = (op: OperationKind) =>
     project ? (

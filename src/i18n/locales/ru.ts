@@ -187,8 +187,6 @@ export const ru = {
     fillAlgorithm: "Алгоритм заливки",
     algorithmHatch: "Штриховка",
     algorithmOffset: "Офсет дорожек",
-    fillEngine: "Движок заливки",
-    traceOffset: "Смещение дорожек",
     spotDiameter: "Диаметр пятна, мм",
     overlap: "Перекрытие, %",
     pitch: "Шаг, мм",
@@ -290,10 +288,6 @@ export const ru = {
     chamferBridge: "Фаска-мост",
     analyticWalk: "Аналитический обход",
     analyticLegs: "Аналитические участки",
-  },
-  fillEngine: {
-    legacy: "Legacy (v1)",
-    v2: "v2 (канонический)",
   },
   gcodeViewer: {
     title: "G-код",

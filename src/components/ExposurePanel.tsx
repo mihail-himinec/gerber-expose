@@ -8,16 +8,6 @@ import {
   EXPOSURE_FILL_ALGORITHM_I18N_KEY,
   isExposureFillAlgorithm,
 } from "../lib/cam/exposureAlgorithm";
-import {
-  isTraceOffsetStrategy,
-  TRACE_OFFSET_STRATEGIES,
-  TRACE_OFFSET_STRATEGY_I18N_KEY,
-} from "../lib/cam/traceOffsetStrategy";
-import {
-  FILL_ENGINES,
-  FILL_ENGINE_I18N_KEY,
-  isFillEngine,
-} from "../lib/cam/fillEngine";
 import { PROCESS_MODES, PROCESS_MODE_I18N_KEY } from "../lib/cam/processMode";
 import { LASER_DIALECTS, isLaserDialect } from "../lib/cam/laserDialect";
 import type { Layer } from "../lib/gerber/types";
@@ -323,41 +313,6 @@ export function ExposurePanel({
               onChange={(value) => {
                 if (isExposureFillAlgorithm(value)) {
                   onChange({ fillAlgorithm: value });
-                }
-              }}
-            />
-          ) : null}
-
-          {!isCamOp && settings.processMode === "engrave" ? (
-            <Select
-              label={t("exposure.fillEngine")}
-              value={settings.fillEngine ?? "v2"}
-              options={FILL_ENGINES.map((value) => ({
-                value,
-                label: t(FILL_ENGINE_I18N_KEY[value]),
-              }))}
-              onChange={(value) => {
-                if (isFillEngine(value)) {
-                  onChange({ fillEngine: value });
-                }
-              }}
-            />
-          ) : null}
-
-          {!isCamOp &&
-          settings.processMode === "engrave" &&
-          settings.fillAlgorithm === "offset" &&
-          (settings.fillEngine ?? "v2") === "legacy" ? (
-            <Select
-              label={t("exposure.traceOffset")}
-              value={settings.traceOffsetStrategy}
-              options={TRACE_OFFSET_STRATEGIES.map((value) => ({
-                value,
-                label: t(TRACE_OFFSET_STRATEGY_I18N_KEY[value]),
-              }))}
-              onChange={(value) => {
-                if (isTraceOffsetStrategy(value)) {
-                  onChange({ traceOffsetStrategy: value });
                 }
               }}
             />

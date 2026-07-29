@@ -4,13 +4,9 @@ import { buildClearFill, buildIsolationFill } from "./copperClear";
 import type { ExposureFillAlgorithm } from "./exposureAlgorithm";
 import type { ExposureFillResult } from "./exposureFill";
 import { buildHatchFromFillRegions } from "./exposureFillHatch";
-import {
-  buildOffsetExposureFill,
-  buildOffsetExposureFillV2,
-} from "./exposureFillOffset";
+import { buildOffsetExposureFillV2 } from "./exposureFillOffset";
 import type { Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
-import { DEFAULT_FILL_ENGINE, type FillEngine } from "./fillEngine";
 import { DEFAULT_PROCESS_MODE, type ProcessMode } from "./processMode";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
@@ -32,8 +28,6 @@ export interface CamPlanOptions {
   isolationPasses?: number;
   /** Optional explicit board outline (source units, plot space) for clear mode. */
   boardOutline?: Point[][] | null;
-  /** Fill geometry engine — v2 uses FlattenedLayer + polarity for all algorithms. */
-  fillEngine?: FillEngine;
 }
 
 /** Vector toolpath plan — geometry + hatch/engrave chains. No SVG involved. */
@@ -55,7 +49,6 @@ export function buildCamPlan(
   const margin = options.margin ?? 0;
   const algorithm = options.algorithm ?? "hatch";
   const processMode = options.processMode ?? DEFAULT_PROCESS_MODE;
-  const fillEngine = options.fillEngine ?? DEFAULT_FILL_ENGINE;
   const flattened = flattenLayerModel(model, params.rowStep);
 
   let fill: ExposureFillResult;
@@ -79,7 +72,7 @@ export function buildCamPlan(
       margin,
       layerType: options.layerType,
     });
-  } else if (fillEngine === "v2") {
+  } else {
     fill = buildOffsetExposureFillV2(
       model,
       flattened,
@@ -87,13 +80,6 @@ export function buildCamPlan(
       margin,
       options.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
       { layerType: options.layerType },
-    );
-  } else {
-    fill = buildOffsetExposureFill(
-      model.plotTree,
-      params,
-      margin,
-      options.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
     );
   }
 

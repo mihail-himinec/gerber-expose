@@ -1,14 +1,10 @@
-import type { ImageTree } from "@tracespace/plotter";
-
 import type { FlattenedLayer, LayerModel } from "../layer";
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
 import { generateConcentricFill } from "./concentric";
 import { connectedFootprintComponents } from "./copperComponents";
 import {
   countElementsByKind,
-  extractExposureElements,
   padShapeToPolygon,
-  pourPrimaryContour,
   type ExposureElement,
   type PadElement,
   type TraceElement,
@@ -21,19 +17,17 @@ import type { ExposureCamParams } from "./exposurePitch";
 import { generateHatch, type HatchSegment } from "./hatch";
 import { differencePolygons, offsetPolygons, unionPolygonsEvenOdd } from "./clipperGeom";
 import { clipChainsToPolygon, hasConcaveVertices } from "./polygonTopology";
-import { decomposeRegionAtNecks } from "./regionDecompose";
 import { simplifyRdp } from "./simplifyPolygon";
 import { buildSerpentineChains, type EngraveChain } from "./serpentine";
 import { mergeConnectedTraces } from "./traceMerge";
 import {
   buildTraceCorridorContours,
-  buildTraceJunctionInfo,
   generateTraceFill,
   junctionToleranceFromPitch,
 } from "./traceFill";
 import type { TraceOffsetStrategy } from "./traceOffsetStrategy";
 
-export function prepareExposureElements(elements: ExposureElement[], junctionTolerance: number): ExposureElement[] {
+function prepareExposureElements(elements: ExposureElement[], junctionTolerance: number): ExposureElement[] {
   const traces: TraceElement[] = [];
   const rest: ExposureElement[] = [];
 
@@ -128,52 +122,8 @@ function fillPad(
   return fillPadPolygonConcentric(polygon, params, margin);
 }
 
-/** Legacy single-contour pour hatch (decomposes necks). */
-function fillPourHatch(
-  region: Point[],
-  params: ExposureCamParams,
-  margin: number,
-  options: { clip?: boolean } = {},
-): {
-  chains: EngraveChain[];
-  travelSegments: HatchSegment[];
-} {
-  const clip = options.clip ?? true;
-  const parts = decomposeRegionAtNecks(region, params.rowStep);
-  const chains: EngraveChain[] = [];
-  const travelSegments: HatchSegment[] = [];
-
-  for (const part of parts) {
-    if (part.length < 3) {
-      continue;
-    }
-
-    const bbox = boundingBox([part]);
-    const segments = generateHatch([part], bbox, {
-      linePitch: params.rowStep,
-      margin,
-    });
-    if (segments.length === 0) {
-      continue;
-    }
-
-    const { chains: partChains, travelSegments: partTravel } = buildSerpentineChains(
-      segments,
-      params.rowStep,
-      params.bridgeGap,
-      part,
-    );
-    // Scanline segments are inside the part by construction; clipping to the
-    // exact boundary drops chains whose endpoints land on the outline.
-    chains.push(...(clip ? clipChainsToPolygon(partChains, part) : partChains));
-    travelSegments.push(...partTravel);
-  }
-
-  return { chains, travelSegments };
-}
-
 /**
- * V2 pour hatch — resolves contours the way the Gerber viewer composites one
+ * Pour hatch — resolves contours the way the Gerber viewer composites one
  * graphic: a single even-odd union. Holes then survive at ANY contour winding
  * (letter counters stay open), self-touching "slit ring" regions become clean
  * bands, overlapping contours merge without double burn. No neck
@@ -290,101 +240,6 @@ function finishOffsetFill(
     ringCount: stats.ringCount,
     elementCounts: stats.elementCounts,
   };
-}
-
-/** Legacy type-aware CAM: plotTree elements, pourPrimaryContour drops holes. */
-export function buildOffsetExposureFill(
-  plotTree: ImageTree,
-  params: ExposureCamParams,
-  margin = 0,
-  traceOffsetStrategy?: TraceOffsetStrategy,
-): ExposureFillResult {
-  const rawElements = extractExposureElements(plotTree, params.rowStep);
-  const junctionTolerance = junctionToleranceFromPitch(params.rowStep);
-  const elements = prepareExposureElements(rawElements, junctionTolerance);
-  const elementCounts = countElementsByKind(elements);
-  const traceJunctionInfo = buildTraceJunctionInfo(elements, junctionTolerance);
-  const traceJunctionKeys = new Set(traceJunctionInfo.keys());
-
-  const componentGroups: EngraveChain[][] = [];
-  const allTravel: HatchSegment[] = [];
-  let concentricRegions = 0;
-  let serpentineRegions = 0;
-  let traceRegions = 0;
-  let ringCount = 0;
-
-  for (const element of elements) {
-    if (element.kind === "trace") {
-      const chains = generateTraceFill(
-        element.centerline,
-        element.width,
-        params,
-        element.closed,
-        {
-          margin,
-          junctionKeys: traceJunctionKeys,
-          junctionTolerance,
-          traceOffsetStrategy,
-        },
-      );
-      if (chains.length === 0) {
-        continue;
-      }
-      traceRegions += 1;
-      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
-      continue;
-    }
-
-    if (element.kind === "pad") {
-      const { chains, ringCount: regionRings } = fillPad(element, params, margin);
-      if (chains.length === 0) {
-        continue;
-      }
-      concentricRegions += 1;
-      ringCount += regionRings;
-      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pad" as const })));
-      continue;
-    }
-
-    const polygon = pourPrimaryContour(element);
-    if (polygon.length < 3) {
-      continue;
-    }
-
-    const { chains, travelSegments } = fillPourHatch(polygon, params, margin);
-    if (chains.length === 0) {
-      continue;
-    }
-    serpentineRegions += 1;
-    componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
-    allTravel.push(...travelSegments);
-  }
-
-  for (const junction of traceJunctionInfo.values()) {
-    const hubRadius = junction.maxWidth / 2 + params.spotRadius * 0.25;
-    const { chains, ringCount: junctionRings } = generateCircleConcentricFill(
-      junction.point[0],
-      junction.point[1],
-      hubRadius,
-      params,
-      margin,
-    );
-    if (chains.length === 0) {
-      continue;
-    }
-    concentricRegions += 1;
-    ringCount += junctionRings;
-    componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
-  }
-
-  return finishOffsetFill(componentGroups, allTravel, {
-    concentricRegions,
-    serpentineRegions,
-    traceRegions,
-    ringCount,
-    regionCount: elements.length,
-    elementCounts,
-  });
 }
 
 /** Hatch the core left after concentric rings stop (wide island interior). */

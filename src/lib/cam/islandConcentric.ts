@@ -7,7 +7,6 @@ export interface IslandConcentricOptions {
   pitch: number;
   margin: number;
   spotRadius: number;
-  debug?: (line: string) => void;
 }
 
 export interface IslandConcentricResult {
@@ -126,10 +125,6 @@ export function generateIslandConcentric(
         survivors.length > 0 ? offsetPolygons(survivors, spotRadius) : [];
       const core = (reach.length > 0 ? differencePolygons(eroded, reach) : eroded).filter(
         (path) => path.length >= 3 && Math.abs(polygonArea(path)) > pitch * pitch * 1e-4,
-      );
-      options.debug?.(
-        `ring=${ring} sig=${significant.length} surv=${survivors.length} core=${core.length} ` +
-          `sigAreas=${significant.map((p) => polygonArea(p).toFixed(3)).join("/")}`,
       );
       if (core.length > 0) {
         // Split per piece: parts the spot diameter spans get outline passes
