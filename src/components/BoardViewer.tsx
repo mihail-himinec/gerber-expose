@@ -334,7 +334,8 @@ export function BoardViewer({
       totalScale,
       viewBoxMmRef.current,
       stepMmRef.current,
-      flipHorizontalRef.current,
+      // Grid follows the bed (absolute machine mm), not the flipped board artwork.
+      false,
       widthPxRef.current,
       heightPxRef.current,
       gridStyleRef.current,
@@ -494,7 +495,8 @@ export function BoardViewer({
           boardWidthPx: boardW,
           boardHeightPx: boardH,
           viewMode: "top",
-          flipHorizontal: flipHorizontalRef.current,
+          // Bed / zero / head stay in absolute machine coords; only board+CAM flip.
+          flipHorizontal: false,
           pan: { x: pan.x + pad, y: pan.y + pad },
           totalScale,
           cssScale: 1,
@@ -902,6 +904,7 @@ export function BoardViewer({
     camToolDiameterSource,
     camDrillMode,
     liveExecutionActive,
+    flipHorizontal,
     redrawCamLayer,
   ]);
 
@@ -1051,7 +1054,7 @@ export function BoardViewer({
       };
 
       syncContentTransform();
-      // Keep the bed/zero locked to the board during zoom (CAM needs a full pass for strokes).
+      // Bed/zero are absolute (not flipped with the board); redraw so they track pan/zoom.
       redrawHeadLayer();
       scheduleViewUpdate(true);
       scheduleStatusUpdate(pendingCursorRef.current);
@@ -1131,7 +1134,7 @@ export function BoardViewer({
         y: start.panY + (event.clientY - start.y),
       };
       syncContentTransform();
-      // Redraw bed/zero immediately so they stay locked to the CSS-transformed board.
+      // Redraw bed/zero immediately so they track pan without waiting for the next frame.
       redrawHeadLayer();
       scheduleViewUpdate();
     },
