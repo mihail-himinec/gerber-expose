@@ -753,6 +753,7 @@ export function BoardViewer({
       statusRafRef.current = null;
       onStatusChangeRef.current?.({
         cursor: pendingCursorRef.current,
+        // Relative to fit (100% = fitted). Wheel zoom changes this; pan does not.
         zoom: zoomRef.current * 100,
       });
     });
@@ -1135,11 +1136,16 @@ export function BoardViewer({
 
   useEffect(() => {
     return () => {
+      // Must null refs after cancel — otherwise scheduleStatusUpdate /
+      // scheduleViewUpdate see a stale id and permanently no-op (Strict Mode
+      // remount and tab blur are common ways a pending RAF never runs its body).
       if (viewRafRef.current != null) {
         cancelAnimationFrame(viewRafRef.current);
+        viewRafRef.current = null;
       }
       if (statusRafRef.current != null) {
         cancelAnimationFrame(statusRafRef.current);
+        statusRafRef.current = null;
       }
     };
   }, []);

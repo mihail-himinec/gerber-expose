@@ -370,13 +370,23 @@ export function drawBoard(
     return;
   }
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Match camCanvas: stay under WKWebView's ~16384px side limit at high DPR.
+  const MAX_SIDE = 16384;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cssEdge = Math.max(opts.cssWidth, opts.cssHeight);
+  if (cssEdge * dpr > MAX_SIDE) {
+    dpr = MAX_SIDE / cssEdge;
+  }
   const { w, h } = deviceSize(opts, dpr);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
     canvas.style.width = `${opts.cssWidth}px`;
     canvas.style.height = `${opts.cssHeight}px`;
+  }
+
+  if (canvas.width < 1 || canvas.height < 1) {
+    return;
   }
 
   const ctx = canvas.getContext("2d");

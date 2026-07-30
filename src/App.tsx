@@ -16,7 +16,6 @@ import {
   MachineTerminalDock,
   type MachineTerminalBinding,
 } from "./components/MachineTerminalDock";
-import { MachineBar } from "./components/MachineBar";
 import { MachinePanel } from "./components/MachinePanel";
 import { MachineFilesPanel, type MachineJobBinding, type MachineSdBinding } from "./components/MachineFilesPanel";
 import { OperationModePicker } from "./components/OperationModePicker";
@@ -1704,29 +1703,6 @@ function App() {
             onHeightChange={setTerminalHeight}
           />
 
-          <MachineBar
-            chip={machineChip}
-            streaming={Boolean(jobBinding?.streaming || machineStatus.streaming)}
-            paused={Boolean(jobBinding?.paused)}
-            canPause={Boolean(jobBinding?.canPause)}
-            pauseDisabled={!jobBinding || jobBinding.pauseDisabled}
-            stopDisabled={!jobBinding || jobBinding.stopDisabled}
-            canEmergencyStop={Boolean(jobBinding?.canEmergencyStop)}
-            emergencyStopDisabled={!jobBinding || jobBinding.emergencyStopDisabled}
-            jobLabel={selectedGcodeMeta?.name ?? null}
-            progressPercent={
-              machineStatus.streaming && machineStatus.progressTotal > 0
-                ? Math.min(
-                    100,
-                    Math.round((machineStatus.progressSent / machineStatus.progressTotal) * 100),
-                  )
-                : null
-            }
-            onPauseResume={() => jobBinding?.onPauseResume()}
-            onStop={() => jobBinding?.onStop()}
-            onEmergencyStop={() => jobBinding?.onEmergencyStop()}
-            onFocusRun={() => setWorkspaceMode("run")}
-          />
         </div>
       ) : null}
 
@@ -1747,6 +1723,18 @@ function App() {
         workspaceMode={project ? workspaceMode : "path"}
         hasProject={project !== null}
         machineLine={machineFooterLine}
+        chip={machineChip}
+        streaming={Boolean(jobBinding?.streaming || machineStatus.streaming)}
+        paused={Boolean(jobBinding?.paused)}
+        canPause={Boolean(jobBinding?.canPause)}
+        pauseDisabled={!jobBinding || jobBinding.pauseDisabled}
+        stopDisabled={!jobBinding || jobBinding.stopDisabled}
+        canEmergencyStop={Boolean(jobBinding?.canEmergencyStop)}
+        emergencyStopDisabled={!jobBinding || jobBinding.emergencyStopDisabled}
+        onPauseResume={() => jobBinding?.onPauseResume()}
+        onStop={() => jobBinding?.onStop()}
+        onEmergencyStop={() => jobBinding?.onEmergencyStop()}
+        onFocusRun={() => setWorkspaceMode("run")}
         message={
           loading || bootstrapping
             ? t(`load.${loadingPhase}`)

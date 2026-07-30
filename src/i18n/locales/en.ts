@@ -317,7 +317,7 @@ export const en: Messages = {
     sharedProfileWarning:
       "Multiple operations target the same machine — run them one at a time.",
     online: "online",
-    offline: "offline",
+    offline: "Offline",
     comPort: "COM port",
     baud: "Baud rate",
     noPorts: "No ports",

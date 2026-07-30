@@ -4,8 +4,12 @@ import { viewBoxToMm } from "../gerber/sourceUnits";
 /** Gerber coordinates are mm; this maps them to CSS pixels for crisp rendering. */
 export const PX_PER_MM = 100;
 
-/** Longest board edge in backing-store pixels (~8192² RGBA ≈ 256 MiB per canvas). */
-export const MAX_BOARD_EDGE_PX = 8192;
+/**
+ * Longest board edge in CSS pixels. Cap below Safari/WKWebView's ~16384px canvas
+ * side limit at DPR 2, and leave room for the CAM overlay pad (120×2) so the
+ * toolpath canvas can allocate in Tauri (Chrome allows larger buffers).
+ */
+export const MAX_BOARD_EDGE_PX = 7800;
 
 /** Cap total pixels per full-board canvas (~64 MiB RGBA) so large panels stay bounded. */
 export const MAX_BOARD_PIXELS = 16_000_000;

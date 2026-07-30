@@ -137,6 +137,9 @@ function sourceToScreen(
   return [pan.x + totalScale * boardPxX, pan.y + totalScale * boardPxY];
 }
 
+/** Safari / WKWebView (Tauri) reject canvases beyond this on a side — draw calls then no-op. */
+const MAX_CANVAS_SIDE_PX = 16384;
+
 function prepareDisplayCanvas(
   canvas: HTMLCanvasElement,
   cssWidth: number,
@@ -146,15 +149,39 @@ function prepareDisplayCanvas(
     return null;
   }
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const pixelWidth = Math.round(cssWidth * dpr);
-  const pixelHeight = Math.round(cssHeight * dpr);
+  // Prefer retina, but back off so (css × dpr) stays within the WebKit canvas cap.
+  // CAM overlays are board-sized + pad and commonly exceed 8192×2 on large PCBs.
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cssEdge = Math.max(cssWidth, cssHeight);
+  if (cssEdge * dpr > MAX_CANVAS_SIDE_PX) {
+    dpr = MAX_CANVAS_SIDE_PX / cssEdge;
+  }
+
+  let pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+  let pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
 
   if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
     canvas.width = pixelWidth;
     canvas.height = pixelHeight;
+    // WebKit may clamp/zero a too-large buffer — shrink until allocation sticks.
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      const fitted = Math.max(
+        1,
+        Math.min(canvas.width || MAX_CANVAS_SIDE_PX, canvas.height || MAX_CANVAS_SIDE_PX, MAX_CANVAS_SIDE_PX),
+      );
+      const scale = fitted / cssEdge;
+      dpr = scale;
+      pixelWidth = Math.max(1, Math.round(cssWidth * dpr));
+      pixelHeight = Math.max(1, Math.round(cssHeight * dpr));
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
     canvas.style.width = `${cssWidth}px`;
     canvas.style.height = `${cssHeight}px`;
+  }
+
+  if (canvas.width < 1 || canvas.height < 1) {
+    return null;
   }
 
   const ctx = canvas.getContext("2d");
@@ -287,47 +314,6 @@ function drawBurnRangeBoard(
   });
 }
 
-function strokeScreenSegment(
-  ctx: CanvasRenderingContext2D,
-  from: [number, number],
-  to: [number, number],
-  options: CamCanvasDrawOptions,
-  lineCap: CanvasLineCap,
-  lineWidth: number,
-): void {
-  const [sx0, sy0] = sourceToScreen(
-    from[0],
-    from[1],
-    options.viewBox,
-    options.boardWidthPx,
-    options.boardHeightPx,
-    options.viewMode,
-    options.flipHorizontal,
-    options.pan,
-    options.totalScale,
-  );
-  const [sx1, sy1] = sourceToScreen(
-    to[0],
-    to[1],
-    options.viewBox,
-    options.boardWidthPx,
-    options.boardHeightPx,
-    options.viewMode,
-    options.flipHorizontal,
-    options.pan,
-    options.totalScale,
-  );
-
-  ctx.beginPath();
-  ctx.moveTo(sx0, sy0);
-  ctx.lineTo(sx1, sy1);
-  ctx.lineCap = lineCap;
-  ctx.lineJoin = "round";
-  ctx.lineWidth = lineWidth;
-  ctx.strokeStyle = CAM_BURN_RGBA;
-  ctx.stroke();
-}
-
 function strokeChainScreen(
   ctx: CanvasRenderingContext2D,
   chain: EngraveChain,
@@ -343,13 +329,35 @@ function strokeChainScreen(
   const count = closed ? points.length - 1 : points.length;
   const lineCap = closed ? "butt" : "round";
 
-  for (let i = 1; i < count; i += 1) {
-    strokeScreenSegment(ctx, points[i - 1], points[i], options, lineCap, lineWidth);
+  // One stroke() per chain — per-segment strokes are far too slow in WKWebView and
+  // can leave the overlay half-drawn (looks like “only one track”).
+  ctx.beginPath();
+  for (let i = 0; i < count; i += 1) {
+    const [sx, sy] = sourceToScreen(
+      points[i][0],
+      points[i][1],
+      options.viewBox,
+      options.boardWidthPx,
+      options.boardHeightPx,
+      options.viewMode,
+      options.flipHorizontal,
+      options.pan,
+      options.totalScale,
+    );
+    if (i === 0) {
+      ctx.moveTo(sx, sy);
+    } else {
+      ctx.lineTo(sx, sy);
+    }
   }
-
   if (closed) {
-    strokeScreenSegment(ctx, points[count - 1], points[0], options, lineCap, lineWidth);
+    ctx.closePath();
   }
+  ctx.lineCap = lineCap;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = CAM_BURN_RGBA;
+  ctx.stroke();
 }
 
 /** Fill a closed chain as a drilled bore (disc + ring) in screen pixels. */

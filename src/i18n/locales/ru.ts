@@ -317,7 +317,7 @@ export const ru = {
     sharedProfileWarning:
       "Несколько операций используют один станок — запускайте их по очереди.",
     online: "онлайн",
-    offline: "офлайн",
+    offline: "Офлайн",
     comPort: "COM-порт",
     baud: "Скорость",
     noPorts: "Нет портов",
