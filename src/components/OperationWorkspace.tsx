@@ -90,6 +90,7 @@ interface OperationWorkspaceProps {
   /** Layer highlighted in the layers panel — sync into the CAM select when compatible. */
   panelLayerId?: string | null;
   onStartSim: () => void;
+  onStopSim?: () => void;
   onGoToMachine?: () => void;
   onSendToSd?: (andRun: boolean) => void;
   onSendAndRun?: () => void;
@@ -113,6 +114,7 @@ export function OperationWorkspace({
   camDisabled = false,
   panelLayerId = null,
   onStartSim,
+  onStopSim,
   onGoToMachine,
   onSendToSd,
   onSendAndRun,
@@ -418,6 +420,124 @@ export function OperationWorkspace({
     t,
   ]);
 
+  // After restore: rebuild overlay chains without regenerating the saved G-code.
+  // Chains aren't persisted; doing this sync during open blocked (and could OOM) large jobs.
+  const restoredOverlayDoneRef = useRef(false);
+  useEffect(() => {
+    if (restoredOverlayDoneRef.current) {
+      return;
+    }
+    if (camDisabled || !layerId || !job || displayChains.length > 0) {
+      if (!job || displayChains.length > 0) {
+        restoredOverlayDoneRef.current = true;
+      }
+      return;
+    }
+    // Wait until the toolpath overlay is shown — G-code itself remains usable.
+    if (!showHatch) {
+      return;
+    }
+    // Offset fill on dense boards (e.g. mchck B_Cu) is too heavy for a silent
+    // restore rebuild in WKWebView — skip overlay; user can Generate again.
+    if (settings.fillAlgorithm === "offset") {
+      restoredOverlayDoneRef.current = true;
+      return;
+    }
+
+    const layer = project.readResult.layers.find((item) => item.id === layerId);
+    if (!layer || !isGcodeLayer(layer)) {
+      restoredOverlayDoneRef.current = true;
+      return;
+    }
+
+    restoredOverlayDoneRef.current = true;
+    let cancelled = false;
+    const requestId = generateRequestRef.current;
+
+    void (async () => {
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      if (cancelled || generateRequestRef.current !== requestId) {
+        return;
+      }
+
+      try {
+        const sourceUnits = detectSourceUnits(
+          project.plotResult,
+          project.readResult,
+          project.viewBox,
+        );
+        const plan = await new Promise<ReturnType<typeof planExposureFromLayer>>((resolve, reject) => {
+          window.setTimeout(() => {
+            try {
+              resolve(
+                isOutlineLayer(layer)
+                  ? planOutlineFromLayer(
+                      project.plotResult,
+                      layerId,
+                      project.readResult.layers,
+                      sourceUnits,
+                      settings,
+                      false,
+                    )
+                  : isDrillLayer(layer)
+                    ? planDrillFromLayer(
+                        project.plotResult,
+                        layerId,
+                        project.readResult.layers,
+                        sourceUnits,
+                        { ...settings, tool: camTool },
+                        false,
+                      )
+                    : planExposureFromLayer(
+                        project.plotResult,
+                        project.renderLayersResult,
+                        layerId,
+                        project.viewBox,
+                        sourceUnits,
+                        settings,
+                        project.readResult.layers,
+                        project.readResult,
+                        viewMode === "bottom",
+                        false,
+                      ),
+              );
+            } catch (err) {
+              reject(err);
+            }
+          }, 0);
+        });
+        if (cancelled || generateRequestRef.current !== requestId) {
+          return;
+        }
+        setDisplayChains(plan.displayChains);
+        setEngraveLineCount((n) => n || plan.engraveLineCount);
+        setChainCount((n) => n || plan.job.chainCount);
+        setRingCount((n) => n || plan.debug.ringCount);
+        if (plan.drillFit) {
+          setDrillFit(plan.drillFit);
+        }
+      } catch {
+        // Keep saved G-code; overlay stays empty until the user regenerates.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    camDisabled,
+    layerId,
+    job,
+    displayChains.length,
+    showHatch,
+    project,
+    settings,
+    camTool,
+    viewMode,
+  ]);
+
   // Auto-regenerate the preview after a settings change (debounced).
   useEffect(() => {
     if (camDisabled || !layerId || !lastFingerprintRef.current) {
@@ -558,6 +678,7 @@ export function OperationWorkspace({
         sendStatus={sendStatus}
         onShowHatch={handleShowHatch}
         onStartSim={onStartSim}
+        onStopSim={onStopSim}
         showHatch={showHatch}
         simOpen={active && simOpen}
         exposureLayerMismatch={layerMismatch}

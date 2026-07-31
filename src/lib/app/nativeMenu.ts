@@ -14,6 +14,7 @@ export interface NativeMenuActions {
   openRecent: (id: string) => void;
   loadSample: (id: string) => void;
   openAppSettings: () => void;
+  openHelp: () => void;
 }
 
 export interface NativeMenuState {
@@ -167,6 +168,13 @@ async function buildSettingsSubmenu(state: NativeMenuState): Promise<Submenu> {
     text: t("toolbar.settingsMenu"),
     items: [
       await MenuItem.new({
+        id: "app-help",
+        text: t("toolbar.help"),
+        accelerator: "F1",
+        enabled: !loading,
+        action: () => actions.openHelp(),
+      }),
+      await MenuItem.new({
         id: "app-settings",
         text: t("toolbar.appSettings"),
         accelerator: "CmdOrCtrl+,",
@@ -192,6 +200,13 @@ async function buildAppSubmenu(state: NativeMenuState): Promise<Submenu> {
         },
       }),
       await PredefinedMenuItem.new({ item: "Separator" }),
+      await MenuItem.new({
+        id: "app-help-mac",
+        text: t("toolbar.help"),
+        accelerator: "F1",
+        enabled: !loading,
+        action: () => actions.openHelp(),
+      }),
       await MenuItem.new({
         id: "app-settings-mac",
         text: t("toolbar.appSettings"),

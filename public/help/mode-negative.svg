@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.641 1.775 0.6090000000000001 0.41250000000000003" role="img" aria-label="Negative">
+  <title>Negative — MC HCK (KiCad) top copper, hatch toolpath</title>
+  <defs>
+    <style>
+      .cam-engrave, .cam-stroke-open, .cam-stroke-closed {
+        stroke: #5ec8ff;
+        stroke-width: 0.0033495000000000005;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+      }
+      .cam-trace-fill {
+        stroke: #8adbff;
+        stroke-width: 0.004354350000000001;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+        opacity: 0.92;
+      }
+      .cam-travel { display: none; }
+    </style>
+    <clipPath id="crop"><rect x="1.641" y="1.775" width="0.6090000000000001" height="0.41250000000000003"/></clipPath>
+  </defs>
+  <rect x="1.641" y="1.775" width="0.6090000000000001" height="0.41250000000000003" fill="#0d1218"/>
+  <g clip-path="url(#crop)"><g class="cam-layer" data-layer="cam-toolpath" pointer-events="none"><polyline class="cam-engrave cam-stroke-open" points="1.7514,2.185225984251973 1.7531,2.185225984251973" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.2464,2.175777165354335 2.2417,2.175777165354335" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7531,2.175777165354335 1.7514,2.175777165354335" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7514,2.1663283464566976 1.7531,2.1663283464566976" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.2417,2.1663283464566976 2.2464,2.1663283464566976" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7531,2.15687952755906 1.7514,2.15687952755906" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7531,2.1190842519685096 1.7514,2.1190842519685096" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.1489,2.062391338582684 1.9969967519685066,2.062391338582684" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8055,2.0245960629921336 1.8007,2.0245960629921336" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6579,2.0245960629921336 1.6570960629921336,2.0245960629921336" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6482,2.015147244094496 1.6579,2.015147244094496" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7612496062992138,2.015147244094496 1.7661,2.015147244094496" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8007,2.015147244094496 1.8055,2.015147244094496" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8056147356580405,2.0056984251968584 1.8005709786276738,2.0056984251968584" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7662147356580404,2.0056984251968584 1.7618002099737522,2.0056984251968584" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.762,1.9962496062992205 1.7670664041994804,1.9962496062992205" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7997002624671863,1.9962496062992205 1.8064664041994805,1.9962496062992205" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8391002624671862,1.9962496062992205 1.8408903192333437,1.9962496062992205" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8055,1.9868007874015827 1.8007,1.9868007874015827" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7661,1.9868007874015827 1.762,1.9868007874015827" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.762,1.977351968503945 1.7661,1.977351968503945" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8007,1.977351968503945 1.8055,1.977351968503945" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8055,1.967903149606307 1.8007,1.967903149606307" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7979913385826614,1.9584543307086693 1.8082314960630042,1.9584543307086693" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8548543307086693,1.9584543307086693 1.8568851968504032,1.9584543307086693" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8055,1.9490055118110314 1.8007,1.9490055118110314" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8007,1.9395566929133936 1.8055,1.9395566929133936" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.852307874015756,1.9301078740157558 1.8401,1.9301078740157558" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8055,1.9301078740157558 1.8007,1.9301078740157558" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.778240944881882,1.920659055118118 1.8428590551181179,1.920659055118118" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8055,1.9112102362204801 1.8007,1.9112102362204801" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8007,1.9017614173228423 1.8055,1.9017614173228423" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9176143773694883,1.8356196850393776 1.9159,1.8356196850393776" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.071528496337414,1.7883755905511884 2.0761160772276273,1.7883755905511884" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.085547101739394,1.7789267716535506 2.081002647189201,1.7789267716535506" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.0705 1.7945 L 2.1247 1.7397 L 2.1208 1.735 L 2.1201 1.7322 L 2.1105 1.736 L 2.1103 1.7474 L 2.1081 1.7518 L 2.07 1.7899 L 2.07 1.7952 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.1418 1.7958 L 2.1416 1.7904 L 2.1363 1.7958 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9056 1.8252 L 1.9054 1.8204 L 1.8899 1.8204 L 1.8895 1.8252 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9159 1.8374 L 1.9185 1.8347 L 1.9159 1.8346 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8007 2.0317 L 1.8045 2.0312 L 1.8055 2.0303 L 1.8055 2.0061 L 1.8075 2.0025 L 1.8107 2.0013 L 1.8357 2.0014 L 1.8487 1.9885 L 1.843 1.9884 L 1.8401 1.9874 L 1.8397 1.9951 L 1.8381 1.9974 L 1.8356 1.9985 L 1.8103 1.9986 L 1.8083 1.9979 L 1.8063 1.996 L 1.8055 1.9934 L 1.8055 1.9668 L 1.8066 1.9642 L 1.8107 1.962 L 1.8263 1.962 L 1.8346 1.961 L 1.8389 1.9579 L 1.8463 1.956 L 1.8507 1.9566 L 1.8557 1.9591 L 1.8579 1.9591 L 1.8499 1.9514 L 1.8401 1.9514 L 1.8401 1.9544 L 1.839 1.957 L 1.8349 1.9592 L 1.8103 1.9592 L 1.8067 1.9572 L 1.8055 1.954 L 1.8055 1.9274 L 1.8081 1.9234 L 1.8107 1.9226 L 1.8353 1.9226 L 1.8393 1.9252 L 1.8401 1.9304 L 1.8526 1.9304 L 1.8393 1.9171 L 1.8375 1.919 L 1.8349 1.9198 L 1.8103 1.9198 L 1.8077 1.9187 L 1.8055 1.9146 L 1.8055 1.8926 L 1.8007 1.8924 L 1.8007 1.915 L 1.7992 1.9181 L 1.7955 1.9198 L 1.7791 1.9198 L 1.7763 1.9226 L 1.7959 1.9226 L 1.7995 1.9246 L 1.8007 1.9278 L 1.8003 1.9557 L 1.7987 1.958 L 1.7962 1.9591 L 1.7772 1.9592 L 1.7744 1.962 L 1.7959 1.962 L 1.7985 1.9631 L 1.8002 1.9652 L 1.8007 1.9938 L 1.7992 1.9969 L 1.7969 1.9983 L 1.7969 2.0016 L 1.7995 2.0033 L 1.8007 2.0065 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7661 2.0061 L 1.7676 2.003 L 1.7699 2.0016 L 1.7698 1.9982 L 1.7673 1.9966 L 1.7661 1.9934 L 1.7661 1.9703 L 1.762 1.9744 L 1.762 2.0042 L 1.7596 2.0101 L 1.761 2.0134 L 1.7614 2.0186 L 1.7661 2.0192 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.6579 2.0092 L 1.6537 2.0088 L 1.6482 2.006 L 1.6482 2.0157 L 1.6579 2.0254 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.1489 2.0624 L 2.1489 2.0616 L 1.9967 2.0616 L 1.997 2.0624 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7531 2.1113 L 1.751 2.1135 L 1.7514 2.1201 L 1.7531 2.1225 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7531 2.2226 L 1.7531 2.1484 L 1.7514 2.1496 L 1.7514 2.2243 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.243 2.181 L 2.2464 2.1809 L 2.2464 2.1655 L 2.2417 2.1652 L 2.2417 2.1814 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8946 2.1834 L 1.8985 2.1797 L 1.901 2.1787 L 1.8933 2.1787 L 1.8937 2.1834 Z" fill="none" /></g></g>
+</svg>

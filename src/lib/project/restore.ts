@@ -1,9 +1,5 @@
-import type { GerberProject, Layer } from "../gerber/types";
+import type { Layer } from "../gerber/types";
 import { isDrillLayer, isOutlineLayer, millLayers } from "../gerber/exposureLayer";
-import { detectSourceUnits } from "../gerber/sourceUnits";
-import { planExposureFromLayer } from "../cam/exposure";
-import { planDrillFromLayer } from "../cam/drill";
-import { planOutlineFromLayer } from "../cam/outline";
 import { DEFAULT_EXPOSURE_SETTINGS } from "../cam/defaultSettings";
 import type {
   LaserProjectV1,
@@ -85,6 +81,7 @@ function buildOperationState(
     engraveLineCount: saved?.gcode?.engraveLineCount ?? 0,
     chainCount: saved?.gcode?.chainCount ?? 0,
     ringCount: saved?.gcode?.ringCount ?? 0,
+    // Chains are omitted on save; OperationWorkspace rebuilds them lazily (no G-code).
     displayChains: saved?.gcode?.displayChains ?? [],
     geometryFingerprint: saved?.gcode?.geometryFingerprint ?? null,
   };
@@ -145,81 +142,6 @@ export function restoredSessionFromProject(
     operations: {
       exposure: buildOperationState(savedExposure, layers, layerIds, "exposure"),
       mill: buildOperationState(savedMill, layers, layerIds, "mill"),
-    },
-  };
-}
-
-/** Rebuild hatch preview paths for an operation when they were omitted on save. */
-function augmentOperation(
-  loaded: GerberProject,
-  op: OperationSessionState,
-  kind: SavedOperationKind,
-): OperationSessionState {
-  if (op.displayChains.length > 0 || !op.layerId) {
-    return op;
-  }
-
-  try {
-    const sourceUnits = detectSourceUnits(
-      loaded.plotResult,
-      loaded.readResult,
-      loaded.viewBox,
-    );
-    const layer = loaded.readResult.layers.find((item) => item.id === op.layerId);
-    if (!layer) {
-      return op;
-    }
-
-    const plan =
-      kind === "mill" && isOutlineLayer(layer)
-        ? planOutlineFromLayer(
-            loaded.plotResult,
-            op.layerId,
-            loaded.readResult.layers,
-            sourceUnits,
-            op.settings,
-          )
-        : kind === "mill" || isDrillLayer(layer)
-          ? planDrillFromLayer(
-              loaded.plotResult,
-              op.layerId,
-              loaded.readResult.layers,
-              sourceUnits,
-              op.settings,
-            )
-          : planExposureFromLayer(
-            loaded.plotResult,
-            loaded.renderLayersResult,
-            op.layerId,
-            loaded.viewBox,
-            sourceUnits,
-            op.settings,
-            loaded.readResult.layers,
-            loaded.readResult,
-          );
-
-    return {
-      ...op,
-      displayChains: plan.displayChains,
-      engraveLineCount: op.engraveLineCount || plan.engraveLineCount,
-      chainCount: op.chainCount || plan.job.chainCount,
-      ringCount: op.ringCount || plan.debug.ringCount,
-      job: op.job ?? plan.job,
-    };
-  } catch {
-    return op;
-  }
-}
-
-export function augmentRestoredSessionWithCamPreview(
-  loaded: GerberProject,
-  session: RestoredSessionUi,
-): RestoredSessionUi {
-  return {
-    ...session,
-    operations: {
-      exposure: augmentOperation(loaded, session.operations.exposure, "exposure"),
-      mill: augmentOperation(loaded, session.operations.mill, "mill"),
     },
   };
 }

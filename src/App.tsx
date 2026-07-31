@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import "./App.css";
 import { AppSettingsModal } from "./components/AppSettingsModal";
+import { HelpModal } from "./components/HelpModal";
 import { AppStatusBar } from "./components/AppStatusBar";
 import { AppToolbar, type MachineStatusChip } from "./components/AppToolbar";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
@@ -80,7 +81,7 @@ import {
 } from "./lib/project/recentProjects";
 import { renderProjectThumbnail } from "./lib/viewer/thumbnail";
 import { readProjectFileFromDisk, saveProjectFile } from "./lib/project/projectFile";
-import { restoredSessionFromProject, augmentRestoredSessionWithCamPreview } from "./lib/project/restore";
+import { restoredSessionFromProject } from "./lib/project/restore";
 import {
   buildProjectSnapshot,
   filesFromProjectSource,
@@ -201,6 +202,7 @@ function App() {
   const [gcodeFiles, setGcodeFiles] = useState<StoredGcodeFileMeta[]>([]);
   const [selectedGcodeId, setSelectedGcodeId] = useState<string | null>(null);
   const [appSettingsOpen, setAppSettingsOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const [viewMode, setViewMode] = useState<BoardViewMode>("top");
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>("mm");
@@ -539,10 +541,7 @@ function App() {
         const files = await filesFromProjectSource(snapshot.source);
         setLoadingFileCount(files.length);
         const loaded = await loadGerberFiles(files, setLoadingPhase);
-        const session = augmentRestoredSessionWithCamPreview(
-          loaded,
-          restoredSessionFromProject(snapshot, loaded.readResult.layers),
-        );
+        const session = restoredSessionFromProject(snapshot, loaded.readResult.layers);
         applyRestoredSession(loaded, session, snapshot.source);
       } catch (err) {
         setError(
@@ -1374,6 +1373,7 @@ function App() {
         camDisabled={machineBusy}
         panelLayerId={selectedLayerId}
         onStartSim={handleStartSim}
+        onStopSim={handleCloseSim}
         onGoToMachine={() => void handleSendToMachine()}
         onSendAndRun={() => void handleSendAndRun()}
         onSendToSd={handleSendToSd}
@@ -1404,6 +1404,7 @@ function App() {
         openRecent: (id) => void handleOpenRecent(id),
         loadSample: (sampleId) => void loadSample(sampleId),
         openAppSettings: () => setAppSettingsOpen(true),
+        openHelp: () => setHelpOpen(true),
       },
     }).catch((err) => {
       console.warn("Failed to sync native app menu:", err);
@@ -1447,6 +1448,7 @@ function App() {
         onRightPanelToggle={() => setRightPanelCollapsed((prev) => !prev)}
         onTerminalToggle={() => setTerminalCollapsed((prev) => !prev)}
         onOpenAppSettings={() => setAppSettingsOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
         useNativeFileMenu={isTauri()}
       />
       <input
@@ -1715,6 +1717,8 @@ function App() {
           }}
         />
       ) : null}
+
+      {helpOpen ? <HelpModal onClose={() => setHelpOpen(false)} /> : null}
 
       <AppStatusBar
         unit={displayUnit}

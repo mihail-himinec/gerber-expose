@@ -58,6 +58,7 @@ interface AppToolbarProps {
   onRightPanelToggle?: () => void;
   onTerminalToggle?: () => void;
   onOpenAppSettings?: () => void;
+  onOpenHelp?: () => void;
   /** When true, Open / Project live in the native app menu instead of the toolbar. */
   useNativeFileMenu?: boolean;
 }
@@ -89,11 +90,12 @@ export function AppToolbar({
   onRightPanelToggle,
   onTerminalToggle,
   onOpenAppSettings,
+  onOpenHelp,
   useNativeFileMenu = false,
 }: AppToolbarProps) {
   const { t, locale, setLocale } = useI18n();
   const unitSuffix = unitLabel(displayUnit);
-  const showGridTools = workspaceMode !== "run";
+  const showGridTools = hasProject && workspaceMode !== "run";
 
   const recentMenuItem: MenuItem =
     recentProjects.length === 0
@@ -251,6 +253,19 @@ export function AppToolbar({
           ariaLabel={t("lang.label")}
         />
 
+        {onOpenHelp ? (
+          <button
+            type="button"
+            className="toolbar-icon-btn"
+            onClick={onOpenHelp}
+            disabled={loading}
+            title={t("toolbar.help")}
+            aria-label={t("toolbar.help")}
+          >
+            <IconHelp />
+          </button>
+        ) : null}
+
         {!useNativeFileMenu && onOpenAppSettings ? (
           <button
             type="button"
@@ -333,6 +348,16 @@ function IconSave() {
       <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
       <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
       <path d="M7 3v4a1 1 0 0 0 1 1h7" />
+    </svg>
+  );
+}
+
+function IconHelp() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9a2.5 2.5 0 1 1 3.8 2.1c-.7.4-1.3.9-1.3 1.9" />
+      <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
     </svg>
   );
 }

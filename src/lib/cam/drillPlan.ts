@@ -187,6 +187,8 @@ export function planDrillFromLayer(
   layers: Layer[],
   sourceUnits: SourceUnits,
   settings: Partial<DrillPlanSettings>,
+  /** When false, skip G-code emission (restore/overlay rebuild only). */
+  includeGcode = true,
 ): ExposurePlan {
   const tree: ImageTree | undefined = plotResult.plotTreesById[layerId];
   if (!tree) {
@@ -218,26 +220,36 @@ export function planDrillFromLayer(
     ? millPreviewChains(hits, toolRadiusSource)
     : laserPreviewChains(hits, spotRadius);
   const displayChains = flipYChains(plotChains);
-  const originBounds = jobOriginBoundsMm(plotResult, layers, sourceUnits);
   const hitsMm = hitsToMm(hits, sourceUnits);
   const drillFit = isMill ? computeDrillFit(hitsMm, toolDiameterMm) : undefined;
-  const job = isMill
-      ? buildMillDrillGcodeFromHits(hitsMm, {
-          safeZMm: settings.safeZMm,
-          cutDepthMm: settings.cutDepthMm,
-          peckDepthMm: settings.peckDepthMm,
-          plungeFeedMm: settings.plungeFeedMm,
-          toolDiameterMm: settings.toolDiameterMm,
-          spindleRpm: settings.spindleRpm,
-          origin: settings.origin,
-          header: settings.header,
-          originBounds,
-        })
-      : buildDrillGcodeFromHits(hitsMm, {
-          ...settings,
-          spotDiameterMm: spotMm,
-          originBounds,
-        });
+  const job = includeGcode
+    ? (() => {
+        const originBounds = jobOriginBoundsMm(plotResult, layers, sourceUnits);
+        return isMill
+          ? buildMillDrillGcodeFromHits(hitsMm, {
+              safeZMm: settings.safeZMm,
+              cutDepthMm: settings.cutDepthMm,
+              peckDepthMm: settings.peckDepthMm,
+              plungeFeedMm: settings.plungeFeedMm,
+              toolDiameterMm: settings.toolDiameterMm,
+              spindleRpm: settings.spindleRpm,
+              origin: settings.origin,
+              header: settings.header,
+              originBounds,
+            })
+          : buildDrillGcodeFromHits(hitsMm, {
+              ...settings,
+              spotDiameterMm: spotMm,
+              originBounds,
+            });
+      })()
+    : {
+        gcode: "",
+        lineCount: 0,
+        segmentCount: 0,
+        chainCount: plotChains.length,
+        bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+      };
 
   return {
     toolpathChains: plotChains,

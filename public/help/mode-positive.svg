@@ -1,0 +1,1128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.641 1.775 0.6090000000000001 0.41250000000000003" role="img" aria-label="Positive">
+  <title>Positive — MC HCK (KiCad) top copper, hatch toolpath</title>
+  <defs>
+    <style>
+      .cam-engrave, .cam-stroke-open, .cam-stroke-closed {
+        stroke: #5ec8ff;
+        stroke-width: 0.0033495000000000005;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+      }
+      .cam-trace-fill {
+        stroke: #8adbff;
+        stroke-width: 0.004354350000000001;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+        opacity: 0.92;
+      }
+      .cam-travel { display: none; }
+    </style>
+    <clipPath id="crop"><rect x="1.641" y="1.775" width="0.6090000000000001" height="0.41250000000000003"/></clipPath>
+  </defs>
+  <rect x="1.641" y="1.775" width="0.6090000000000001" height="0.41250000000000003" fill="#0d1218"/>
+  <g clip-path="url(#crop)"><g class="cam-layer" data-layer="cam-toolpath" pointer-events="none"><polyline class="cam-engrave cam-stroke-open" points="1.7514,2.187421259842523 1.7581,2.187421259842523" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.1559,2.187421259842523 2.1598,2.187421259842523" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.193,2.187421259842523 2.1941016062992147,2.187421259842523" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.1598,2.1779724409448855 2.1559,2.1779724409448855" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7581,2.1779724409448855 1.7514,2.1779724409448855" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7514,2.168523622047248 1.7581,2.168523622047248" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.1546,2.168523622047248 2.1611,2.168523622047248" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.19741725125268,2.1590748031496103 2.193,2.1590748031496103" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7581,2.1590748031496103 1.7514,2.1590748031496103" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7514,2.1496259842519727 1.7581,2.1496259842519727" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9457,2.140177165354335 1.9429228346456648,2.140177165354335" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7581,2.140177165354335 1.7514,2.140177165354335" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7514,2.1307283464566975 1.7581,2.1307283464566975" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7581,2.12127952755906 1.7514,2.12127952755906" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.656284645669289,2.1118307086614223 1.7278923884514368,2.1118307086614223" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.750004566929138,2.1118307086614223 1.7581,2.1118307086614223" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8962307086614223,2.1118307086614223 1.9027340832395936,2.1118307086614223" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9026,2.1023818897637847 1.897406036745405,2.1023818897637847" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7051,2.1023818897637847 1.7002,2.1023818897637847" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6579190101237353,2.092933070866147 1.7473476940382437,2.092933070866147" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8623,2.092933070866147 1.8631112860892354,2.092933070866147" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8968553805774315,2.092933070866147 1.9026,2.092933070866147" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6500444881889913,2.0551377952755967 1.6535240813648318,2.0551377952755967" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.781,2.0362401574803215 1.7859,2.0362401574803215" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7859,2.026791338582684 1.781,2.026791338582684" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7802397200349949,2.0173425196850463 1.786597862767156,2.0173425196850463" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7859,2.0078937007874087 1.781,2.0078937007874087" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.781,1.9984448818897709 1.7859,1.9984448818897709" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7859,1.988996062992133 1.781,1.988996062992133" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7802,1.9795472440944952 1.7867,1.9795472440944952" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7340992125984183,1.9512007874015818 1.729,1.9512007874015818" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7482,1.9323031496063061 1.7461,1.9323031496063061" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7461,1.9228543307086683 1.7482,1.9228543307086683" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9359527559055152,1.9134055118110305 1.9336192913386068,1.9134055118110305" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9060614173227866,1.9134055118110305 1.8970018372703434,1.9134055118110305" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7490692913386068,1.9134055118110305 1.7461,1.9134055118110305" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8602566929133926,1.9039566929133926 1.861647769028869,1.9039566929133926" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.204510236220479,1.8756102362204792 2.1998897637795207,1.8756102362204792" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7279,1.8378149606299279 1.724885039370072,1.8378149606299279" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6689992125984352,1.82836614173229 1.67373385826771,1.82836614173229" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.72536614173229,1.82836614173229 1.729950787401565,1.82836614173229" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9207418534221639,1.8189173228346522 1.9188551181102318,1.8189173228346522" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7451,1.8189173228346522 1.7413913385826738,1.8189173228346522" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7226882525334626,1.8189173228346522 1.7159173228346523,1.8189173228346522" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6831826771653478,1.8189173228346522 1.6764117474665374,1.8189173228346522" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6859029377493666,1.8094685039370144 1.6926314960629856,1.8094685039370144" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7064685039370144,1.8094685039370144 1.7131970622506334,1.8094685039370144" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9187,1.8000196850393766 1.916660629921247,1.8000196850393766" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9030792650918786,1.8000196850393766 1.8920606299212468,1.8000196850393766" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7053028121484823,1.8000196850393766 1.6938633858267704,1.8000196850393766" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.653,1.8000196850393766 1.6470497905846875,1.8000196850393766" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6875708661417388,1.7905708661417388 1.6943708661417387,1.7905708661417388" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7048172665916697,1.7905708661417388 1.7115080216535368,1.7905708661417388" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8951,1.7905708661417388 1.9,1.7905708661417388" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="2.046792650918633,1.781122047244101 2.045622047244101,1.781122047244101" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.9166334083239567,1.781122047244101 1.8784406824147004,1.781122047244101" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.8139954608615088,1.781122047244101 1.8003406824147004,1.781122047244101" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.7209146583239532,1.781122047244101 1.7141817210348642,1.781122047244101" fill="none" />
+<polyline class="cam-engrave cam-stroke-open" points="1.6849220472441009,1.781122047244101 1.678122047244101,1.781122047244101" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7279 1.832 L 1.7299 1.8284 L 1.7332 1.827 L 1.7292 1.8254 L 1.7068 1.8031 L 1.7052 1.7987 L 1.7066 1.7955 L 1.7291 1.7729 L 1.7331 1.7713 L 1.7291 1.7691 L 1.7273 1.7653 L 1.7257 1.7695 L 1.7035 1.7919 L 1.6991 1.7935 L 1.6959 1.7921 L 1.6733 1.7695 L 1.6714 1.7657 L 1.6697 1.7693 L 1.666 1.7713 L 1.6698 1.7728 L 1.6923 1.7953 L 1.6939 1.7998 L 1.6925 1.8029 L 1.6694 1.8259 L 1.666 1.827 L 1.67 1.8292 L 1.6717 1.8328 L 1.6733 1.8288 L 1.6953 1.8067 L 1.6996 1.8048 L 1.7029 1.8059 L 1.7262 1.8293 L 1.7273 1.8339 L 1.724 1.8387 L 1.7279 1.841 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9187 1.7982 L 1.9152 1.8005 L 1.9048 1.8006 L 1.9012 1.7986 L 1.9 1.7954 L 1.9 1.7867 L 1.902 1.7831 L 1.9052 1.7819 L 1.9113 1.7819 L 1.9162 1.7839 L 1.9169 1.7805 L 1.9186 1.7788 L 1.8766 1.7788 L 1.8784 1.781 L 1.8788 1.7841 L 1.8834 1.782 L 1.8903 1.7819 L 1.8939 1.7839 L 1.8951 1.7871 L 1.8951 1.7958 L 1.8936 1.7989 L 1.8899 1.8006 L 1.8785 1.8 L 1.8795 1.803 L 1.8786 1.806 L 1.8929 1.8055 L 1.8996 1.8063 L 1.903 1.8055 L 1.9149 1.8055 L 1.9187 1.8078 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8552 1.781 L 1.8571 1.7788 L 1.8542 1.7788 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8128 1.7866 L 1.8148 1.7788 L 1.7984 1.7788 L 1.8007 1.7823 L 1.7996 1.7866 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.0469 1.7808 L 2.0474 1.7796 L 2.0445 1.78 L 2.0465 1.782 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.653 1.8007 L 1.6536 1.7914 L 1.6497 1.7926 L 1.6464 1.791 L 1.6471 1.7953 L 1.6463 1.8076 L 1.6503 1.8061 L 1.6539 1.8077 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7451 1.8088 L 1.7431 1.8154 L 1.7392 1.8232 L 1.7427 1.8234 L 1.7451 1.8254 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9457 1.8091 L 1.9435 1.8109 L 1.9457 1.8115 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9187 1.822 L 1.9242 1.8152 L 1.9213 1.8144 L 1.9197 1.8129 L 1.919 1.8187 L 1.9165 1.8221 L 1.9181 1.8234 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9457 1.8519 L 1.942 1.8526 L 1.9457 1.855 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7279 1.8688 L 1.7243 1.871 L 1.7279 1.8753 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.199 1.8837 L 2.2008 1.88 L 2.206 1.8767 L 2.2042 1.8753 L 2.203 1.8722 L 2.1944 1.8807 L 2.1969 1.8815 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8617 1.9038 L 1.8601 1.8962 L 1.8579 1.8981 L 1.8548 1.8985 L 1.8613 1.905 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.938 1.9164 L 1.9356 1.9119 L 1.9358 1.9098 L 1.938 1.9058 L 1.9358 1.9086 L 1.9332 1.9095 L 1.9054 1.9095 L 1.9022 1.9082 L 1.8981 1.9082 L 1.897 1.9091 L 1.8969 1.9131 L 1.8981 1.9147 L 1.9022 1.9147 L 1.9061 1.9134 L 1.9336 1.9134 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7514 1.9135 L 1.7487 1.9133 L 1.7461 1.9113 L 1.7461 1.9393 L 1.7482 1.9369 L 1.7483 1.9204 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7343 1.951 L 1.7309 1.9505 L 1.729 1.9488 L 1.729 1.9563 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7837 2.0416 L 1.7859 2.0363 L 1.7859 2.0243 L 1.7867 2.0218 L 1.7859 2.0142 L 1.7859 1.9849 L 1.7867 1.9783 L 1.7855 1.977 L 1.7814 1.977 L 1.7802 1.9783 L 1.781 1.9857 L 1.781 2.015 L 1.7802 2.0177 L 1.781 2.037 L 1.7788 2.0407 L 1.7821 2.0421 L 1.7832 2.0437 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7624 2.0345 L 1.7623 2.0306 L 1.7594 2.0337 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.6533 2.0578 L 1.6532 2.0544 L 1.6525 2.0539 L 1.6497 2.055 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8601 2.0627 L 1.8611 2.0588 L 1.8605 2.0574 L 1.8548 2.0632 L 1.8575 2.0634 L 1.8601 2.0654 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7953 2.0672 L 1.7934 2.0661 L 1.7936 2.0689 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8973 2.1188 L 1.9005 2.1182 L 1.9031 2.1191 L 1.9026 2.0927 L 1.9034 2.087 L 1.9026 2.0853 L 1.8981 2.0852 L 1.8942 2.0865 L 1.8666 2.0865 L 1.8632 2.0847 L 1.8646 2.0886 L 1.8623 2.0929 L 1.8624 2.0946 L 1.8644 2.0915 L 1.8676 2.0904 L 1.8929 2.0904 L 1.8955 2.0915 L 1.8972 2.0936 L 1.8977 2.1014 L 1.8957 2.105 L 1.8925 2.1062 L 1.8669 2.1062 L 1.8638 2.1047 L 1.8624 2.1024 L 1.8629 2.1071 L 1.8616 2.1098 L 1.8692 2.1092 L 1.8736 2.1101 L 1.8929 2.1101 L 1.8969 2.1127 L 1.8977 2.1153 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7258 2.1162 L 1.7268 2.1129 L 1.7282 2.1116 L 1.7099 2.1116 L 1.7068 2.1101 L 1.7051 2.1064 L 1.7051 2.1016 L 1.7066 2.0985 L 1.7103 2.0968 L 1.7481 2.0973 L 1.7472 2.0944 L 1.748 2.0914 L 1.6588 2.0919 L 1.6572 2.0913 L 1.6581 2.0949 L 1.6571 2.0973 L 1.6967 2.0972 L 1.6997 2.1 L 1.7002 2.1068 L 1.6982 2.1104 L 1.695 2.1116 L 1.6624 2.1116 L 1.6569 2.109 L 1.6551 2.1134 L 1.7197 2.1134 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.7576 2.2251 L 1.7586 2.1062 L 1.7548 2.1068 L 1.7511 2.1042 L 1.7498 2.1075 L 1.7468 2.1101 L 1.7499 2.1117 L 1.7514 2.1154 L 1.7512 2.2314 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.914 2.1224 L 1.9071 2.1223 L 1.9087 2.1244 L 1.909 2.1274 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.8878 2.1244 L 1.8896 2.1224 L 1.8866 2.1224 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9536 2.1294 L 1.9584 2.1291 L 1.9561 2.1257 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 1.9457 2.1386 L 1.946 2.1371 L 1.9404 2.1427 L 1.9431 2.1429 L 1.9457 2.145 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.193 2.1644 L 2.1976 2.1589 L 2.1952 2.1584 L 2.193 2.1566 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.1554 2.2048 L 2.1604 2.2049 L 2.1598 2.1744 L 2.1611 2.1714 L 2.1611 2.1672 L 2.1594 2.1659 L 2.1563 2.1659 L 2.1546 2.1672 L 2.1546 2.1713 L 2.1559 2.1751 Z" fill="none" />
+<path class="cam-engrave cam-stroke-closed" d="M 2.1931 2.1935 L 2.1974 2.1913 L 2.193 2.1857 Z" fill="none" /><path class="cam-trace-fill cam-stroke-open" d="M 2.2931094488188988 2.066809448818899 L 2.235048312710911 2.066809448818899" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.3255 2.1422 L 2.3278 2.1405 L 2.3288 2.1379 L 2.3282 2.1352 L 2.3043 2.111 L 2.3043 2.08 L 2.3035 2.0773 L 2.2903 2.064 L 2.2868 2.0625 L 2.2398 2.0625 L 2.2371 2.0633 L 2.2353 2.0654 L 2.2348 2.0682 L 2.236 2.0707 L 2.2383 2.0723 L 2.2848 2.0725 L 2.2943 2.082 L 2.2943 2.113 L 2.2951 2.1157 L 2.3203 2.141 L 2.3227 2.1424 L 2.3255 2.1422" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.28590472440945 2.10960472440945 L 2.2338382677165356 2.10960472440945" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.3135 2.1472 L 2.3158 2.1455 L 2.3168 2.1429 L 2.3153 2.139 L 2.281 2.1047 L 2.2786 2.1033 L 2.2385 2.1032 L 2.2358 2.104 L 2.234 2.1061 L 2.2335 2.1089 L 2.2347 2.1114 L 2.237 2.113 L 2.2755 2.1132 L 2.3083 2.146 L 2.3107 2.1474 L 2.3135 2.1472" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 2.0935 L 2.2768 2.0935" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2788048228346462 2.0840511811023625 L 2.2366397637795257 2.0840511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2795 2.0927 L 2.2813 2.0906 L 2.2818 2.0878 L 2.2806 2.0853 L 2.2768 2.0835 L 2.2385 2.0835 L 2.2358 2.0843 L 2.234 2.0864 L 2.2335 2.0892 L 2.2347 2.0917 L 2.2385 2.0935 L 2.2768 2.0935 L 2.2795 2.0927" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2359488188976377 2.0643511811023623 L 2.243429133858268 2.0643511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2408 2.0732 L 2.2447 2.0686 L 2.2445 2.0658 L 2.2428 2.0635 L 2.2402 2.0625 L 2.2363 2.064 L 2.2336 2.0677 L 2.2338 2.0705 L 2.2355 2.0728 L 2.2381 2.0738 L 2.2408 2.0732" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 2.0542 L 2.2855 2.0542" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2875048228346455 2.044751181102362 L 2.2366397637795274 2.044751181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2882 2.0534 L 2.29 2.0513 L 2.2905 2.0485 L 2.2893 2.046 L 2.2855 2.0442 L 2.2385 2.0442 L 2.2358 2.045 L 2.234 2.0471 L 2.2335 2.0499 L 2.2347 2.0524 L 2.2385 2.0542 L 2.2855 2.0542 L 2.2882 2.0534" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 2.0345 L 2.2828 2.0345" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2848048228346456 2.0250511811023624 L 2.2366397637795274 2.0250511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2855 2.0337 L 2.2873 2.0316 L 2.2878 2.0288 L 2.2866 2.0263 L 2.2828 2.0245 L 2.2385 2.0245 L 2.2358 2.0253 L 2.234 2.0274 L 2.2335 2.0302 L 2.2347 2.0327 L 2.2385 2.0345 L 2.2828 2.0345 L 2.2855 2.0337" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 2.0148 L 2.28 2.0148" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.282004822834646 2.0053511811023625 L 2.2366397637795257 2.0053511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2827 2.014 L 2.2845 2.0119 L 2.285 2.0091 L 2.2838 2.0066 L 2.28 2.0048 L 2.2385 2.0048 L 2.2358 2.0056 L 2.234 2.0077 L 2.2335 2.0105 L 2.2347 2.013 L 2.2385 2.0148 L 2.28 2.0148 L 2.2827 2.014" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 1.8968 L 2.2695 1.8968" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2715048228346455 1.8873511811023622 L 2.2366397637795274 1.8873511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2722 1.896 L 2.274 1.8939 L 2.2745 1.8911 L 2.2733 1.8886 L 2.2695 1.8868 L 2.2385 1.8868 L 2.2358 1.8876 L 2.234 1.8897 L 2.2335 1.8925 L 2.2347 1.895 L 2.2385 1.8968 L 2.2695 1.8968 L 2.2722 1.896" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.3930023622047245 1.7910023622047244 L 2.178445133858268 1.7910023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.4017 1.8097 L 2.404 1.808 L 2.405 1.8054 L 2.4044 1.8027 L 2.3885 1.7865 L 2.385 1.785 L 2.1833 1.785 L 2.1806 1.7858 L 2.1788 1.7879 L 2.1783 1.7907 L 2.1795 1.7932 L 2.1833 1.795 L 2.383 1.795 L 2.3965 1.8085 L 2.3989 1.8099 L 2.4017 1.8097" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2362610236220473 1.805851181102362 L 2.2426389763779526 1.805851181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2409 1.8151 L 2.244 1.8129 L 2.2447 1.8089 L 2.2422 1.8055 L 2.2383 1.8048 L 2.2349 1.8073 L 2.2344 1.8115 L 2.2367 1.8146 L 2.2409 1.8151" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2345 1.8056511811023621 L 2.2445 1.8056511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2427 1.8139 L 2.2443 1.8116 L 2.2445 1.802 L 2.2437 1.7993 L 2.2416 1.7975 L 2.2388 1.797 L 2.2363 1.7982 L 2.2347 1.8005 L 2.2345 1.8101 L 2.2353 1.8128 L 2.2374 1.8146 L 2.2402 1.8151 L 2.2427 1.8139" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2165 1.807 L 2.3295 1.807" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.3315048228346456 1.7975511811023621 L 2.214639763779528 1.7975511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.3322 1.8062 L 2.334 1.8041 L 2.3345 1.8013 L 2.3333 1.7988 L 2.3295 1.797 L 2.2165 1.797 L 2.2138 1.7978 L 2.212 1.7999 L 2.2115 1.8027 L 2.2127 1.8052 L 2.2165 1.807 L 2.3295 1.807 L 2.3322 1.8062" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 1.9362 L 2.2671 1.9362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2691048228346458 1.926751181102362 L 2.236639763779528 1.926751181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2698 1.9354 L 2.2716 1.9333 L 2.2721 1.9305 L 2.2709 1.928 L 2.2671 1.9262 L 2.2385 1.9262 L 2.2358 1.927 L 2.234 1.9291 L 2.2335 1.9319 L 2.2347 1.9344 L 2.2385 1.9362 L 2.2671 1.9362 L 2.2698 1.9354" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 1.9165 L 2.2678 1.9165" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2698048228346455 1.9070511811023623 L 2.2366397637795274 1.9070511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2705 1.9157 L 2.2723 1.9136 L 2.2728 1.9108 L 2.2716 1.9083 L 2.2678 1.9065 L 2.2385 1.9065 L 2.2358 1.9073 L 2.234 1.9094 L 2.2335 1.9122 L 2.2347 1.9147 L 2.2385 1.9165 L 2.2678 1.9165 L 2.2705 1.9157" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 1.9558 L 2.2685 1.9558" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2705048228346456 1.9463511811023622 L 2.236639763779528 1.9463511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2712 1.955 L 2.273 1.9529 L 2.2735 1.9501 L 2.2723 1.9476 L 2.2685 1.9458 L 2.2385 1.9458 L 2.2358 1.9466 L 2.234 1.9487 L 2.2335 1.9515 L 2.2347 1.954 L 2.2385 1.9558 L 2.2685 1.9558 L 2.2712 1.955" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 1.9755 L 2.2678 1.9755" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2698048228346455 1.9660511811023622 L 2.2366397637795274 1.9660511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2705 1.9747 L 2.2723 1.9726 L 2.2728 1.9698 L 2.2716 1.9673 L 2.2678 1.9655 L 2.2385 1.9655 L 2.2358 1.9663 L 2.234 1.9684 L 2.2335 1.9712 L 2.2347 1.9737 L 2.2385 1.9755 L 2.2678 1.9755 L 2.2705 1.9747" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2385 1.9952 L 2.2671 1.9952" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2691048228346458 1.9857511811023623 L 2.2366397637795274 1.9857511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2698 1.9944 L 2.2716 1.9923 L 2.2721 1.9895 L 2.2709 1.987 L 2.2671 1.9852 L 2.2385 1.9852 L 2.2358 1.986 L 2.234 1.9881 L 2.2335 1.9909 L 2.2347 1.9934 L 2.2385 1.9952 L 2.2671 1.9952 L 2.2698 1.9944" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9950999999999999 L 2.2680000000000002 1.9950999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 1.985651181102362 L 2.209 1.985651181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9950999999999999 L 2.2680000000000002 1.9950999999999999 L 2.2680000000000002 1.9852999999999998 L 2.209 1.9852999999999998 L 2.209 1.9950999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0147 L 2.2680000000000002 2.0147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 2.0052511811023623 L 2.209 2.0052511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0147 L 2.2680000000000002 2.0147 L 2.2680000000000002 2.0049 L 2.209 2.0049 L 2.209 2.0147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0344 L 2.2680000000000002 2.0344" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 2.0249511811023626 L 2.209 2.0249511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0344 L 2.2680000000000002 2.0344 L 2.2680000000000002 2.0246000000000004 L 2.209 2.0246000000000004 L 2.209 2.0344" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0541 L 2.2680000000000002 2.0541" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 2.0446511811023624 L 2.209 2.0446511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0541 L 2.2680000000000002 2.0541 L 2.2680000000000002 2.0443000000000002 L 2.209 2.0443000000000002 L 2.209 2.0541" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0737 L 2.2680000000000002 2.0737" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 2.0642511811023625 L 2.209 2.0642511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0737 L 2.2680000000000002 2.0737 L 2.2680000000000002 2.0639000000000003 L 2.209 2.0639000000000003 L 2.209 2.0737" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0934 L 2.2680000000000002 2.0934" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 2.0839511811023623 L 2.209 2.0839511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.0934 L 2.2680000000000002 2.0934 L 2.2680000000000002 2.0836 L 2.209 2.0836 L 2.209 2.0934" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.1131 L 2.2680000000000002 2.1131" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 2.1036511811023626 L 2.209 2.1036511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 2.1131 L 2.2680000000000002 2.1131 L 2.2680000000000002 2.1033000000000004 L 2.209 2.1033000000000004 L 2.209 2.1131" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.201861023622047 2.1287511811023623 L 2.208238976377953 2.1287511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2065 2.138 L 2.2096 2.1358 L 2.2103 2.1318 L 2.2078 2.1284 L 2.2039 2.1277 L 2.2005 2.1302 L 2.1998 2.1341 L 2.2023 2.1375 L 2.2065 2.138" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2083610236220474 2.1708511811023623 L 2.214738976377953 2.1708511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.213 2.1801 L 2.2161 2.1779 L 2.2166 2.1736 L 2.2143 2.1705 L 2.2104 2.1698 L 2.207 2.1723 L 2.2063 2.1762 L 2.2088 2.1796 L 2.213 2.1801" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2116 2.1753 L 2.2169 2.1698 L 2.2116 2.1753" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2174 2.1704 L 2.2285 2.1704" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2285 2.1704 L 2.2295 2.17 L 2.2286 2.1696 L 2.2165 2.1699 L 2.2285 2.1704" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2181 2.1805 L 2.2307 2.1805" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2307 2.1710511811023623 L 2.2181 2.1710511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2307 2.1805 L 2.2307 2.1659 L 2.2181 2.1659 L 2.2181 2.1805 L 2.2307 2.1805" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2616659115687505 2.1404047244094495 L 2.21532301034685 2.1404047244094495" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.200732344033918 2.130955905511812 L 2.219073543307091 2.130955905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2669 2.177 L 2.2687 2.1732 L 2.2687 2.146 L 2.2679 2.1433 L 2.2658 2.1415 L 2.2062 2.1281 L 2.2034 2.1283 L 2.2011 2.13 L 2.2001 2.1326 L 2.2007 2.1353 L 2.204 2.1379 L 2.2587 2.15 L 2.2587 2.1732 L 2.2595 2.1759 L 2.2616 2.1777 L 2.2644 2.1782 L 2.2669 2.177" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 2.179802362204725 L 2.1824 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1824 2.1703535433070873 L 2.1726 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 2.1609047244094497 L 2.1824 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1824 2.151455905511812 L 2.1726 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 2.1420070866141745 L 2.1824 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 2.1987 L 2.1824 2.1987 L 2.1824 2.1397 L 2.1726 2.1397 L 2.1726 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 2.179802362204725 L 2.1626999999999996 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1626999999999996 2.1703535433070873 L 2.1529 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 2.1609047244094497 L 2.1626999999999996 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1626999999999996 2.151455905511812 L 2.1529 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 2.1420070866141745 L 2.1626999999999996 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 2.1987 L 2.1626999999999996 2.1987 L 2.1626999999999996 2.1397 L 2.1529 2.1397 L 2.1529 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 2.179802362204725 L 2.143 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.143 2.1703535433070873 L 2.1332 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 2.1609047244094497 L 2.143 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.143 2.151455905511812 L 2.1332 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 2.1420070866141745 L 2.143 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 2.1987 L 2.143 2.1987 L 2.143 2.1397 L 2.1332 2.1397 L 2.1332 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 2.179802362204725 L 2.1233999999999997 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1233999999999997 2.1703535433070873 L 2.1136 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 2.1609047244094497 L 2.1233999999999997 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1233999999999997 2.151455905511812 L 2.1136 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 2.1420070866141745 L 2.1233999999999997 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 2.1987 L 2.1233999999999997 2.1987 L 2.1233999999999997 2.1397 L 2.1136 2.1397 L 2.1136 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0934 2.185253543307087 L 2.1034 2.185253543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1034 2.1758047244094496 L 2.0934 2.1758047244094496" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.094813283122218 2.166355905511812 L 2.101965223097114 2.166355905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1016 2.2124 L 2.1034 2.2086 L 2.1034 2.1696 L 2.1026 2.1669 L 2.1005 2.1651 L 2.0977 2.1646 L 2.0952 2.1658 L 2.0934 2.1696 L 2.0934 2.2086 L 2.0942 2.2113 L 2.0963 2.2131 L 2.0991 2.2136 L 2.1016 2.2124" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 2.179802362204725 L 2.1037 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1037 2.1703535433070873 L 2.0939 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 2.1609047244094497 L 2.1037 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1037 2.151455905511812 L 2.0939 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 2.1420070866141745 L 2.1037 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 2.1987 L 2.1037 2.1987 L 2.1037 2.1397 L 2.0939 2.1397 L 2.0939 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 2.179802362204725 L 2.0839999999999996 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0839999999999996 2.1703535433070873 L 2.0742 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 2.1609047244094497 L 2.0839999999999996 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0839999999999996 2.151455905511812 L 2.0742 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 2.1420070866141745 L 2.0839999999999996 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 2.1987 L 2.0839999999999996 2.1987 L 2.0839999999999996 2.1397 L 2.0742 2.1397 L 2.0742 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 2.179802362204725 L 2.0643999999999996 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0643999999999996 2.1703535433070873 L 2.0545999999999998 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 2.1609047244094497 L 2.0643999999999996 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0643999999999996 2.151455905511812 L 2.0545999999999998 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 2.1420070866141745 L 2.0643999999999996 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 2.1987 L 2.0643999999999996 2.1987 L 2.0643999999999996 2.1397 L 2.0545999999999998 2.1397 L 2.0545999999999998 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0653 2.1872047244094497 L 2.0553 2.1872047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0553 2.177755905511812 L 2.0653 2.177755905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0647983960338294 2.1683070866141745 L 2.0556342006162263 2.1683070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0635 2.2238 L 2.0653 2.22 L 2.0653 2.17 L 2.0645 2.1673 L 2.0624 2.1655 L 2.0596 2.165 L 2.0571 2.1662 L 2.0553 2.17 L 2.0553 2.22 L 2.0561 2.2227 L 2.0582 2.2245 L 2.061 2.225 L 2.0635 2.2238" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0733 2.184355905511812 L 2.0833 2.184355905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0833 2.174907086614174 L 2.0733 2.174907086614174" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0766452755905487 2.1654582677165366 L 2.0801662992126038 2.1654582677165366" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0815 2.2304 L 2.0833 2.2266 L 2.0833 2.17 L 2.0825 2.1673 L 2.0804 2.1655 L 2.0776 2.165 L 2.0751 2.1662 L 2.0733 2.17 L 2.0733 2.2266 L 2.0741 2.2293 L 2.0762 2.2311 L 2.079 2.2316 L 2.0815 2.2304" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0348 2.1867535433070873 L 2.0448 2.1867535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0448 2.1773047244094497 L 2.0348 2.1773047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349792125984254 2.167855905511812 L 2.0444017497812776 2.167855905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.043 2.2139 L 2.0448 2.2101 L 2.0448 2.1692 L 2.044 2.1665 L 2.0419 2.1647 L 2.0391 2.1642 L 2.0366 2.1654 L 2.0348 2.1692 L 2.0348 2.2101 L 2.0356 2.2128 L 2.0377 2.2146 L 2.0405 2.2151 L 2.043 2.2139" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 2.179802362204725 L 2.0446999999999997 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0446999999999997 2.1703535433070873 L 2.0349 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 2.1609047244094497 L 2.0446999999999997 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0446999999999997 2.151455905511812 L 2.0349 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 2.1420070866141745 L 2.0446999999999997 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 2.1987 L 2.0446999999999997 2.1987 L 2.0446999999999997 2.1397 L 2.0349 2.1397 L 2.0349 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 2.179802362204725 L 2.0249999999999995 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0249999999999995 2.1703535433070873 L 2.0151999999999997 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 2.1609047244094497 L 2.0249999999999995 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0249999999999995 2.151455905511812 L 2.0151999999999997 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 2.1420070866141745 L 2.0249999999999995 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 2.1987 L 2.0249999999999995 2.1987 L 2.0249999999999995 2.1397 L 2.0151999999999997 2.1397 L 2.0151999999999997 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 2.179802362204725 L 2.0054000000000003 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0054000000000003 2.1703535433070873 L 1.9956000000000003 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 2.1609047244094497 L 2.0054000000000003 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0054000000000003 2.151455905511812 L 1.9956000000000003 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 2.1420070866141745 L 2.0054000000000003 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 2.1987 L 2.0054000000000003 2.1987 L 2.0054000000000003 2.1397 L 1.9956000000000003 2.1397 L 1.9956000000000003 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9758 2.184553543307087 L 1.9858 2.184553543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9858 2.1751047244094495 L 1.9758 2.1751047244094495" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9774219787743919 2.165655905511812 L 1.984015223097114 2.165655905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.983 2.2127 L 1.9853 2.211 L 1.9863 2.2084 L 1.9858 2.1692 L 1.985 2.1665 L 1.9829 2.1647 L 1.9801 2.1642 L 1.9776 2.1654 L 1.9758 2.1692 L 1.9758 2.2075 L 1.9778 2.2115 L 1.9802 2.2129 L 1.983 2.2127" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 2.179802362204725 L 1.9857 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9857 2.1703535433070873 L 1.9759 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 2.1609047244094497 L 1.9857 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9857 2.151455905511812 L 1.9759 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 2.1420070866141745 L 1.9857 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 2.1987 L 1.9857 2.1987 L 1.9857 2.1397 L 1.9759 2.1397 L 1.9759 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 2.179802362204725 L 1.9660000000000002 2.179802362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9660000000000002 2.1703535433070873 L 1.9562000000000002 2.1703535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 2.1609047244094497 L 1.9660000000000002 2.1609047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9660000000000002 2.151455905511812 L 1.9562000000000002 2.151455905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 2.1420070866141745 L 1.9660000000000002 2.1420070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 2.1987 L 1.9660000000000002 2.1987 L 1.9660000000000002 2.1397 L 1.9562000000000002 2.1397 L 1.9562000000000002 2.1987" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9561 2.184753543307087 L 1.9661 2.184753543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9661 2.1753047244094494 L 1.9561 2.1753047244094494" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9575828483396092 2.165855905511812 L 1.9645485564304472 2.165855905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9643 2.2119 L 1.9661 2.2081 L 1.9661 2.1692 L 1.9653 2.1665 L 1.9632 2.1647 L 1.9604 2.1642 L 1.9579 2.1654 L 1.9561 2.1692 L 1.9561 2.2081 L 1.9569 2.2108 L 1.959 2.2126 L 1.9618 2.2131 L 1.9643 2.2119" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.056513107920333 2.1654511811023625 L 2.0625734533183357 2.1654511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.062 2.1747 L 2.0643 2.173 L 2.0653 2.1704 L 2.0647 2.1677 L 2.0606 2.1643 L 2.0578 2.1645 L 2.0555 2.1662 L 2.0545 2.1688 L 2.0551 2.1715 L 2.0592 2.1749 L 2.062 2.1747" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.075798425196851 2.165551181102362 L 2.0823595686408765 2.165551181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0806 2.1744 L 2.084 2.1703 L 2.0838 2.1675 L 2.0821 2.1652 L 2.0795 2.1642 L 2.0768 2.1648 L 2.0734 2.1689 L 2.0736 2.1717 L 2.0753 2.174 L 2.0779 2.175 L 2.0806 2.1744" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.075798425196851 2.165551181102362 L 2.0823595686408765 2.165551181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0806 2.1744 L 2.084 2.1703 L 2.0838 2.1675 L 2.0821 2.1652 L 2.0795 2.1642 L 2.0768 2.1648 L 2.0734 2.1689 L 2.0736 2.1717 L 2.0753 2.174 L 2.0779 2.175 L 2.0806 2.1744" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0960317585301835 2.1651511811023623 L 2.1016730708661417 2.1651511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1007 2.174 L 2.1037 2.1703 L 2.1035 2.1675 L 2.1018 2.1652 L 2.0992 2.1642 L 2.0965 2.1648 L 2.0935 2.1685 L 2.0937 2.1713 L 2.0954 2.1736 L 2.098 2.1746 L 2.1007 2.174" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1333 2.1645511811023623 L 2.1433 2.1645511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1433 2.1551023622047247 L 2.1333 2.1551023622047247" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1333 2.145653543307087 L 2.1433 2.145653543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1433 2.1362047244094495 L 2.1333 2.1362047244094495" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.136025196850392 2.126755905511812 L 2.1406985564304475 2.126755905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1415 2.1728 L 2.1433 2.169 L 2.1433 2.131 L 2.1425 2.1283 L 2.1404 2.1265 L 2.1376 2.126 L 2.1351 2.1272 L 2.1333 2.131 L 2.1333 2.169 L 2.1341 2.1717 L 2.1362 2.1735 L 2.139 2.174 L 2.1415 2.1728" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1357984251968505 2.1647511811023623 L 2.140653070866142 2.1647511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1404 2.1736 L 2.1432 2.1701 L 2.143 2.1673 L 2.1413 2.165 L 2.1387 2.164 L 2.136 2.1646 L 2.1332 2.1681 L 2.1334 2.1709 L 2.1351 2.1732 L 2.1377 2.1742 L 2.1404 2.1736" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1528 2.1647511811023623 L 2.1628 2.1647511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1628 2.1553023622047247 L 2.1528 2.1553023622047247" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1528 2.145853543307087 L 2.1628 2.145853543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.160372178477691 2.1364047244094495 L 2.155215157480313 2.1364047244094495" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.161 2.173 L 2.1628 2.1692 L 2.1628 2.1405 L 2.162 2.1378 L 2.1599 2.136 L 2.1571 2.1355 L 2.1546 2.1367 L 2.1528 2.1405 L 2.1528 2.1692 L 2.1536 2.1719 L 2.1557 2.1737 L 2.1585 2.1742 L 2.161 2.173" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1552488188976375 2.1360511811023626 L 2.1690618110236217 2.1360511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 2.126602362204725 L 2.1603 2.126602362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 2.1171535433070874 L 2.1703 2.1171535433070874" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 2.10770472440945 L 2.1603 2.10770472440945" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 2.098255905511812 L 2.1703 2.098255905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 2.0888070866141746 L 2.1603 2.0888070866141746" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 2.079358267716537 L 2.1703 2.079358267716537" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 2.0699094488188994 L 2.1603 2.0699094488188994" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1605273878808613 2.0604606299212618 L 2.1698438903470407 2.0604606299212618" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1601 2.1449 L 2.1688 2.1365 L 2.1703 2.133 L 2.1703 2.062 L 2.1695 2.0593 L 2.1674 2.0575 L 2.1646 2.057 L 2.1621 2.0582 L 2.1603 2.062 L 2.1603 2.131 L 2.1529 2.1394 L 2.1531 2.1422 L 2.1548 2.1445 L 2.1574 2.1455 L 2.1601 2.1449" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.135061023622047 2.1267511811023625 L 2.141438976377953 2.1267511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1397 2.136 L 2.1428 2.1338 L 2.1435 2.1298 L 2.141 2.1264 L 2.1371 2.1257 L 2.1337 2.1282 L 2.1332 2.1324 L 2.1355 2.1355 L 2.1397 2.136" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1340425196850394 2.1264511811023623 L 2.1407163104611926 2.1264511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.14 2.1357 L 2.1423 2.134 L 2.1433 2.1314 L 2.1427 2.1287 L 2.1384 2.1251 L 2.1356 2.1253 L 2.1333 2.127 L 2.1323 2.1296 L 2.1329 2.1323 L 2.1372 2.1359 L 2.14 2.1357" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 2.0575511811023626 L 2.1703 2.0575511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 2.048102362204725 L 2.1603 2.048102362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 2.0386535433070874 L 2.1703 2.0386535433070874" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 2.0292047244094498 L 2.1603 2.0292047244094498" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 2.019755905511812 L 2.1703 2.019755905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 2.0103070866141746 L 2.1603 2.0103070866141746" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 2.000858267716537 L 2.1703 2.000858267716537" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 1.9914094488188991 L 2.1603 1.9914094488188991" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 1.9819606299212613 L 2.1703 1.9819606299212613" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 1.9725118110236235 L 2.1603 1.9725118110236235" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 1.9630629921259857 L 2.1703 1.9630629921259857" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 1.9536141732283479 L 2.1603 1.9536141732283479" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 1.94416535433071 L 2.1703 1.94416535433071" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1703 1.9347165354330722 L 2.1603 1.9347165354330722" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1603 1.9252677165354344 L 2.1703 1.9252677165354344" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1685 2.0658 L 2.1703 2.062 L 2.1703 1.925 L 2.1695 1.9223 L 2.1674 1.9205 L 2.1646 1.92 L 2.1621 1.9212 L 2.1603 1.925 L 2.1603 2.062 L 2.1611 2.0647 L 2.1632 2.0665 L 2.166 2.067 L 2.1685 2.0658" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.162061023622047 2.0577511811023625 L 2.1684389763779537 2.0577511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1667 2.067 L 2.1698 2.0648 L 2.1703 2.0605 L 2.168 2.0574 L 2.1641 2.0567 L 2.1607 2.0592 L 2.16 2.0631 L 2.1625 2.0665 L 2.1667 2.067" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9753999999999998 L 2.2680000000000002 1.9753999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 1.965951181102362 L 2.209 1.965951181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9753999999999998 L 2.2680000000000002 1.9753999999999998 L 2.2680000000000002 1.9655999999999998 L 2.209 1.9655999999999998 L 2.209 1.9753999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9557 L 2.2680000000000002 1.9557" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 1.9462511811023622 L 2.209 1.9462511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9557 L 2.2680000000000002 1.9557 L 2.2680000000000002 1.9459 L 2.209 1.9459 L 2.209 1.9557" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1998 1.9558 L 2.2385 1.9558" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.240504822834646 1.9463511811023622 L 2.197939763779528 1.9463511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2412 1.955 L 2.243 1.9529 L 2.2435 1.9501 L 2.2423 1.9476 L 2.2385 1.9458 L 2.1998 1.9458 L 2.1971 1.9466 L 2.1953 1.9487 L 2.1948 1.9515 L 2.196 1.954 L 2.1998 1.9558 L 2.2385 1.9558 L 2.2412 1.955" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9361 L 2.2680000000000002 1.9361" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 1.926651181102362 L 2.209 1.926651181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9361 L 2.2680000000000002 1.9361 L 2.2680000000000002 1.9263 L 2.209 1.9263 L 2.209 1.9361" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.197743372703412 1.9463511811023622 L 2.202076377952756 1.9463511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.203 1.9546 L 2.2046 1.9523 L 2.204 1.948 L 2.2019 1.9462 L 2.1991 1.9457 L 2.1966 1.9469 L 2.195 1.9492 L 2.1956 1.9535 L 2.1977 1.9553 L 2.2005 1.9558 L 2.203 1.9546" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1965610236220474 1.9464511811023621 L 2.2029389763779528 1.9464511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2012 1.9557 L 2.2043 1.9535 L 2.205 1.9495 L 2.2025 1.9461 L 2.1986 1.9454 L 2.1952 1.9479 L 2.1947 1.9521 L 2.197 1.9552 L 2.2012 1.9557" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9163999999999999 L 2.2680000000000002 1.9163999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 1.906951181102362 L 2.209 1.906951181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.9163999999999999 L 2.2680000000000002 1.9163999999999999 L 2.2680000000000002 1.9065999999999999 L 2.209 1.9065999999999999 L 2.209 1.9163999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.8966999999999998 L 2.2680000000000002 1.8966999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2680000000000002 1.887251181102362 L 2.209 1.887251181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.209 1.8966999999999998 L 2.2680000000000002 1.8966999999999998 L 2.2680000000000002 1.8868999999999998 L 2.209 1.8868999999999998 L 2.209 1.8966999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1837488188976377 1.8655511811023622 L 2.196936811023622 1.8655511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1886 1.8744 L 2.1958 1.8675 L 2.1972 1.8651 L 2.197 1.8623 L 2.1953 1.86 L 2.1927 1.859 L 2.1888 1.8605 L 2.1814 1.8689 L 2.1816 1.8717 L 2.1833 1.874 L 2.1859 1.875 L 2.1886 1.8744" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1873 1.8595511811023622 L 2.1973 1.8595511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1973 1.8501023622047243 L 2.1873 1.8501023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1873 1.8406535433070865 L 2.1973 1.8406535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1973 1.8312047244094487 L 2.1873 1.8312047244094487" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1873 1.8217559055118109 L 2.1973 1.8217559055118109" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1973 1.812307086614173 L 2.1873 1.812307086614173" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.189811942257218 1.8028582677165352 L 2.1948179790026243 1.8028582677165352" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1955 1.8678 L 2.1973 1.864 L 2.1973 1.807 L 2.1965 1.8043 L 2.1944 1.8025 L 2.1916 1.802 L 2.1891 1.8032 L 2.1873 1.807 L 2.1873 1.864 L 2.1881 1.8667 L 2.1902 1.8685 L 2.193 1.869 L 2.1955 1.8678" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 1.8603 L 2.1824 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1824 1.8508511811023622 L 2.1726 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 1.8414023622047244 L 2.1824 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1824 1.8319535433070866 L 2.1726 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 1.8225047244094488 L 2.1824 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1824 1.813055905511811 L 2.1726 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 1.8036070866141731 L 2.1824 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 1.8603 L 2.1824 1.8603 L 2.1824 1.8013000000000001 L 2.1726 1.8013000000000001 L 2.1726 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 1.8603 L 2.1626999999999996 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1626999999999996 1.8508511811023622 L 2.1529 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 1.8414023622047244 L 2.1626999999999996 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1626999999999996 1.8319535433070866 L 2.1529 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 1.8225047244094488 L 2.1626999999999996 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1626999999999996 1.813055905511811 L 2.1529 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 1.8036070866141731 L 2.1626999999999996 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1529 1.8603 L 2.1626999999999996 1.8603 L 2.1626999999999996 1.8013000000000001 L 2.1529 1.8013000000000001 L 2.1529 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1473 1.875 L 2.1863 1.875" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.188304822834646 1.8655511811023622 L 2.1454397637795273 1.8655511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.189 1.8742 L 2.1908 1.8721 L 2.1913 1.8693 L 2.1901 1.8668 L 2.1863 1.865 L 2.1473 1.865 L 2.1446 1.8658 L 2.1428 1.8679 L 2.1423 1.8707 L 2.1435 1.8732 L 2.1473 1.875 L 2.1863 1.875 L 2.189 1.8742" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1725 1.8263511811023623 L 2.1825 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1825 1.8169023622047245 L 2.1725 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1725 1.8074535433070866 L 2.1825 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1825 1.7980047244094488 L 2.1725 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1807 1.8346 L 2.1825 1.8308 L 2.1825 1.7958 L 2.1817 1.7931 L 2.1796 1.7913 L 2.1768 1.7908 L 2.1743 1.792 L 2.1725 1.7958 L 2.1725 1.8308 L 2.1733 1.8335 L 2.1754 1.8353 L 2.1782 1.8358 L 2.1807 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1528 1.8263511811023623 L 2.1628 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1628 1.8169023622047245 L 2.1528 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1528 1.8074535433070866 L 2.1628 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1628 1.7980047244094488 L 2.1528 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.155044094488189 1.788555905511811 L 2.169044094488189 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1774958661417325 1.7791070866141732 L 2.1644929133858266 1.7791070866141732" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.161 1.8346 L 2.1628 1.8308 L 2.1628 1.7948 L 2.1761 1.7815 L 2.1775 1.7791 L 2.1773 1.7763 L 2.1756 1.774 L 2.173 1.773 L 2.1691 1.7745 L 2.1543 1.7893 L 2.1529 1.7917 L 2.1528 1.8308 L 2.1536 1.8335 L 2.1557 1.8353 L 2.1585 1.8358 L 2.161 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1331 1.856351181102362 L 2.1431 1.856351181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1431 1.8469023622047243 L 2.1331 1.8469023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1331 1.8374535433070864 L 2.1431 1.8374535433070864" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1421888451443567 1.8280047244094486 L 2.1342010612803834 1.8280047244094486" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1413 1.8646 L 2.1431 1.8608 L 2.1431 1.8308 L 2.1423 1.8281 L 2.1402 1.8263 L 2.1374 1.8258 L 2.1349 1.827 L 2.1331 1.8308 L 2.1331 1.8608 L 2.1339 1.8635 L 2.136 1.8653 L 2.1388 1.8658 L 2.1413 1.8646" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.135751181102362 1.8654511811023622 L 2.149751181102362 1.8654511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.139375478065242 1.8560023622047244 L 2.13776692913386 1.8560023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.149 1.8747 L 2.1513 1.873 L 2.1523 1.8704 L 2.1508 1.8665 L 2.1416 1.8573 L 2.1392 1.8559 L 2.1364 1.8561 L 2.1341 1.8578 L 2.1331 1.8604 L 2.1346 1.8643 L 2.1438 1.8735 L 2.1462 1.8749 L 2.149 1.8747" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 1.8603 L 2.143 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.143 1.8508511811023622 L 2.1332 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 1.8414023622047244 L 2.143 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.143 1.8319535433070866 L 2.1332 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 1.8225047244094488 L 2.143 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.143 1.813055905511811 L 2.1332 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 1.8036070866141731 L 2.143 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1332 1.8603 L 2.143 1.8603 L 2.143 1.8013000000000001 L 2.1332 1.8013000000000001 L 2.1332 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1148610236220473 1.8657511811023622 L 2.1212389763779527 1.8657511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1195 1.875 L 2.1226 1.8728 L 2.1233 1.8688 L 2.1208 1.8654 L 2.1169 1.8647 L 2.1135 1.8672 L 2.113 1.8714 L 2.1153 1.8745 L 2.1195 1.875" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1135 1.8655511811023622 L 2.1235 1.8655511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1235 1.8561023622047244 L 2.1135 1.8561023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1135 1.8466535433070865 L 2.1235 1.8466535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1235 1.8372047244094487 L 2.1135 1.8372047244094487" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1147741526874357 1.8277559055118109 L 2.122298556430446 1.8277559055118109" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1204 1.8744 L 2.122 1.8731 L 2.1235 1.8696 L 2.1235 1.8308 L 2.1227 1.8281 L 2.1206 1.8263 L 2.1178 1.8258 L 2.1153 1.827 L 2.1135 1.8308 L 2.1132 1.8689 L 2.1134 1.8717 L 2.1151 1.874 L 2.1177 1.875 L 2.1204 1.8744" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 1.8603 L 2.1233999999999997 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1233999999999997 1.8508511811023622 L 2.1136 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 1.8414023622047244 L 2.1233999999999997 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1233999999999997 1.8319535433070866 L 2.1136 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 1.8225047244094488 L 2.1233999999999997 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1233999999999997 1.813055905511811 L 2.1136 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 1.8036070866141731 L 2.1233999999999997 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1136 1.8603 L 2.1233999999999997 1.8603 L 2.1233999999999997 1.8013000000000001 L 2.1136 1.8013000000000001 L 2.1136 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 1.8603 L 2.1037 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1037 1.8508511811023622 L 2.0939 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 1.8414023622047244 L 2.1037 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1037 1.8319535433070866 L 2.0939 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 1.8225047244094488 L 2.1037 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1037 1.813055905511811 L 2.0939 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 1.8036070866141731 L 2.1037 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0939 1.8603 L 2.1037 1.8603 L 2.1037 1.8013000000000001 L 2.0939 1.8013000000000001 L 2.0939 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 1.8603 L 2.0839999999999996 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0839999999999996 1.8508511811023622 L 2.0742 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 1.8414023622047244 L 2.0839999999999996 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0839999999999996 1.8319535433070866 L 2.0742 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 1.8225047244094488 L 2.0839999999999996 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0839999999999996 1.813055905511811 L 2.0742 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 1.8036070866141731 L 2.0839999999999996 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0742 1.8603 L 2.0839999999999996 1.8603 L 2.0839999999999996 1.8013000000000001 L 2.0742 1.8013000000000001 L 2.0742 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 1.8603 L 2.0643999999999996 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0643999999999996 1.8508511811023622 L 2.0545999999999998 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 1.8414023622047244 L 2.0643999999999996 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0643999999999996 1.8319535433070866 L 2.0545999999999998 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 1.8225047244094488 L 2.0643999999999996 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0643999999999996 1.813055905511811 L 2.0545999999999998 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 1.8036070866141731 L 2.0643999999999996 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545999999999998 1.8603 L 2.0643999999999996 1.8603 L 2.0643999999999996 1.8013000000000001 L 2.0545999999999998 1.8013000000000001 L 2.0545999999999998 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 1.8603 L 2.0446999999999997 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0446999999999997 1.8508511811023622 L 2.0349 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 1.8414023622047244 L 2.0446999999999997 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0446999999999997 1.8319535433070866 L 2.0349 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 1.8225047244094488 L 2.0446999999999997 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0446999999999997 1.813055905511811 L 2.0349 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 1.8036070866141731 L 2.0446999999999997 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0349 1.8603 L 2.0446999999999997 1.8603 L 2.0446999999999997 1.8013000000000001 L 2.0349 1.8013000000000001 L 2.0349 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 1.8603 L 2.0249999999999995 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0249999999999995 1.8508511811023622 L 2.0151999999999997 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 1.8414023622047244 L 2.0249999999999995 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0249999999999995 1.8319535433070866 L 2.0151999999999997 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 1.8225047244094488 L 2.0249999999999995 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0249999999999995 1.813055905511811 L 2.0151999999999997 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 1.8036070866141731 L 2.0249999999999995 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151999999999997 1.8603 L 2.0249999999999995 1.8603 L 2.0249999999999995 1.8013000000000001 L 2.0151999999999997 1.8013000000000001 L 2.0151999999999997 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 1.8603 L 2.0054000000000003 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0054000000000003 1.8508511811023622 L 1.9956000000000003 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 1.8414023622047244 L 2.0054000000000003 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0054000000000003 1.8319535433070866 L 1.9956000000000003 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 1.8225047244094488 L 2.0054000000000003 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0054000000000003 1.813055905511811 L 1.9956000000000003 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 1.8036070866141731 L 2.0054000000000003 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9956000000000003 1.8603 L 2.0054000000000003 1.8603 L 2.0054000000000003 1.8013000000000001 L 1.9956000000000003 1.8013000000000001 L 1.9956000000000003 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 1.8603 L 1.9857 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9857 1.8508511811023622 L 1.9759 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 1.8414023622047244 L 1.9857 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9857 1.8319535433070866 L 1.9759 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 1.8225047244094488 L 1.9857 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9857 1.813055905511811 L 1.9759 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 1.8036070866141731 L 1.9857 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9759 1.8603 L 1.9857 1.8603 L 1.9857 1.8013000000000001 L 1.9759 1.8013000000000001 L 1.9759 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 1.8603 L 1.9660000000000002 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9660000000000002 1.8508511811023622 L 1.9562000000000002 1.8508511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 1.8414023622047244 L 1.9660000000000002 1.8414023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9660000000000002 1.8319535433070866 L 1.9562000000000002 1.8319535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 1.8225047244094488 L 1.9660000000000002 1.8225047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9660000000000002 1.813055905511811 L 1.9562000000000002 1.813055905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 1.8036070866141731 L 1.9660000000000002 1.8036070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9562000000000002 1.8603 L 1.9660000000000002 1.8603 L 1.9660000000000002 1.8013000000000001 L 1.9562000000000002 1.8013000000000001 L 1.9562000000000002 1.8603" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9561 1.8263511811023623 L 1.9661 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9661 1.8169023622047245 L 1.9561 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9561 1.8074535433070866 L 1.9661 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9661 1.7980047244094488 L 1.9561 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9561 1.788555905511811 L 1.9661 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9626796850393702 1.7791070866141732 L 1.959551902887139 1.7791070866141732" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9643 1.8346 L 1.9661 1.8308 L 1.9661 1.7837 L 1.9653 1.781 L 1.9632 1.7792 L 1.9604 1.7787 L 1.9579 1.7799 L 1.9561 1.7837 L 1.9561 1.8308 L 1.9569 1.8335 L 1.959 1.8353 L 1.9618 1.8358 L 1.9643 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9758 1.8263511811023623 L 1.9858 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9858 1.8169023622047245 L 1.9758 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9758 1.8074535433070866 L 1.9858 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9858 1.7980047244094488 L 1.9758 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9758 1.788555905511811 L 1.9858 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9805070866141732 1.7791070866141732 L 1.9665070866141732 1.7791070866141732" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.984 1.8346 L 1.9858 1.8308 L 1.9858 1.7864 L 1.985 1.7837 L 1.9512 1.7498 L 1.9488 1.7484 L 1.946 1.7486 L 1.9437 1.7503 L 1.9427 1.7529 L 1.9433 1.7556 L 1.9758 1.7884 L 1.9758 1.8308 L 1.9766 1.8335 L 1.9787 1.8353 L 1.9815 1.8358 L 1.984 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9955 1.8263511811023623 L 2.0055 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0055 1.8169023622047245 L 1.9955 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9955 1.8074535433070866 L 2.0055 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0055 1.7980047244094488 L 1.9955 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9955725459317586 1.788555905511811 L 2.0053387868183146 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0037 1.8346 L 2.0055 1.8308 L 2.0055 1.7891 L 2.0047 1.7864 L 2.0026 1.7846 L 1.9998 1.7841 L 1.9973 1.7853 L 1.9955 1.7891 L 1.9955 1.8308 L 1.9963 1.8335 L 1.9984 1.8353 L 2.0012 1.8358 L 2.0037 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151 1.8263511811023623 L 2.0251 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0251 1.8169023622047245 L 2.0151 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151 1.8074535433070866 L 2.0251 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0251 1.7980047244094488 L 2.0151 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0165132831222183 1.788555905511811 L 2.023665223097113 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0233 1.8346 L 2.0251 1.8308 L 2.0251 1.7918 L 2.0243 1.7891 L 2.0222 1.7873 L 2.0194 1.7868 L 2.0169 1.788 L 2.0151 1.7918 L 2.0151 1.8308 L 2.0159 1.8335 L 2.018 1.8353 L 2.0208 1.8358 L 2.0233 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0348 1.8263511811023623 L 2.0448 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0448 1.8169023622047245 L 2.0348 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0348 1.8074535433070866 L 2.0448 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0448 1.7980047244094488 L 2.0348 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.043 1.8346 L 2.0448 1.8308 L 2.0448 1.7945 L 2.044 1.7918 L 2.0419 1.79 L 2.0391 1.7895 L 2.0366 1.7907 L 2.0348 1.7945 L 2.0348 1.8308 L 2.0356 1.8335 L 2.0377 1.8353 L 2.0405 1.8358 L 2.043 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545 1.8263511811023623 L 2.0645 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0645 1.8169023622047245 L 2.0545 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545 1.8074535433070866 L 2.0645 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0645 1.7980047244094488 L 2.0545 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0545 1.788555905511811 L 2.0645 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0627 1.8346 L 2.0645 1.8308 L 2.0645 1.7856 L 2.0637 1.7829 L 2.0616 1.7811 L 2.0588 1.7806 L 2.0563 1.7818 L 2.0545 1.7856 L 2.0545 1.8308 L 2.0553 1.8335 L 2.0574 1.8353 L 2.0602 1.8358 L 2.0627 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0741 1.8263511811023623 L 2.0841 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0841 1.8169023622047245 L 2.0741 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0741 1.8074535433070866 L 2.0841 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.08344954797317 1.7980047244094488 L 2.0747836699760356 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0823 1.8346 L 2.0841 1.8308 L 2.0841 1.8002 L 2.0833 1.7975 L 2.0812 1.7957 L 2.0784 1.7952 L 2.0759 1.7964 L 2.0741 1.8002 L 2.0741 1.8308 L 2.0749 1.8335 L 2.077 1.8353 L 2.0798 1.8358 L 2.0823 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0938 1.8263511811023623 L 2.1038 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1038 1.8169023622047245 L 2.0938 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0938 1.8074535433070866 L 2.1038 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.105295275590551 1.7980047244094488 L 2.0938 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.100744094488189 1.788555905511811 L 2.1147440944881892 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.124192913385827 1.7791070866141732 L 2.1101929133858266 1.7791070866141732" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.102 1.8346 L 2.1038 1.8308 L 2.1038 1.7995 L 2.1458 1.7575 L 2.1472 1.7551 L 2.147 1.7523 L 2.1453 1.75 L 2.1427 1.749 L 2.1388 1.7505 L 2.0953 1.794 L 2.0939 1.7964 L 2.0938 1.8308 L 2.0946 1.8335 L 2.0967 1.8353 L 2.0995 1.8358 L 2.102 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1135 1.8263511811023623 L 2.1235 1.8263511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1235 1.8169023622047245 L 2.1135 1.8169023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1135 1.8074535433070866 L 2.1235 1.8074535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.126295275590551 1.7980047244094488 L 2.113572297780959 1.7980047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1217440944881893 1.788555905511811 L 2.1357440944881887 1.788555905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1451929133858267 1.7791070866141732 L 2.131192913385827 1.7791070866141732" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1217 1.8346 L 2.1235 1.8308 L 2.1235 1.8008 L 2.1548 1.7695 L 2.1562 1.7671 L 2.156 1.7643 L 2.1543 1.762 L 2.1517 1.761 L 2.1478 1.7625 L 2.115 1.7953 L 2.1136 1.7977 L 2.1135 1.8308 L 2.1143 1.8335 L 2.1164 1.8353 L 2.1192 1.8358 L 2.1217 1.8346" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.154561023622047 1.7885511811023622 L 2.160938976377953 1.7885511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1592 1.7978 L 2.1623 1.7956 L 2.163 1.7916 L 2.1605 1.7882 L 2.1566 1.7875 L 2.1532 1.79 L 2.1527 1.7942 L 2.155 1.7973 L 2.1592 1.7978" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.174948818897638 1.7913511811023621 L 2.1880534776902887 1.7913511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1798 1.8002 L 2.1868 1.7935 L 2.1882 1.7911 L 2.188 1.7883 L 2.1863 1.786 L 2.1837 1.785 L 2.1798 1.7865 L 2.1726 1.7947 L 2.1728 1.7975 L 2.1745 1.7998 L 2.1771 1.8008 L 2.1798 1.8002" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.189748818897638 1.8025511811023622 L 2.202160798650169 1.8025511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1946 1.8114 L 2.2008 1.8055 L 2.2022 1.8031 L 2.202 1.8003 L 2.2003 1.798 L 2.1977 1.797 L 2.1938 1.7985 L 2.1874 1.8059 L 2.1876 1.8087 L 2.1893 1.811 L 2.1919 1.812 L 2.1946 1.8114" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1973 1.807 L 2.2395 1.807" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2415048228346457 1.7975511811023621 L 2.195439763779528 1.7975511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2422 1.8062 L 2.244 1.8041 L 2.2445 1.8013 L 2.2433 1.7988 L 2.2395 1.797 L 2.1973 1.797 L 2.1946 1.7978 L 2.1928 1.7999 L 2.1923 1.8027 L 2.1935 1.8052 L 2.1973 1.807 L 2.2395 1.807 L 2.2422 1.8062" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1726 1.783 L 2.3597 1.783" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.3624 1.7822 L 2.3642 1.7801 L 2.3647 1.7773 L 2.3635 1.7748 L 2.3597 1.773 L 2.1726 1.773 L 2.1699 1.7738 L 2.1681 1.7759 L 2.1676 1.7787 L 2.1688 1.7812 L 2.1726 1.783 L 2.3597 1.783 L 2.3624 1.7822" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0569511674592658 1.7811511811023621 L 2.070968494191939 1.7811511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0618 1.79 L 2.1035 1.7487 L 2.1049 1.7463 L 2.1047 1.7435 L 2.103 1.7412 L 2.1004 1.7402 L 2.0965 1.7417 L 2.056 1.7821 L 2.0546 1.7845 L 2.0548 1.7873 L 2.0565 1.7896 L 2.0591 1.7906 L 2.0618 1.79" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.076548818897638 1.795751181102362 L 2.0905488188976378 1.795751181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.099997637795276 1.7863023622047243 L 2.0859976377952756 1.7863023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0954464566929136 1.7768535433070864 L 2.1094464566929134 1.7768535433070864" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0814 1.8046 L 2.1408 1.7455 L 2.1422 1.7431 L 2.142 1.7403 L 2.1403 1.738 L 2.1377 1.737 L 2.1338 1.7385 L 2.0756 1.7967 L 2.0742 1.7991 L 2.0744 1.8019 L 2.0761 1.8042 L 2.0787 1.8052 L 2.0814 1.8046" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0282713535808026 1.7899511811023623 L 2.0422538097211533 1.7899511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0328286720738853 1.7805023622047245 L 2.018846215933535 1.7805023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0415 1.7992 L 2.0438 1.7975 L 2.0448 1.7949 L 2.0433 1.791 L 2.0035 1.7511 L 2.0011 1.7497 L 1.9983 1.7499 L 1.996 1.7516 L 1.995 1.7542 L 1.9965 1.7581 L 2.0363 1.798 L 2.0387 1.7994 L 2.0415 1.7992" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.008551181102362 1.7872511811023621 L 2.0225511811023624 1.7872511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0131023622047244 1.7778023622047243 L 1.9991023622047244 1.7778023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0218 1.7965 L 2.0241 1.7948 L 2.0251 1.7922 L 2.0236 1.7883 L 1.9611 1.7258 L 1.9587 1.7244 L 1.9559 1.7246 L 1.9536 1.7263 L 1.9526 1.7289 L 1.9541 1.7328 L 2.0166 1.7953 L 2.019 1.7967 L 2.0218 1.7965" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9889511811023624 1.7845511811023622 L 2.002951181102362 1.7845511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9935023622047243 1.7751023622047244 L 1.9795023622047245 1.7751023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0022 1.7938 L 2.0045 1.7921 L 2.0055 1.7895 L 2.004 1.7856 L 1.9562 1.7378 L 1.9538 1.7364 L 1.951 1.7366 L 1.9487 1.7383 L 1.9477 1.7409 L 1.9492 1.7448 L 1.997 1.7926 L 1.9994 1.794 L 2.0022 1.7938" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9495511811023623 1.7791511811023621 L 1.963551181102362 1.7791511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9628 1.7884 L 1.9651 1.7867 L 1.9661 1.7841 L 1.9646 1.7802 L 1.9462 1.7618 L 1.9438 1.7604 L 1.941 1.7606 L 1.9387 1.7623 L 1.9377 1.7649 L 1.9392 1.7688 L 1.9576 1.7872 L 1.96 1.7886 L 1.9628 1.7884" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9346610236220474 1.8273511811023622 L 1.9410389763779528 1.8273511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9393 1.8366 L 1.9424 1.8344 L 1.9431 1.8304 L 1.9406 1.827 L 1.9367 1.8263 L 1.9333 1.8288 L 1.9328 1.833 L 1.9351 1.8361 L 1.9393 1.8366" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.929248818897638 1.8395511811023622 L 1.9305488188976379 1.8395511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9207 1.849 L 1.938 1.8314 L 1.9209 1.8479 L 1.9207 1.849" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8944 1.8492 L 1.9199 1.8492" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9199 1.8492 L 1.9209 1.8488 L 1.92 1.8484 L 1.8934 1.8487 L 1.9199 1.8492" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8903 1.8488 L 1.9049 1.8488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9049 1.8393511811023622 L 1.8903 1.8393511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9049 1.8488 L 1.9049 1.8362 L 1.8903 1.8362 L 1.8903 1.8488 L 1.9049 1.8488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8997 1.8779511811023621 L 1.9005 1.8779511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9005 1.8685023622047243 L 1.8997 1.8685023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8997 1.8590535433070865 L 1.9005 1.8590535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8949942981265273 1.8496047244094487 L 1.8940047244094487 1.8496047244094487" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9001 1.8873 L 1.9005 1.8561 L 1.9001 1.8548 L 1.8935 1.8486 L 1.8995 1.8561 L 1.9001 1.8873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8951 1.8873511811023622 L 1.9051 1.8873511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9033 1.8956 L 1.9049 1.8933 L 1.9051 1.8872 L 1.9043 1.8845 L 1.9022 1.8827 L 1.8994 1.8822 L 1.8969 1.8834 L 1.8953 1.8857 L 1.8951 1.8918 L 1.8959 1.8945 L 1.898 1.8963 L 1.9008 1.8968 L 1.9033 1.8956" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9001 1.8968 L 1.9025 1.8968" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9045048228346455 1.8873511811023622 L 1.8982397637795274 1.8873511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9052 1.896 L 1.907 1.8939 L 1.9075 1.8911 L 1.9063 1.8886 L 1.904 1.887 L 1.8974 1.8876 L 1.8956 1.8897 L 1.8951 1.8925 L 1.8963 1.895 L 1.8986 1.8966 L 1.9052 1.896" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.8966999999999998 L 1.9295999999999998 1.8966999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 1.887251181102362 L 1.8705999999999998 1.887251181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.8966999999999998 L 1.9295999999999998 1.8966999999999998 L 1.9295999999999998 1.8868999999999998 L 1.8705999999999998 1.8868999999999998 L 1.8705999999999998 1.8966999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9163999999999999 L 1.9295999999999998 1.9163999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 1.906951181102362 L 1.8705999999999998 1.906951181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9163999999999999 L 1.9295999999999998 1.9163999999999999 L 1.9295999999999998 1.9065999999999999 L 1.8705999999999998 1.9065999999999999 L 1.8705999999999998 1.9163999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.856651181102362 1.926651181102362 L 1.870651181102362 1.926651181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8612023622047242 1.9172023622047243 L 1.8472023622047242 1.9172023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8377535433070864 1.9077535433070865 L 1.8517535433070866 1.9077535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8423047244094488 1.8983047244094486 L 1.8347641963872166 1.8983047244094486" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8699 1.9359 L 1.8722 1.9342 L 1.8732 1.9316 L 1.8717 1.9277 L 1.842 1.898 L 1.8396 1.8966 L 1.8368 1.8968 L 1.8345 1.8985 L 1.8335 1.9011 L 1.835 1.905 L 1.8647 1.9347 L 1.8671 1.9361 L 1.8699 1.9359" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9361 L 1.9295999999999998 1.9361" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 1.926651181102362 L 1.8705999999999998 1.926651181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9361 L 1.9295999999999998 1.9361 L 1.9295999999999998 1.9263 L 1.8705999999999998 1.9263 L 1.8705999999999998 1.9361" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8682 1.9362 L 1.9001 1.9362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9021048228346455 1.926751181102362 L 1.8663397637795278 1.926751181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9028 1.9354 L 1.9046 1.9333 L 1.9051 1.9305 L 1.9039 1.928 L 1.9001 1.9262 L 1.8682 1.9262 L 1.8655 1.927 L 1.8637 1.9291 L 1.8632 1.9319 L 1.8644 1.9344 L 1.8682 1.9362 L 1.9001 1.9362 L 1.9028 1.9354" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9557 L 1.9295999999999998 1.9557" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 1.9462511811023622 L 1.8705999999999998 1.9462511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9557 L 1.9295999999999998 1.9557 L 1.9295999999999998 1.9459 L 1.8705999999999998 1.9459 L 1.8705999999999998 1.9557" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8641 1.9558 L 1.9001 1.9558" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9021048228346455 1.9463511811023622 L 1.8622397637795278 1.9463511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9028 1.955 L 1.9046 1.9529 L 1.9051 1.9501 L 1.9039 1.9476 L 1.9001 1.9458 L 1.8641 1.9458 L 1.8614 1.9466 L 1.8596 1.9487 L 1.8591 1.9515 L 1.8603 1.954 L 1.8641 1.9558 L 1.9001 1.9558 L 1.9028 1.955" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.872 1.9755 L 1.9001 1.9755" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9021048228346455 1.9660511811023622 L 1.8701397637795274 1.9660511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9028 1.9747 L 1.9046 1.9726 L 1.9051 1.9698 L 1.9039 1.9673 L 1.9001 1.9655 L 1.872 1.9655 L 1.8693 1.9663 L 1.8675 1.9684 L 1.867 1.9712 L 1.8682 1.9737 L 1.872 1.9755 L 1.9001 1.9755 L 1.9028 1.9747" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9753999999999998 L 1.9295999999999998 1.9753999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 1.965951181102362 L 1.8705999999999998 1.965951181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9753999999999998 L 1.9295999999999998 1.9753999999999998 L 1.9295999999999998 1.9655999999999998 L 1.8705999999999998 1.9655999999999998 L 1.8705999999999998 1.9753999999999998" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.864 1.9906 L 1.8712 1.9906" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8712 1.9906 L 1.8722 1.9902 L 1.8714 1.9898 L 1.863 1.9901 L 1.8712 1.9906" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9950999999999999 L 1.9295999999999998 1.9950999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 1.985651181102362 L 1.8705999999999998 1.985651181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 1.9950999999999999 L 1.9295999999999998 1.9950999999999999 L 1.9295999999999998 1.9852999999999998 L 1.8705999999999998 1.9852999999999998 L 1.8705999999999998 1.9950999999999999" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.872 1.9952 L 1.9001 1.9952" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9021048228346455 1.9857511811023623 L 1.8701397637795274 1.9857511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9028 1.9944 L 1.9046 1.9923 L 1.9051 1.9895 L 1.9039 1.987 L 1.9001 1.9852 L 1.872 1.9852 L 1.8693 1.986 L 1.8675 1.9881 L 1.867 1.9909 L 1.8682 1.9934 L 1.872 1.9952 L 1.9001 1.9952 L 1.9028 1.9944" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9380610236220472 1.9877511811023623 L 1.9444389763779528 1.9877511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9427 1.997 L 1.9458 1.9948 L 1.9465 1.9908 L 1.944 1.9874 L 1.9401 1.9867 L 1.9367 1.9892 L 1.9362 1.9934 L 1.9385 1.9965 L 1.9427 1.997" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9414 1.9922 L 1.9393 1.9898 L 1.9288 1.9901 L 1.9377 1.9906 L 1.9414 1.9922" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9318511811023622 2.0525511811023622 L 1.9330511811023623 2.0525511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9418 2.062 L 1.9289 2.049 L 1.9418 2.062" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.978161023622047 2.063051181102362 L 1.9845389763779528 2.063051181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9828 2.0723 L 1.9859 2.0701 L 1.9866 2.0661 L 1.9841 2.0627 L 1.9802 2.062 L 1.9768 2.0645 L 1.9763 2.0687 L 1.9786 2.0718 L 1.9828 2.0723" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9814 2.0675 L 1.9865 2.0631 L 1.9891 2.0624 L 2.1655 2.062 L 1.9876 2.0616 L 1.9863 2.0619 L 1.9814 2.0675" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9413 2.1088511811023625 L 1.9421 2.1088511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9421 2.099402362204725 L 1.9413 2.099402362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9413 2.0899535433070873 L 1.9421 2.0899535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9421 2.0805047244094497 L 1.9413 2.0805047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9413 2.071055905511812 L 1.9421 2.071055905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9417 2.1182 L 1.9416 2.0616 L 1.9417 2.1182" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9083488188976374 2.1507511811023625 L 1.9096488188976375 2.1507511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.919097637795275 2.141302362204725 L 1.917797637795275 2.141302362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9272464566929126 2.1318535433070873 L 1.928546456692913 2.1318535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9379952755905505 2.1224047244094497 L 1.9366952755905502 2.1224047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8998 2.1602 L 1.9418 2.1179 L 1.9 2.1591 L 1.8998 2.1602" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8969 2.1604 L 1.8985 2.1604" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8877511811023624 2.1509511811023625 L 1.8865511811023623 2.1509511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8771023622047247 2.141502362204725 L 1.8783023622047248 2.141502362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8688535433070872 2.1320535433070873 L 1.867653543307087 2.1320535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8985 2.1604 L 1.8994 2.1598 L 1.8949 2.1581 L 1.8667 2.1305 L 1.8954 2.1598 L 1.8985 2.1604" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8947749531308584 2.1564511811023626 L 1.9042806728704371 2.1564511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9027 2.1651 L 1.9049 2.163 L 1.9057 2.16 L 1.9049 2.1571 L 1.9028 2.1549 L 1.8998 2.1541 L 1.8964 2.1549 L 1.8942 2.157 L 1.8934 2.16 L 1.8942 2.1629 L 1.8963 2.1651 L 1.8993 2.1659 L 1.9027 2.1651" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8993 2.1659 L 1.901 2.1659" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.905480672870437 2.1564511811023626 L 1.8947749531308584 2.1564511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9039 2.1651 L 1.9061 2.163 L 1.9069 2.16 L 1.9061 2.1571 L 1.904 2.1549 L 1.901 2.1541 L 1.8964 2.1549 L 1.8942 2.157 L 1.8934 2.16 L 1.8942 2.1629 L 1.8963 2.1651 L 1.8993 2.1659 L 1.9039 2.1651" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8942 2.1677 L 1.9088 2.1677" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9088 2.1582511811023624 L 1.8942 2.1582511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9088 2.1677 L 1.9088 2.1551 L 1.8942 2.1551 L 1.8942 2.1677 L 1.9088 2.1677" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9424819553805772 2.179602362204725 L 1.929397637795275 2.179602362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9327 2.1701535433070873 L 1.9427 2.1701535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9427 2.1607047244094497 L 1.9327 2.1607047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9327 2.151255905511812 L 1.9427 2.151255905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9470040349230946 2.1418070866141745 L 1.9334958661417314 2.1418070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.942441732283463 2.132358267716537 L 1.9564773326261664 2.132358267716537" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9659506303292382 2.1229094488188993 L 1.9518905511811007 2.1229094488188993" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9613393700787385 2.1134606299212617 L 1.9754239280323103 2.1134606299212617" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9828989262705798 2.104011811023624 L 1.970788188976376 2.104011811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9729 2.0945629921259865 L 1.9829 2.0945629921259865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9829 2.085114173228349 L 1.9729 2.085114173228349" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9016 2.1979 L 1.9063 2.1935 L 1.9275 2.1935 L 1.9302 2.1927 L 1.9412 2.1818 L 1.9427 2.1783 L 1.9427 2.1461 L 1.9814 2.1075 L 1.9828 2.1051 L 1.9829 2.085 L 1.9821 2.0823 L 1.98 2.0805 L 1.9772 2.08 L 1.9747 2.0812 L 1.9731 2.0835 L 1.9729 2.1019 L 1.9342 2.1406 L 1.9328 2.143 L 1.9327 2.1763 L 1.9255 2.1835 L 1.9043 2.1835 L 1.9016 2.1843 L 1.8944 2.1924 L 1.8946 2.1952 L 1.8963 2.1975 L 1.8989 2.1985 L 1.9016 2.1979" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1235 2.1866141732283486 L 2.1135 2.1866141732283486" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1135 2.177165354330711 L 2.1235 2.177165354330711" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1230604549431327 2.1677165354330734 L 2.1136977952755904 2.1677165354330734" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1023 2.2994 L 2.122 2.2799 L 2.1234 2.2775 L 2.1235 2.1692 L 2.1227 2.1665 L 2.1206 2.1647 L 2.1178 2.1642 L 2.1153 2.1654 L 2.1135 2.1692 L 2.1135 2.2744 L 2.0965 2.2915 L 2.0951 2.2939 L 2.0953 2.2967 L 2.097 2.299 L 2.0996 2.3 L 2.1023 2.2994" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1235 2.184711811023624 L 2.1135 2.184711811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1135 2.1752629921259863 L 2.1235 2.1752629921259863" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.121899868766407 2.1658141732283487 L 2.1150118794933226 2.1658141732283487" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1217 2.278 L 2.1235 2.2742 L 2.1235 2.1692 L 2.1227 2.1665 L 2.1206 2.1647 L 2.1178 2.1642 L 2.1153 2.1654 L 2.1135 2.1692 L 2.1135 2.2742 L 2.1143 2.2769 L 2.1164 2.2787 L 2.1192 2.2792 L 2.1217 2.278" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1725 2.187065354330711 L 2.1825 2.187065354330711" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1825 2.1776165354330734 L 2.1725 2.1776165354330734" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.172637637795275 2.168167716535436 L 2.1821941382327217 2.168167716535436" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2017 2.3097 L 2.204 2.308 L 2.205 2.3054 L 2.2044 2.3027 L 2.1825 2.2805 L 2.1825 2.1692 L 2.1817 2.1665 L 2.1796 2.1647 L 2.1768 2.1642 L 2.1743 2.1654 L 2.1725 2.1692 L 2.1725 2.2825 L 2.174 2.286 L 2.1965 2.3085 L 2.1989 2.3099 L 2.2017 2.3097" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151 2.1647511811023623 L 2.0251 2.1647511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0251 2.1553023622047247 L 2.0151 2.1553023622047247" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0151 2.145853543307087 L 2.0251 2.145853543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0308952755905505 2.1364047244094495 L 2.0168952755905503 2.1364047244094495" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0263440944881883 2.126955905511812 L 2.034006538856557 2.126955905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0233 2.173 L 2.0251 2.1692 L 2.0251 2.1422 L 2.0338 2.1335 L 2.0352 2.1311 L 2.035 2.1283 L 2.0333 2.126 L 2.0307 2.125 L 2.0268 2.1265 L 2.0166 2.1367 L 2.0152 2.1391 L 2.0151 2.1692 L 2.0159 2.1719 L 2.018 2.1737 L 2.0208 2.1742 L 2.0233 2.173" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9955 2.1647511811023623 L 2.0055 2.1647511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0055 2.1553023622047247 L 1.9955 2.1553023622047247" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9955 2.145853543307087 L 2.0055 2.145853543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0055 2.1364047244094495 L 1.9955 2.1364047244094495" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9977125984251958 2.126955905511812 L 2.0028672665916774 2.126955905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0037 2.173 L 2.0055 2.1692 L 2.0055 2.1312 L 2.0038 2.1275 L 2.0014 2.1261 L 1.9986 2.1263 L 1.9963 2.128 L 1.9953 2.1306 L 1.9955 2.1692 L 1.9963 2.1719 L 1.9984 2.1737 L 2.0012 2.1742 L 2.0037 2.173" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0303 2.135 L 2.1373 2.135" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1393048228346454 2.125551181102362 L 2.0284397637795273 2.125551181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.14 2.1342 L 2.1418 2.1321 L 2.1423 2.1293 L 2.1411 2.1268 L 2.1373 2.125 L 2.0303 2.125 L 2.0276 2.1258 L 2.0258 2.1279 L 2.0253 2.1307 L 2.0265 2.1332 L 2.0303 2.135 L 2.1373 2.135 L 2.14 2.1342" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.997061023622047 2.1267511811023625 L 2.003438976377953 2.1267511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.0017 2.136 L 2.0048 2.1338 L 2.0055 2.1298 L 2.003 2.1264 L 1.9991 2.1257 L 1.9957 2.1282 L 1.9952 2.1324 L 1.9975 2.1355 L 2.0017 2.136" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8951 2.1037511811023624 L 1.9051 2.1037511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9051 2.0943023622047248 L 1.8951 2.0943023622047248" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8967931872646353 2.084853543307087 L 1.903195800524935 2.084853543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9033 2.112 L 1.9051 2.1082 L 1.9051 2.0885 L 1.9043 2.0858 L 1.9022 2.084 L 1.8994 2.0835 L 1.8969 2.0847 L 1.8953 2.087 L 1.8951 2.1082 L 1.8959 2.1109 L 1.898 2.1127 L 1.9008 2.1132 L 1.9033 2.112" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.1131 L 1.9295999999999998 2.1131" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 2.1036511811023626 L 1.8705999999999998 2.1036511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.1131 L 1.9295999999999998 2.1131 L 1.9295999999999998 2.1033000000000004 L 1.8705999999999998 2.1033000000000004 L 1.8705999999999998 2.1131" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8636610236220472 2.1264511811023623 L 1.8700389763779528 2.1264511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8683 2.1357 L 1.8714 2.1335 L 1.8721 2.1295 L 1.8696 2.1261 L 1.8657 2.1254 L 1.8623 2.1279 L 1.8618 2.1321 L 1.8641 2.1352 L 1.8683 2.1357" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0934 L 1.9295999999999998 2.0934" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 2.0839511811023623 L 1.8705999999999998 2.0839511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0934 L 1.9295999999999998 2.0934 L 1.9295999999999998 2.0836 L 1.8705999999999998 2.0836 L 1.8705999999999998 2.0934" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0737 L 1.9295999999999998 2.0737" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 2.0642511811023625 L 1.8705999999999998 2.0642511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0737 L 1.9295999999999998 2.0737 L 1.9295999999999998 2.0639000000000003 L 1.8705999999999998 2.0639000000000003 L 1.8705999999999998 2.0737" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0541 L 1.9295999999999998 2.0541" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 2.0446511811023624 L 1.8705999999999998 2.0446511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0541 L 1.9295999999999998 2.0541 L 1.9295999999999998 2.0443000000000002 L 1.8705999999999998 2.0443000000000002 L 1.8705999999999998 2.0541" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8693 2.0345 L 1.9001 2.0345" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9021048228346458 2.0250511811023624 L 1.8674397637795275 2.0250511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9028 2.0337 L 1.9046 2.0316 L 1.9051 2.0288 L 1.9039 2.0263 L 1.9001 2.0245 L 1.8693 2.0245 L 1.8666 2.0253 L 1.8648 2.0274 L 1.8643 2.0302 L 1.8655 2.0327 L 1.8693 2.0345 L 1.9001 2.0345 L 1.9028 2.0337" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9001 2.0542 L 1.9291 2.0542" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.931104822834646 2.044751181102362 L 1.8982397637795274 2.044751181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9318 2.0534 L 1.9336 2.0513 L 1.9341 2.0485 L 1.9329 2.046 L 1.9291 2.0442 L 1.9001 2.0442 L 1.8974 2.045 L 1.8956 2.0471 L 1.8951 2.0499 L 1.8963 2.0524 L 1.9001 2.0542 L 1.9291 2.0542 L 1.9318 2.0534" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8951 2.0643511811023623 L 1.9051 2.0643511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9051 2.0549023622047247 L 1.8951 2.0549023622047247" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8968627524820263 2.045453543307087 L 1.9030791338582682 2.045453543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9033 2.0726 L 1.9051 2.0688 L 1.9051 2.0492 L 1.9043 2.0465 L 1.9022 2.0447 L 1.8994 2.0442 L 1.8969 2.0454 L 1.8953 2.0477 L 1.8951 2.0688 L 1.8959 2.0715 L 1.898 2.0733 L 1.9008 2.0738 L 1.9033 2.0726" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0344 L 1.9295999999999998 2.0344" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 2.0249511811023626 L 1.8705999999999998 2.0249511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0344 L 1.9295999999999998 2.0344 L 1.9295999999999998 2.0246000000000004 L 1.8705999999999998 2.0246000000000004 L 1.8705999999999998 2.0344" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.872 2.0148 L 1.9001 2.0148" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9021048228346462 2.0053511811023625 L 1.8701397637795258 2.0053511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9028 2.014 L 1.9046 2.0119 L 1.9051 2.0091 L 1.9039 2.0066 L 1.9001 2.0048 L 1.872 2.0048 L 1.8693 2.0056 L 1.8675 2.0077 L 1.867 2.0105 L 1.8682 2.013 L 1.872 2.0148 L 1.9001 2.0148 L 1.9028 2.014" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0147 L 1.9295999999999998 2.0147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9295999999999998 2.0052511811023623 L 1.8705999999999998 2.0052511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8705999999999998 2.0147 L 1.9295999999999998 2.0147 L 1.9295999999999998 2.0049 L 1.8705999999999998 2.0049 L 1.8705999999999998 2.0147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8234 2.02 L 1.833 2.02" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8434123193811298 2.0105511811023624 L 1.8422488188976376 2.0105511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8516976377952752 2.001102362204725 L 1.8529274457798035 2.001102362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8624425721784774 1.991653543307087 L 1.861146456692913 1.991653543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.833 2.02 L 1.8343 2.0196 L 1.8635 1.9901 L 1.8347 2.0181 L 1.8314 2.0192 L 1.8225 2.0195 L 1.833 2.02" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8228 2.0292 L 1.8227 2.0194 L 1.8228 2.0292" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8165 2.0269 L 1.8291 2.0269" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 2.0174511811023623 L 1.8165 2.0174511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 2.0269 L 1.8291 2.0123 L 1.8165 2.0123 L 1.8165 2.0269 L 1.8291 2.0269" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8128488188976375 2.0383511811023625 L 1.8141488188976373 2.0383511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8043 2.0478 L 1.8229 2.0289 L 1.8045 2.0467 L 1.8043 2.0478" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8010610236220472 2.0433511811023624 L 1.8074389763779528 2.0433511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8057 2.0526 L 1.8088 2.0504 L 1.8095 2.0464 L 1.807 2.043 L 1.8031 2.0423 L 1.7997 2.0448 L 1.7992 2.049 L 1.8015 2.0521 L 1.8057 2.0526" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7771 2.0269 L 1.7897 2.0269" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 2.0174511811023623 L 1.7771 2.0174511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 2.0269 L 1.7897 2.0123 L 1.7771 2.0123 L 1.7771 2.0269 L 1.7897 2.0269" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7771 1.9876 L 1.7897 1.9876" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 1.9781511811023622 L 1.7771 1.9781511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 1.9876 L 1.7897 1.973 L 1.7771 1.973 L 1.7771 1.9876 L 1.7897 1.9876" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8165 1.9876 L 1.8291 1.9876" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 1.9781511811023622 L 1.8165 1.9781511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 1.9876 L 1.8291 1.973 L 1.8165 1.973 L 1.8165 1.9876 L 1.8291 1.9876" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8228 1.9805 L 1.831 1.9732 L 1.8466 1.9724 L 1.8301 1.9723 L 1.823 1.9794 L 1.8228 1.9805" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8202488188976376 1.9797511811023623 L 1.8342488188976378 1.9797511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8507291338582676 1.9703023622047244 L 1.8296976377952756 1.9703023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8251 1.9886 L 1.8366 1.9774 L 1.8464 1.9774 L 1.8491 1.9766 L 1.8509 1.9745 L 1.8514 1.9717 L 1.8502 1.9692 L 1.8464 1.9674 L 1.8346 1.9674 L 1.8319 1.9682 L 1.8193 1.9807 L 1.8179 1.9831 L 1.8181 1.9859 L 1.8198 1.9882 L 1.8224 1.9892 L 1.8251 1.9886" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8464 1.9726 L 1.8507 1.9709 L 1.8722 1.9705 L 1.8491 1.9701 L 1.8477 1.9704 L 1.8464 1.9726" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8431610236220473 1.9681511811023622 L 1.8495389763779528 1.9681511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8478 1.9774 L 1.8509 1.9752 L 1.8516 1.9712 L 1.8491 1.9678 L 1.8452 1.9671 L 1.8418 1.9696 L 1.8413 1.9738 L 1.8436 1.9769 L 1.8478 1.9774" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8525324823033484 1.9462511811023622 L 1.8666617752326413 1.9462511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8568327896512935 1.9368023622047243 L 1.8517341043307087 1.9368023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8658 1.9555 L 1.8681 1.9539 L 1.8691 1.9513 L 1.8677 1.9473 L 1.8579 1.9374 L 1.8554 1.936 L 1.8526 1.9362 L 1.8503 1.9378 L 1.8493 1.9404 L 1.8507 1.9444 L 1.8605 1.9543 L 1.863 1.9557 L 1.8658 1.9555" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8228 1.9459 L 1.8543 1.9459" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8563048228346455 1.9364511811023621 L 1.820939763779528 1.9364511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.857 1.9451 L 1.8588 1.943 L 1.8593 1.9402 L 1.8581 1.9377 L 1.8543 1.9359 L 1.8228 1.9359 L 1.8201 1.9367 L 1.8183 1.9388 L 1.8178 1.9416 L 1.819 1.9441 L 1.8228 1.9459 L 1.8543 1.9459 L 1.857 1.9451" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8165 1.9482 L 1.8291 1.9482" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 1.938751181102362 L 1.8165 1.938751181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 1.9482 L 1.8291 1.9336 L 1.8165 1.9336 L 1.8165 1.9482 L 1.8291 1.9482" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8165 1.9088 L 1.8291 1.9088" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 1.8993511811023622 L 1.8165 1.8993511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8291 1.9088 L 1.8291 1.8942 L 1.8165 1.8942 L 1.8165 1.9088 L 1.8291 1.9088" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8228 1.9065 L 1.8385 1.9065" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8405048228346457 1.8970511811023623 L 1.8209397637795275 1.8970511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8412 1.9057 L 1.843 1.9036 L 1.8435 1.9008 L 1.8423 1.8983 L 1.84 1.8967 L 1.8228 1.8965 L 1.8201 1.8973 L 1.8183 1.8994 L 1.8178 1.9022 L 1.819 1.9047 L 1.8213 1.9063 L 1.8385 1.9065 L 1.8412 1.9057" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7826 1.9065 L 1.7834 1.9065" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7854048228346455 1.8970511811023623 L 1.7807397637795275 1.8970511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7861 1.9057 L 1.7879 1.9036 L 1.7884 1.9008 L 1.7872 1.8983 L 1.7849 1.8967 L 1.7799 1.8973 L 1.7781 1.8994 L 1.7776 1.9022 L 1.7788 1.9047 L 1.7811 1.9063 L 1.7861 1.9057" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7787 1.9105 L 1.7834 1.9105" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7854048228346455 1.9010511811023623 L 1.7768397637795275 1.9010511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7861 1.9097 L 1.7879 1.9076 L 1.7884 1.9048 L 1.7872 1.9023 L 1.7849 1.9007 L 1.7787 1.9005 L 1.776 1.9013 L 1.7742 1.9034 L 1.7737 1.9062 L 1.7749 1.9087 L 1.7772 1.9103 L 1.7834 1.9105 L 1.7861 1.9097" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7771 1.9088 L 1.7897 1.9088" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 1.8993511811023622 L 1.7771 1.8993511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 1.9088 L 1.7897 1.8942 L 1.7771 1.8942 L 1.7771 1.9088 L 1.7897 1.9088" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7592442790943 1.9179511811023622 L 1.7732107862713333 1.9179511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.782614395509174 1.9085023622047244 L 1.7686478883321404 1.9085023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7780514975699806 1.8990535433070865 L 1.7867482711400207 1.8990535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7641 1.9268 L 1.7861 1.905 L 1.7875 1.9026 L 1.7873 1.8998 L 1.7856 1.8975 L 1.783 1.8965 L 1.7791 1.898 L 1.7583 1.9189 L 1.7569 1.9213 L 1.7571 1.9241 L 1.7588 1.9264 L 1.7614 1.9274 L 1.7641 1.9268" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7568 1.9384511811023621 L 1.7668 1.9384511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7668 1.9290023622047243 L 1.7568 1.9290023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.757936665525505 1.9195535433070865 L 1.7658291338582677 1.9195535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.765 1.9467 L 1.7668 1.9429 L 1.7668 1.9224 L 1.766 1.9197 L 1.7639 1.9179 L 1.7611 1.9174 L 1.7586 1.9186 L 1.757 1.9209 L 1.7568 1.9429 L 1.7576 1.9456 L 1.7597 1.9474 L 1.7625 1.9479 L 1.765 1.9467" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7771 1.9482 L 1.7897 1.9482" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 1.938751181102362 L 1.7771 1.938751181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7897 1.9482 L 1.7897 1.9336 L 1.7771 1.9336 L 1.7771 1.9482 L 1.7897 1.9482" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7807 1.9459 L 1.7834 1.9459" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7854048228346455 1.9364511811023621 L 1.778839763779528 1.9364511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7861 1.9451 L 1.7879 1.943 L 1.7884 1.9402 L 1.7872 1.9377 L 1.7849 1.9361 L 1.778 1.9367 L 1.7762 1.9388 L 1.7757 1.9416 L 1.7769 1.9441 L 1.7792 1.9457 L 1.7861 1.9451" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7489488188976376 1.9656511811023623 L 1.7629488188976377 1.9656511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7723976377952755 1.9562023622047244 L 1.7583976377952755 1.9562023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7678464566929133 1.9467535433070866 L 1.7818464566929133 1.9467535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.783999144128723 1.9373047244094488 L 1.7773270341207348 1.9373047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7538 1.9745 L 1.7842 1.9444 L 1.7856 1.942 L 1.7854 1.9392 L 1.7837 1.9369 L 1.7811 1.9359 L 1.7772 1.9374 L 1.748 1.9666 L 1.7466 1.969 L 1.7468 1.9718 L 1.7485 1.9741 L 1.7511 1.9751 L 1.7538 1.9745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.729652035232884 1.9679511811023622 L 1.7436757640464433 1.9679511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7531566128386493 1.9585023622047244 L 1.7391328840250901 1.9585023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7486137328172962 1.9490535433070866 L 1.7626374616308556 1.9490535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7653208832591576 1.9396047244094488 L 1.7580945816095022 1.9396047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7345 1.9768 L 1.7653 1.9464 L 1.7667 1.944 L 1.7665 1.9412 L 1.7648 1.9389 L 1.7622 1.9379 L 1.7583 1.9394 L 1.7287 1.9689 L 1.7273 1.9713 L 1.7275 1.9741 L 1.7292 1.9764 L 1.7318 1.9774 L 1.7345 1.9768" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7465 1.9990511811023624 L 1.7565 1.9990511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7565 1.9896023622047245 L 1.7465 1.9896023622047245" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7465 1.9801535433070867 L 1.7565 1.9801535433070867" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7565 1.9707047244094489 L 1.7465 1.9707047244094489" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7547 2.0073 L 1.7565 2.0035 L 1.7565 1.9701 L 1.7557 1.9674 L 1.7536 1.9656 L 1.7508 1.9651 L 1.7483 1.9663 L 1.7465 1.9701 L 1.7465 2.0035 L 1.7473 2.0062 L 1.7494 2.008 L 1.7522 2.0085 L 1.7547 2.0073" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7419610236220473 2.0134511811023623 L 1.7483389763779527 2.0134511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7466 2.0227 L 1.7497 2.0205 L 1.7504 2.0165 L 1.7479 2.0131 L 1.744 2.0124 L 1.7406 2.0149 L 1.7401 2.0191 L 1.7424 2.0222 L 1.7466 2.0227" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7027 2.0228 L 1.7451 2.0228" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7472930708661425 2.0133511811023626 L 1.7008397637795258 2.0133511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7478 2.022 L 1.7501 2.0188 L 1.7499 2.016 L 1.7482 2.0137 L 1.7456 2.0127 L 1.7027 2.0128 L 1.7 2.0136 L 1.6982 2.0157 L 1.6977 2.0185 L 1.6989 2.021 L 1.7027 2.0228 L 1.7451 2.0228 L 1.7478 2.022" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7027 2.0228 L 1.7373 2.0228" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7486932327515001 2.0133511811023626 L 1.7008397637795258 2.0133511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7441281249999994 2.003902362204725 L 1.756350168728909 2.003902362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.74 2.022 L 1.755 2.007 L 1.7564 2.0046 L 1.7562 2.0018 L 1.7545 1.9995 L 1.7519 1.9985 L 1.748 2 L 1.7353 2.0128 L 1.7027 2.0128 L 1.7 2.0136 L 1.6982 2.0157 L 1.6977 2.0185 L 1.6989 2.021 L 1.7027 2.0228 L 1.7373 2.0228 L 1.74 2.022" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6689 2.0201 L 1.7366 2.0201" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7366 2.0201 L 1.7366 2.0154 L 1.6689 2.0154 L 1.6689 2.0201 L 1.7366 2.0201" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6689 2.0456 L 1.7366 2.0456" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7366 2.0456 L 1.7366 2.0409 L 1.6689 2.0409 L 1.6689 2.0456 L 1.7366 2.0456" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7690488188976374 2.1057511811023626 L 1.7830488188976374 2.1057511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.792497637795275 2.096302362204725 L 1.778497637795275 2.096302362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7879464566929126 2.0868535433070874 L 1.8019464566929126 2.0868535433070874" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8113952755905502 2.07740472440945 L 1.7973952755905502 2.07740472440945" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8068440944881878 2.067955905511812 L 1.8208440944881878 2.067955905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8302929133858254 2.0585070866141746 L 1.8162929133858254 2.0585070866141746" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.825741732283463 2.049058267716537 L 1.839741732283463 2.049058267716537" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8491905511811007 2.0396094488188994 L 1.8351905511811006 2.0396094488188994" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8446393700787382 2.030160629921262 L 1.8586393700787383 2.030160629921262" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8680881889763759 2.020711811023624 L 1.8540881889763758 2.020711811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8635370078740134 2.0112629921259866 L 1.8766882545931745 2.0112629921259866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7739 2.1146 L 1.8755 2.0133 L 1.8769 2.0109 L 1.8767 2.0081 L 1.875 2.0058 L 1.8724 2.0048 L 1.8685 2.0063 L 1.7681 2.1067 L 1.7667 2.1091 L 1.7669 2.1119 L 1.7686 2.1142 L 1.7712 2.1152 L 1.7739 2.1146" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7810488188976374 2.1107511811023625 L 1.7950488188976375 2.1107511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.804497637795275 2.101302362204725 L 1.790497637795275 2.101302362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7999464566929126 2.0918535433070873 L 1.8139464566929127 2.0918535433070873" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8233952755905503 2.0824047244094497 L 1.8093952755905502 2.0824047244094497" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8188440944881878 2.072955905511812 L 1.8328440944881879 2.072955905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8422929133858255 2.0635070866141745 L 1.8282929133858252 2.0635070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8377417322834628 2.054058267716537 L 1.851741732283463 2.054058267716537" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8611905511811007 2.0446094488188993 L 1.8471905511811004 2.0446094488188993" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.856639370078738 2.0351606299212617 L 1.8706393700787383 2.0351606299212617" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.872456555973983 2.025711811023624 L 1.866184251968501 2.025711811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7859 2.1196 L 1.8728 2.033 L 1.8742 2.0306 L 1.874 2.0278 L 1.8723 2.0255 L 1.8697 2.0245 L 1.8658 2.026 L 1.7801 2.1117 L 1.7787 2.1141 L 1.7789 2.1169 L 1.7806 2.1192 L 1.7832 2.1202 L 1.7859 2.1196" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8195610236220472 2.1098511811023624 L 1.8259389763779528 2.1098511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8242 2.1191 L 1.8273 2.1169 L 1.828 2.1129 L 1.8255 2.1095 L 1.8216 2.1088 L 1.8182 2.1113 L 1.8177 2.1155 L 1.82 2.1186 L 1.8242 2.1191" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8202525252214563 2.1096511811023624 L 1.8342818015486653 2.1096511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8437698271637204 2.100202362204725 L 1.8297382535679128 2.100202362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8392239819143694 2.090753543307087 L 1.904468391451068 2.090753543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8251 2.1185 L 1.8505 2.0935 L 1.9001 2.0935 L 1.9028 2.0927 L 1.9046 2.0906 L 1.9051 2.0878 L 1.9039 2.0853 L 1.9001 2.0835 L 1.8485 2.0835 L 1.8458 2.0843 L 1.8193 2.1106 L 1.8179 2.113 L 1.8181 2.1158 L 1.8198 2.1181 L 1.8224 2.1191 L 1.8251 2.1185" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7399360236220471 2.1312511811023622 L 1.7465639763779528 2.1312511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7444 2.1406 L 1.7478 2.1382 L 1.7485 2.1342 L 1.746 2.1308 L 1.7421 2.1301 L 1.7387 2.1326 L 1.7382 2.1368 L 1.7405 2.1399 L 1.7444 2.1406" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7383 2.1309511811023625 L 1.7483 2.1309511811023625" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7465 2.1392 L 1.7481 2.1369 L 1.7483 2.1267 L 1.7475 2.124 L 1.7454 2.1222 L 1.7426 2.1217 L 1.7401 2.1229 L 1.7385 2.1252 L 1.7383 2.1354 L 1.7391 2.1381 L 1.7412 2.1399 L 1.744 2.1404 L 1.7465 2.1392" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7317511811023625 2.1221511811023626 L 1.7457511811023623 2.1221511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.736302362204725 2.112702362204725 L 1.7242338582677166 2.112702362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.745 2.1314 L 1.7473 2.1297 L 1.7483 2.1271 L 1.7468 2.1232 L 1.7326 2.109 L 1.7302 2.1076 L 1.7274 2.1078 L 1.7251 2.1095 L 1.7241 2.1121 L 1.7256 2.116 L 1.7398 2.1302 L 1.7422 2.1316 L 1.745 2.1314" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7047 2.1175 L 1.7291 2.1175" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7311048228346462 2.1080511811023626 L 1.7028397637795258 2.1080511811023626" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7318 2.1167 L 1.7336 2.1146 L 1.7341 2.1118 L 1.7329 2.1093 L 1.7291 2.1075 L 1.7047 2.1075 L 1.702 2.1083 L 1.7002 2.1104 L 1.6997 2.1132 L 1.7009 2.1157 L 1.7047 2.1175 L 1.7291 2.1175 L 1.7318 2.1167" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6985264688067838 2.1079511811023623 L 1.707151181102362 2.1079511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7064 2.1172 L 1.7087 2.1155 L 1.7097 2.1129 L 1.7091 2.1102 L 1.7038 2.1056 L 1.701 2.1058 L 1.6987 2.1075 L 1.6977 2.1101 L 1.6983 2.1128 L 1.7036 2.1174 L 1.7064 2.1172" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6977 2.1060511811023623 L 1.7077 2.1060511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7077 2.0966023622047247 L 1.6977 2.0966023622047247" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7059 2.1143 L 1.7077 2.1105 L 1.7077 2.0944 L 1.7069 2.0917 L 1.7048 2.0899 L 1.702 2.0894 L 1.6995 2.0906 L 1.6979 2.0929 L 1.6977 2.1105 L 1.6985 2.1132 L 1.7006 2.115 L 1.7034 2.1155 L 1.7059 2.1143" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6689 2.0967 L 1.7366 2.0967" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7366 2.0967 L 1.7366 2.092 L 1.6689 2.092 L 1.6689 2.0967 L 1.7366 2.0967" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6689 2.0711 L 1.7366 2.0711" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7366 2.0711 L 1.7366 2.0664 L 1.6689 2.0664 L 1.6689 2.0711 L 1.7366 2.0711" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 2.0483 L 1.7027 2.0483" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7047048228346457 2.038851181102362 L 1.649551181102362 2.038851181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6407116360454945 2.0294023622047246 L 1.6541023622047246 2.0294023622047246" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7054 2.0475 L 1.7072 2.0454 L 1.7077 2.0426 L 1.7065 2.0401 L 1.7042 2.0385 L 1.663 2.0383 L 1.6487 2.024 L 1.6463 2.0226 L 1.6435 2.0228 L 1.6412 2.0245 L 1.6402 2.0271 L 1.6417 2.031 L 1.6575 2.0468 L 1.6599 2.0482 L 1.7027 2.0483 L 1.7054 2.0475" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6494511811023624 2.0387511811023624 L 1.6634511811023625 2.0387511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6540023622047249 2.029302362204725 L 1.640002362204725 2.029302362204725" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6327563429571306 2.019853543307087 L 1.644553543307087 2.019853543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6627 2.048 L 1.665 2.0463 L 1.666 2.0437 L 1.6645 2.0398 L 1.6412 2.0165 L 1.6388 2.0151 L 1.636 2.0153 L 1.6337 2.017 L 1.6327 2.0196 L 1.6342 2.0235 L 1.6575 2.0468 L 1.6599 2.0482 L 1.6627 2.048" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6390224628171475 2.0309511811023624 L 1.6499679415073116 2.0309511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6441 2.0398 L 1.6488 2.0353 L 1.6501 2.0328 L 1.6499 2.03 L 1.6482 2.0278 L 1.6456 2.0268 L 1.6416 2.0283 L 1.6368 2.0344 L 1.637 2.0372 L 1.6387 2.0394 L 1.6413 2.0404 L 1.6441 2.0398" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6384610236220472 2.0311511811023624 L 1.6448389763779527 2.0311511811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6431 2.0404 L 1.6462 2.0382 L 1.6469 2.0342 L 1.6444 2.0308 L 1.6405 2.0301 L 1.6371 2.0326 L 1.6366 2.0368 L 1.6389 2.0399 L 1.6431 2.0404" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.640219842519685 2.0273511811023623 L 1.650155905511811 2.0273511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6484 2.0356 L 1.6502 2.0318 L 1.6494 2.0248 L 1.6473 2.023 L 1.6445 2.0225 L 1.642 2.0237 L 1.6404 2.026 L 1.6402 2.0318 L 1.641 2.0345 L 1.6431 2.0363 L 1.6459 2.0368 L 1.6484 2.0356" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6327 2.0155511811023623 L 1.6427 2.0155511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6427 2.0061023622047247 L 1.6327 2.0061023622047247" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6327 1.9966535433070869 L 1.6427 1.9966535433070869" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6427 1.987204724409449 L 1.6327 1.987204724409449" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6327 1.9777559055118112 L 1.6427 1.9777559055118112" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6409 2.0238 L 1.6427 2.02 L 1.6427 1.9775 L 1.6419 1.9748 L 1.6398 1.973 L 1.637 1.9725 L 1.6345 1.9737 L 1.6327 1.9775 L 1.6327 2.02 L 1.6335 2.0227 L 1.6356 2.0245 L 1.6384 2.025 L 1.6409 2.0238" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6585 1.9972 L 1.7027 1.9972" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7047048228346455 1.9877511811023623 L 1.6566397637795274 1.9877511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7054 1.9964 L 1.7072 1.9943 L 1.7077 1.9915 L 1.7065 1.989 L 1.7027 1.9872 L 1.6585 1.9872 L 1.6558 1.988 L 1.654 1.9901 L 1.6535 1.9929 L 1.6547 1.9954 L 1.6585 1.9972 L 1.7027 1.9972 L 1.7054 1.9964" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6689 1.9945 L 1.7366 1.9945" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7366 1.9945 L 1.7366 1.9898 L 1.6689 1.9898 L 1.6689 1.9945 L 1.7366 1.9945" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6553317585301837 1.9884511811023622 L 1.6616856555973982 1.9884511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6601 1.9973 L 1.6634 1.9933 L 1.6632 1.9905 L 1.6615 1.9882 L 1.6589 1.9872 L 1.6562 1.9878 L 1.6529 1.9918 L 1.6531 1.9946 L 1.6548 1.9969 L 1.6574 1.9979 L 1.6601 1.9973" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6545610236220474 1.9886511811023622 L 1.6609389763779527 1.9886511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6592 1.9979 L 1.6623 1.9957 L 1.663 1.9917 L 1.6605 1.9883 L 1.6566 1.9876 L 1.6532 1.9901 L 1.6527 1.9943 L 1.655 1.9974 L 1.6592 1.9979" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6429 1.9774 L 1.7322 1.9774" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7342048228346456 1.9679511811023622 L 1.6410397637795275 1.9679511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7349 1.9766 L 1.7367 1.9745 L 1.7372 1.9717 L 1.736 1.9692 L 1.7322 1.9674 L 1.6429 1.9674 L 1.6402 1.9682 L 1.6384 1.9703 L 1.6379 1.9731 L 1.6391 1.9756 L 1.6429 1.9774 L 1.7322 1.9774 L 1.7349 1.9766" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 1.9571 L 1.713 1.9571" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 1.9476511811023622 L 1.661 1.9476511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 1.9382023622047244 L 1.713 1.9382023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 1.9287535433070866 L 1.661 1.9287535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 1.9193047244094488 L 1.713 1.9193047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 1.909855905511811 L 1.661 1.909855905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 1.9004070866141731 L 1.713 1.9004070866141731" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 1.8909582677165353 L 1.661 1.8909582677165353" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 1.9571 L 1.713 1.8854 L 1.661 1.8854 L 1.661 1.9571 L 1.713 1.9571" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6350654624054348 1.973051181102362 L 1.6477679415073114 1.973051181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.64 1.982 L 1.6464 1.976 L 1.6478 1.9735 L 1.6476 1.9707 L 1.646 1.9685 L 1.6434 1.9674 L 1.6394 1.9688 L 1.6342 1.9739 L 1.6328 1.9764 L 1.633 1.9792 L 1.6346 1.9814 L 1.6372 1.9825 L 1.64 1.982" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 2.1822023622047246 L 1.713 2.1822023622047246" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 2.172753543307087 L 1.661 2.172753543307087" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 2.1633047244094494 L 1.713 2.1633047244094494" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 2.153855905511812 L 1.661 2.153855905511812" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.661 2.1444070866141742 L 1.713 2.1444070866141742" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 2.1349582677165366 L 1.661 2.1349582677165366" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.713 2.2011 L 1.713 2.1294 L 1.661 2.1294 L 1.661 2.2011 L 1.713 2.2011" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7886 2.1835070866141746 L 1.7786 2.1835070866141746" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7786 2.174058267716537 L 1.7886 2.174058267716537" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7886 2.1646094488188994 L 1.7786 2.1646094488188994" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7786 2.155160629921262 L 1.7886 2.155160629921262" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7886 2.145711811023624 L 1.7786 2.145711811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7786 2.1362629921259866 L 1.7886 2.1362629921259866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7886 2.126814173228349 L 1.7786 2.126814173228349" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7786 2.1173653543307114 L 1.7886 2.1173653543307114" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7868 2.239 L 1.7886 2.2352 L 1.7886 2.1152 L 1.7878 2.1125 L 1.7857 2.1107 L 1.7829 2.1102 L 1.7804 2.1114 L 1.7786 2.1152 L 1.7786 2.2352 L 1.7794 2.2379 L 1.7815 2.2397 L 1.7843 2.2402 L 1.7868 2.239" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7766 2.1786070866141745 L 1.7666 2.1786070866141745" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7666 2.169158267716537 L 1.7766 2.169158267716537" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7766 2.1597094488188993 L 1.7666 2.1597094488188993" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7666 2.1502606299212617 L 1.7766 2.1502606299212617" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7766 2.140811811023624 L 1.7666 2.140811811023624" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7666 2.1313629921259865 L 1.7766 2.1313629921259865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7766 2.121914173228349 L 1.7666 2.121914173228349" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7666 2.1124653543307113 L 1.7766 2.1124653543307113" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7748 2.2341 L 1.7766 2.2303 L 1.7766 2.1102 L 1.7758 2.1075 L 1.7737 2.1057 L 1.7709 2.1052 L 1.7684 2.1064 L 1.7666 2.1102 L 1.7666 2.2303 L 1.7674 2.233 L 1.7695 2.2348 L 1.7723 2.2353 L 1.7748 2.2341" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.153751181102362 1.9204511811023621 L 2.167751181102362 1.9204511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1583023622047244 1.9110023622047243 L 2.1456116360454947 1.9110023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.167 1.9297 L 2.1693 1.928 L 2.1703 1.9254 L 2.1688 1.9215 L 2.1538 1.9065 L 2.1514 1.9051 L 2.1486 1.9053 L 2.1463 1.907 L 2.1453 1.9096 L 2.1468 1.9135 L 2.1618 1.9285 L 2.1642 1.9299 L 2.167 1.9297" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1470610236220473 1.9057511811023622 L 2.1534389763779527 1.9057511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1517 1.915 L 2.1548 1.9128 L 2.1555 1.9088 L 2.153 1.9054 L 2.1491 1.9047 L 2.1457 1.9072 L 2.1452 1.9114 L 2.1475 1.9145 L 2.1517 1.915" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8903 1.8094 L 1.9049 1.8094" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9049 1.799951181102362 L 1.8903 1.799951181102362" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9049 1.8094 L 1.9049 1.7968 L 1.8903 1.7968 L 1.8903 1.8094 L 1.9049 1.8094" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8313610236220474 1.7831511811023621 L 1.8377389763779526 1.7831511811023621" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.836 1.7924 L 1.8391 1.7902 L 1.8398 1.7862 L 1.8373 1.7828 L 1.8334 1.7821 L 1.83 1.7846 L 1.8295 1.7888 L 1.8318 1.7919 L 1.836 1.7924" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8217 1.8183511811023623 L 1.8317 1.8183511811023623" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8317 1.8089023622047244 L 1.8217 1.8089023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8217 1.7994535433070866 L 1.8317 1.7994535433070866" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8386573543307085 1.7900047244094488 L 1.824815727841712 1.7900047244094488" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8299 1.8266 L 1.8317 1.8228 L 1.8317 1.7973 L 1.8381 1.791 L 1.8395 1.7885 L 1.8393 1.7857 L 1.8377 1.7834 L 1.8351 1.7824 L 1.8311 1.7838 L 1.8232 1.7916 L 1.8218 1.7941 L 1.8217 1.8228 L 1.8225 1.8255 L 1.8246 1.8273 L 1.8274 1.8278 L 1.8299 1.8266" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8066 1.8429 L 1.8468 1.8429" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8468 1.8334511811023622 L 1.8066 1.8334511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8066 1.8240023622047243 L 1.8468 1.8240023622047243" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8468 1.8145535433070865 L 1.8066 1.8145535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8066 1.8051047244094487 L 1.8468 1.8051047244094487" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8468 1.8429 L 1.8468 1.8027 L 1.8066 1.8027 L 1.8066 1.8429 L 1.8468 1.8429" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6771124288310115 1.8211511811023622 L 1.7219875711689885 1.8211511811023622" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7280216902887138 1.8117023622047244 L 1.6710783097112862 1.8117023622047244" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.668546859996159 1.8022535433070865 L 1.730553140003841 1.8022535433070865" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.73007538184233 1.7928047244094487 L 1.66902461815767 1.7928047244094487" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6724332404603273 1.783355905511811 L 1.7266667595396727 1.783355905511811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7078 1.8294 L 1.7153 1.8263 L 1.7218 1.8214 L 1.7267 1.8149 L 1.7298 1.8074 L 1.731 1.7992 L 1.7298 1.7909 L 1.7267 1.7834 L 1.7218 1.7769 L 1.7153 1.772 L 1.7078 1.7689 L 1.6996 1.7677 L 1.6913 1.7689 L 1.6838 1.772 L 1.6773 1.7769 L 1.6724 1.7834 L 1.6693 1.7909 L 1.6681 1.7992 L 1.6693 1.8074 L 1.6724 1.8149 L 1.6773 1.8214 L 1.6838 1.8263 L 1.6913 1.8294 L 1.6996 1.8306 L 1.7078 1.8294" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 2.182421259842523 L 1.7454 2.182421259842523" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8022 2.182421259842523 L 1.8759262467191589 2.182421259842523" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9271 2.182421259842523 L 1.9407 2.182421259842523" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9407 2.1729724409448856 L 1.9299 2.1729724409448856" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8732 2.1729724409448856 L 1.8022 2.1729724409448856" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7454 2.1729724409448856 L 1.734 2.1729724409448856" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 2.163523622047248 L 1.7454 2.163523622047248" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8022 2.163523622047248 L 1.869423622047248 2.163523622047248" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9299 2.163523622047248 L 1.9407 2.163523622047248" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9407 2.1540748031496104 L 1.9360251968503897 2.1540748031496104" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8544412073490908 2.1540748031496104 L 1.8022 2.1540748031496104" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7454 2.1540748031496104 L 1.734 2.1540748031496104" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 2.144625984251973 L 1.7454 2.144625984251973" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8022 2.144625984251973 L 1.8444579898101001 2.144625984251973" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.198 2.144625984251973 L 2.287725984251973 2.144625984251973" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.278277165354335 2.135177165354335 L 2.197415433070867 2.135177165354335" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8409285039370087 2.135177165354335 L 1.8022 2.135177165354335" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7454 2.135177165354335 L 1.734 2.135177165354335" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 2.1257283464566976 L 1.7454 2.1257283464566976" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8022 2.1257283464566976 L 1.840908622047243 2.1257283464566976" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.898966141732279 2.1257283464566976 L 1.9013283464566975 2.1257283464566976" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.18923877952757 2.1257283464566976 L 2.2001230493915602 2.1257283464566976" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1938359055118117 2.11627952755906 L 2.160336150995835 2.11627952755906" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9783900262467158 2.11627952755906 L 1.9631 2.11627952755906" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.844780935337625 2.11627952755906 L 1.8088079809835043 2.11627952755906" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6418659167604028 2.11627952755906 L 1.6395 2.11627952755906" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6395 2.1068307086614224 L 1.649715354330711 2.1068307086614224" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8182389719209577 2.1068307086614224 L 1.855258380202463 2.1068307086614224" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9631 2.1068307086614224 L 1.9895355380577302 2.1068307086614224" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.011047933070878 2.1068307086614224 L 2.1275355380577303 2.1068307086614224" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.149047933070878 2.1068307086614224 L 2.1935 2.1068307086614224" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.193996377952757 2.097381889763785 L 1.9631 2.097381889763785" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8567636482939642 2.097381889763785 L 1.827669962858411 2.097381889763785" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.758227209098858 2.097381889763785 L 1.7560233970753671 2.097381889763785" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6494506186726636 2.097381889763785 L 1.6395 2.097381889763785" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6395 2.087933070866147 L 1.649 2.087933070866147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7564 2.087933070866147 L 1.7676039261844794 2.087933070866147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8371009537958645 2.087933070866147 L 1.8575664566929178 2.087933070866147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9631 2.087933070866147 L 2.1935 2.087933070866147" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.194197375328085 2.0784842519685096 L 1.9631 2.0784842519685096" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.85586692913386 2.0784842519685096 L 1.8465319447333177 2.0784842519685096" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7769878047460508 2.0784842519685096 L 1.7575789370078727 2.0784842519685096" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6478977502812155 2.0784842519685096 L 1.6395 2.0784842519685096" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6395 2.069035433070872 L 1.6478 2.069035433070872" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7576 2.069035433070872 L 1.7863716833076222 2.069035433070872" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9631 2.069035433070872 L 2.1935 2.069035433070872" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.194060967379076 2.0595866141732344 L 1.962979107611549 2.0595866141732344" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7805966535433084 2.0595866141732344 L 1.7576 2.0595866141732344" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7576 2.050137795275597 L 1.7779911136107995 2.050137795275597" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9597918635170646 2.050137795275597 L 2.1935 2.050137795275597" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.19389705760464 2.040688976377959 L 1.950938019277769 2.040688976377959" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7598733858267754 2.040688976377959 L 1.7582165354330612 2.040688976377959" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9452 2.0312401574803216 L 2.1935 2.0312401574803216" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1937281392457506 2.021791338582684 L 1.944958267716537 2.021791338582684" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.958168728908879 2.0123425196850464 L 2.1935 2.0123425196850464" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1935515748031476 2.002893700787409 L 1.965294615875715 2.002893700787409" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9677 1.993444881889771 L 2.1935 1.993444881889771" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1935 1.9839960629921332 L 1.9665320209973776 1.9839960629921332" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9612472440944952 1.9745472440944953 L 2.1882247047244263 1.9745472440944953" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1775932958380246 1.9650984251968575 L 1.9452 1.9650984251968575" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9452 1.9556496062992197 L 2.173809921259844 1.9556496062992197" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.173719842519684 1.9462007874015819 L 1.9452 1.9462007874015819" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 1.936751968503944 L 1.7401 1.936751968503944" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9452 1.936751968503944 L 2.177257433997216 1.936751968503944" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1872937007873876 1.9273031496063062 L 1.9452 1.9273031496063062" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7401 1.9273031496063062 L 1.734 1.9273031496063062" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 1.9178543307086684 L 1.7401 1.9178543307086684" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.944 1.9178543307086684 L 2.1935220472440955 1.9178543307086684" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1935 1.9084055118110306 L 1.943912710911134 1.9084055118110306" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7401 1.9084055118110306 L 1.734 1.9084055118110306" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 1.8989566929133928 L 1.7401 1.8989566929133928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7511 1.8989566929133928 L 1.756 1.8989566929133928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9450670120182332 1.8989566929133928 L 2.1936513385826784 1.8989566929133928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1935 1.889507874015755 L 2.1359701349831197 1.889507874015755" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.1001179473255567 1.889507874015755 L 1.9452 1.889507874015755" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8551 1.889507874015755 L 1.8528078740157548 1.889507874015755" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.756 1.889507874015755 L 1.7511 1.889507874015755" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7401 1.889507874015755 L 1.734 1.889507874015755" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.734 1.880059055118117 L 1.7401 1.880059055118117" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7511 1.880059055118117 L 1.7587093996062946 1.880059055118117" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8474911533117229 1.880059055118117 L 1.8565204724409414 1.880059055118117" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9435706911636077 1.880059055118117 L 2.0936917322834674 1.880059055118117" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.264486399078157 1.8706102362204793 L 2.209611361079863 1.8706102362204793" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9446102362204791 1.8706102362204793 L 1.9216 1.8706102362204793" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8787 1.8706102362204793 L 1.7511 1.8706102362204793" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7401 1.8706102362204793 L 1.7339 1.8706102362204793" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6430554625984206 1.8706102362204793 L 1.6395 1.8706102362204793" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6395 1.8611614173228415 L 1.7229 1.8611614173228415" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7339 1.8611614173228415 L 1.7401 1.8611614173228415" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7511 1.8611614173228415 L 1.7922711524695876 1.8611614173228415" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8611288475304124 1.8611614173228415 L 1.870882852143485 1.8611614173228415" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9387385826771586 1.8611614173228415 L 1.9407 1.8611614173228415" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2109 1.8611614173228415 L 2.2738891261762944 1.8611614173228415" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2832918532744313 1.8517125984252036 L 2.2109 1.8517125984252036" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8692 1.8517125984252036 L 1.8675574803149593 1.8517125984252036" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7859552838789903 1.8517125984252036 L 1.7511 1.8517125984252036" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7401 1.8517125984252036 L 1.7339 1.8517125984252036" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7229 1.8517125984252036 L 1.6395 1.8517125984252036" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6372824455766601 1.8422637795275658 L 1.6713637795275658 1.8422637795275658" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7339 1.8422637795275658 L 1.7401 1.8422637795275658" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7511 1.8422637795275658 L 1.7856 1.8422637795275658" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8679 1.8422637795275658 L 1.8692 1.8422637795275658" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2109 1.8422637795275658 L 2.3435637795275657 1.8422637795275658" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.225979527559065 1.832814960629928 L 2.2109 1.832814960629928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8692 1.832814960629928 L 1.8679 1.832814960629928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7856 1.832814960629928 L 1.7511 1.832814960629928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7401 1.832814960629928 L 1.7351700787401438 1.832814960629928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.663872440944892 1.832814960629928 L 1.64014463323663 1.832814960629928" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.646287532808396 1.8233661417322902 L 1.6541084677939883 1.8233661417322902" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7511 1.8233661417322902 L 1.7856 1.8233661417322902" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8679 1.8233661417322902 L 1.8710430821147328 1.8233661417322902" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2109 1.8233661417322902 L 2.2167034645669337 1.8233661417322902" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8704 1.8139173228346523 L 1.8679 1.8139173228346523" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7856 1.8139173228346523 L 1.7511 1.8139173228346523" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7511 1.8044685039370145 L 1.7856 1.8044685039370145" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8679 1.8044685039370145 L 1.8719314960629854 1.8044685039370145" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9247 1.8044685039370145 L 1.9407 1.8044685039370145" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9419085370907558 1.7950196850393767 L 1.9247 1.7950196850393767" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8704 1.7950196850393767 L 1.867783091587237 1.7950196850393767" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.785695078740156 1.7950196850393767 L 1.7508058037689118 1.7950196850393767" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7490872163038464 1.7855708661417389 L 1.7907291338582612 1.7855708661417389" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8626708661417388 1.7855708661417389 L 1.8717064960629892 1.7855708661417389" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9234935039370107 1.7855708661417389 L 1.9367708661417389 1.7855708661417389" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.760422047244101 1.776122047244101 L 1.7456472186944407 1.776122047244101" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6537138038300736 1.776122047244101 L 1.6469031959240417 1.776122047244101" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6513 1.7811 L 1.6564 1.7709 L 1.6652 1.765 L 1.6664 1.7626 L 1.6372 1.7625 L 1.6406 1.766 L 1.6459 1.774 L 1.6503 1.7848 L 1.6513 1.7811" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.756 1.9018 L 1.7561 1.8874 L 1.7576 1.8819 L 1.7613 1.877 L 1.7676 1.8737 L 1.797 1.8732 L 1.8031 1.8752 L 1.8096 1.8732 L 1.8364 1.8732 L 1.8414 1.8747 L 1.8447 1.8768 L 1.8485 1.8816 L 1.85 1.887 L 1.8551 1.8918 L 1.8558 1.882 L 1.8603 1.8751 L 1.8635 1.8729 L 1.8685 1.8714 L 1.8787 1.8713 L 1.8787 1.8685 L 1.8747 1.8662 L 1.8709 1.8614 L 1.8692 1.8557 L 1.8692 1.8289 L 1.8721 1.8215 L 1.8704 1.8164 L 1.8704 1.8076 L 1.8733 1.803 L 1.8706 1.7995 L 1.8704 1.7897 L 1.8726 1.7838 L 1.8608 1.7838 L 1.8662 1.7901 L 1.8679 1.7958 L 1.8679 1.8501 L 1.8672 1.8532 L 1.8642 1.8585 L 1.8596 1.8622 L 1.8537 1.8639 L 1.7994 1.8639 L 1.7937 1.8621 L 1.7894 1.8587 L 1.7872 1.8555 L 1.7856 1.8498 L 1.7856 1.7954 L 1.7877 1.7893 L 1.7932 1.7838 L 1.7752 1.7838 L 1.7701 1.7829 L 1.7627 1.7784 L 1.7469 1.7626 L 1.7327 1.7626 L 1.7338 1.7649 L 1.7434 1.7719 L 1.7467 1.7781 L 1.75 1.7885 L 1.7511 1.7974 L 1.7511 1.9068 L 1.756 1.9018" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9257 1.8081 L 1.9349 1.8053 L 1.9407 1.8053 L 1.9407 1.7995 L 1.9426 1.7914 L 1.935 1.7838 L 1.9227 1.7838 L 1.9247 1.7901 L 1.9247 1.8086 L 1.9257 1.8081" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6389 1.9543 L 1.6399 1.9541 L 1.6399 1.8782 L 1.6406 1.8751 L 1.6436 1.8698 L 1.6482 1.8661 L 1.6544 1.8644 L 1.7229 1.8649 L 1.7229 1.845 L 1.7102 1.8496 L 1.7013 1.8507 L 1.6905 1.8499 L 1.6808 1.8472 L 1.6718 1.8427 L 1.6654 1.8335 L 1.6564 1.8273 L 1.6525 1.8203 L 1.6502 1.8133 L 1.6452 1.8257 L 1.6398 1.8333 L 1.6343 1.8386 L 1.6379 1.8432 L 1.6395 1.8489 L 1.6395 1.9348 L 1.6375 1.9407 L 1.6326 1.9458 L 1.6361 1.9489 L 1.6389 1.9543" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2638 1.8713 L 2.2842 1.8508 L 2.2903 1.8467 L 2.2968 1.8454 L 2.3467 1.8454 L 2.3218 1.8205 L 2.2637 1.8205 L 2.2599 1.827 L 2.2556 1.8311 L 2.2472 1.8354 L 2.2413 1.8365 L 2.2318 1.8354 L 2.2261 1.8329 L 2.2191 1.8269 L 2.2153 1.8205 L 2.2109 1.8205 L 2.2109 1.8648 L 2.2094 1.8713 L 2.2638 1.8713" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7401 1.9383 L 1.7401 1.8294 L 1.7339 1.8333 L 1.734 1.9444 L 1.7401 1.9383" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 2.2933 2.2427 L 2.2933 2.1502 L 2.2713 2.1282 L 2.2073 2.1286 L 2.2042 2.1279 L 2.1989 2.1249 L 2.1952 2.1203 L 2.194 2.1171 L 2.1935 2.0621 L 2.1942 2.0588 L 2.1935 2.0425 L 2.1942 2.0392 L 2.1935 2.0228 L 2.1942 2.0195 L 2.1935 2.0031 L 2.1942 1.9998 L 2.1935 1.9835 L 2.1942 1.9802 L 2.1935 1.9764 L 2.1867 1.9739 L 2.1789 1.9671 L 2.1761 1.9626 L 2.1733 1.9529 L 2.1745 1.9426 L 2.1792 1.934 L 2.1869 1.9275 L 2.1935 1.925 L 2.1942 1.9215 L 2.1935 1.9177 L 2.1935 1.9048 L 2.1942 1.9018 L 2.1935 1.8871 L 2.1868 1.8885 L 2.1466 1.8885 L 2.1389 1.8864 L 2.1342 1.8911 L 2.1298 1.8938 L 2.1246 1.8957 L 2.1155 1.8964 L 2.1057 1.8935 L 2.1007 1.8901 L 2.0947 1.8825 L 2.0923 1.8758 L 2.0889 1.875 L 2.0854 1.8758 L 2.0725 1.8758 L 2.0693 1.875 L 2.0658 1.8758 L 2.0529 1.8758 L 2.0496 1.875 L 2.0461 1.8758 L 2.0332 1.8758 L 2.0299 1.875 L 2.0264 1.8758 L 2.0135 1.8758 L 2.0103 1.875 L 2.0068 1.8758 L 1.9939 1.8758 L 1.9906 1.875 L 1.9871 1.8758 L 1.9742 1.8758 L 1.9709 1.875 L 1.9674 1.8758 L 1.9545 1.8758 L 1.9485 1.8738 L 1.9445 1.8705 L 1.9415 1.8652 L 1.9407 1.8592 L 1.9317 1.8673 L 1.9281 1.869 L 1.9216 1.8702 L 1.9216 1.8713 L 1.9314 1.8713 L 1.9373 1.8733 L 1.9419 1.8773 L 1.9446 1.8823 L 1.9452 1.8984 L 1.9437 1.9034 L 1.944 1.9081 L 1.9422 1.9114 L 1.9439 1.9142 L 1.9436 1.9196 L 1.9452 1.9249 L 1.9452 1.9378 L 1.9444 1.941 L 1.9452 1.9445 L 1.9452 1.9574 L 1.9444 1.9607 L 1.9452 1.9658 L 1.9541 1.9687 L 1.9615 1.9748 L 1.9648 1.9796 L 1.9676 1.9888 L 1.9677 1.9953 L 1.9663 2.0006 L 1.9617 2.0089 L 1.9532 2.0157 L 1.9448 2.0181 L 1.9444 2.0197 L 1.9452 2.0232 L 1.9452 2.035 L 1.9595 2.0497 L 1.9629 2.0584 L 1.9631 2.1187 L 1.9622 2.1241 L 1.971 2.1249 L 1.9747 2.1241 L 1.9771 2.118 L 1.9841 2.11 L 1.9886 2.1072 L 1.998 2.1045 L 2.0076 2.1055 L 2.0124 2.1074 L 2.0168 2.1102 L 2.0207 2.1141 L 2.0233 2.1127 L 2.0298 2.1114 L 2.1206 2.1114 L 2.1255 2.1077 L 2.1304 2.1057 L 2.136 2.1045 L 2.1406 2.1046 L 2.1466 2.1058 L 2.1556 2.1109 L 2.1615 2.118 L 2.1641 2.1253 L 2.1659 2.1256 L 2.1712 2.1241 L 2.1842 2.1241 L 2.1924 2.1277 L 2.1974 2.1351 L 2.198 2.1523 L 2.2053 2.1466 L 2.2112 2.1448 L 2.2379 2.1448 L 2.2451 2.1477 L 2.2504 2.146 L 2.2593 2.146 L 2.2637 2.1488 L 2.2667 2.1464 L 2.2688 2.146 L 2.2801 2.1467 L 2.2842 2.1489 L 2.2869 2.1516 L 2.2899 2.1589 L 2.2899 2.2433 L 2.2933 2.2427" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7564 2.0995 L 1.7874 2.068 L 1.7806 2.0596 L 1.7788 2.0548 L 1.7779 2.0468 L 1.7671 2.0461 L 1.7623 2.0435 L 1.7594 2.0399 L 1.7576 2.0411 L 1.7576 2.0529 L 1.7568 2.0561 L 1.7576 2.0595 L 1.7576 2.0784 L 1.756 2.0832 L 1.7564 2.0899 L 1.7535 2.0943 L 1.756 2.0973 L 1.7564 2.0995" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.6434 2.2352 L 1.6498 2.2311 L 1.656 2.2298 L 1.723 2.2298 L 1.723 2.2216 L 1.7198 2.2222 L 1.6537 2.2222 L 1.646 2.219 L 1.6415 2.2137 L 1.6399 2.208 L 1.6399 2.1222 L 1.6406 2.1191 L 1.6436 2.1138 L 1.6506 2.109 L 1.6491 2.1041 L 1.649 2.0988 L 1.6518 2.0943 L 1.6494 2.0914 L 1.649 2.0893 L 1.6493 2.0833 L 1.6478 2.0778 L 1.6478 2.061 L 1.6395 2.0617 L 1.6395 2.1296 L 1.6376 2.1355 L 1.6327 2.1406 L 1.6379 2.1464 L 1.6395 2.1521 L 1.6391 2.2394 L 1.6434 2.2352" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.8432 2.2355 L 1.8469 2.2323 L 1.8552 2.2295 L 1.8931 2.2294 L 1.8931 2.2269 L 1.8846 2.2264 L 1.88 2.224 L 1.8764 2.22 L 1.8749 2.2168 L 1.8744 2.2052 L 1.8772 2.2007 L 1.8748 2.1978 L 1.8744 2.1957 L 1.8744 2.1873 L 1.876 2.1822 L 1.8733 2.1753 L 1.8732 2.1673 L 1.8626 2.1567 L 1.8538 2.1538 L 1.8496 2.1508 L 1.8432 2.1427 L 1.8413 2.1373 L 1.8405 2.1276 L 1.8437 2.1177 L 1.8498 2.1104 L 1.8567 2.1062 L 1.8563 2.1016 L 1.8571 2.0982 L 1.8563 2.0918 L 1.858 2.0884 L 1.8564 2.0857 L 1.8566 2.0804 L 1.8552 2.0757 L 1.8551 2.0699 L 1.8022 2.1229 L 1.8022 2.2361 L 1.8008 2.2423 L 1.7992 2.2453 L 1.7921 2.2529 L 1.8056 2.2524 L 1.8157 2.2546 L 1.8215 2.257 L 1.8432 2.2355" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.7454 2.2298 L 1.7454 2.1162 L 1.7323 2.1166 L 1.734 2.1225 L 1.734 2.2298 L 1.7454 2.2298" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.9026 2.1267 L 1.9001 2.1245 L 1.8972 2.127 L 1.894 2.1274 L 1.898 2.1314 L 1.9026 2.1267" fill="none" />
+<path class="cam-trace-fill cam-stroke-open" d="M 1.941 2.2019 L 1.9407 2.1494 L 1.9299 2.1602 L 1.9299 2.1749 L 1.9269 2.1821 L 1.9287 2.1874 L 1.9287 2.1963 L 1.9258 2.2007 L 1.9285 2.2044 L 1.9287 2.2143 L 1.941 2.2019" fill="none" /></g></g>
+</svg>

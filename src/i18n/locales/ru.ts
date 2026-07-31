@@ -32,7 +32,15 @@ export const ru = {
     unit: "Unit:",
     unitPicker: "Единицы измерения",
     appSettings: "Настройки приложения",
+    help: "Справка",
     settingsMenu: "Настройки",
+  },
+  help: {
+    title: "База знаний",
+    search: "Поиск по темам…",
+    close: "Закрыть",
+    emptySearch: "Ничего не найдено.",
+    nav: "Темы",
   },
   appSettings: {
     title: "Настройки приложения",
@@ -271,7 +279,7 @@ export const ru = {
     simPlay: "Старт",
     simPause: "Пауза",
     simReset: "Сброс",
-    simClose: "Закрыть",
+    simClose: "Остановить предпросмотр",
     simSpeed: "Скорость",
     simProgress: "Прогресс",
     simDurationHint: "Примерное время гравировки при текущей скорости",
@@ -282,7 +290,7 @@ export const ru = {
     liveDurationHint: "Реальное время / расчётная длительность",
     liveEmergencyStop: "Аварийный стоп",
     boardModeHint:
-      "Здесь слои и вид платы. Перейдите в Path, чтобы строить траекторию, или в Run — чтобы запускать задания.",
+      "Здесь слои и вид платы. Перейдите в «Путь», чтобы строить траекторию, или в «Пуск» — чтобы запускать задания.",
   },
   traceOffset: {
     chamferBridge: "Фаска-мост",

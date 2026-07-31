@@ -278,6 +278,8 @@ export function planExposureFromLayer(
    * for display. Keeps the preview and the engraved result identical.
    */
   mirrorX = false,
+  /** When false, skip G-code emission (restore/overlay rebuild only). */
+  includeGcode = true,
 ): ExposurePlan {
   const tree = plotResult.plotTreesById[layerId];
   if (!tree) {
@@ -331,11 +333,19 @@ export function planExposureFromLayer(
   const displayTraceStrokes = traceStrokesForDisplay(elements);
   const originOutline =
     nativeOutline && mirrorX ? mirrorLoopsX(nativeOutline, viewBox) : nativeOutline;
-  const originBounds = originOutline ? polygonsBoundsMm(originOutline, units) : null;
-  const job = buildExposureGcodeFromChains(chainsToMm(plotChains, units), {
-    ...settings,
-    originBounds,
-  });
+  const chainsMm = chainsToMm(plotChains, units);
+  const job = includeGcode
+    ? buildExposureGcodeFromChains(chainsMm, {
+        ...settings,
+        originBounds: originOutline ? polygonsBoundsMm(originOutline, units) : null,
+      })
+    : {
+        gcode: "",
+        lineCount: 0,
+        segmentCount: 0,
+        chainCount: plotChains.length,
+        bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+      };
 
   return {
     toolpathChains: plotChains,

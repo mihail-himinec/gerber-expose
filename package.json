@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "docs:help-svgs": "tsx scripts/generateHelpModeSvgs.ts"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

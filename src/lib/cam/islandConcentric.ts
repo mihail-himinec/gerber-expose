@@ -62,7 +62,9 @@ export function generateIslandConcentric(
 
   const pitch = Math.max(options.pitch, 1e-6);
   const spotRadius = Math.max(options.spotRadius, pitch * 0.25);
-  const maxRings = 5000;
+  // Multi-contour islands cost ~O(contours × rings) Clipper work; keep a hard cap
+  // so residual hatch finishes the core instead of allocating millions of vertices.
+  const maxRings = valid.length > 8 ? 400 : 2000;
 
   let current = orientContoursForInset(valid, valid.length > 1);
 

@@ -403,6 +403,25 @@ export function buildOffsetExposureFillV2(
       continue;
     }
 
+    // Huge unions (dense KiCad pours+traces) explode concentric ring count and
+    // can OOM WKWebView on desktop. Hatch the island instead — same coverage,
+    // far fewer points.
+    const COMPLEX_ISLAND_CONTOURS = 32;
+    if (component.contours.length > COMPLEX_ISLAND_CONTOURS) {
+      const hatched = hatchResidual(component.contours, params, margin);
+      if (hatched.chains.length === 0) {
+        continue;
+      }
+      regionCount += 1;
+      serpentineRegions += 1;
+      allTravel.push(...hatched.travelSegments);
+      const kind = component.items.every((item) => item.kind === "pad")
+        ? ("pad" as const)
+        : ("trace" as const);
+      componentGroups.push(hatched.chains.map((chain) => ({ ...chain, kind })));
+      continue;
+    }
+
     const { ringGroups, ringCount: regionRings, residual } = generateIslandConcentric(
       component.contours,
       { pitch: params.rowStep, margin, spotRadius: params.spotRadius },

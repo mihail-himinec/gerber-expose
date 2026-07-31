@@ -47,6 +47,8 @@ export function planOutlineFromLayer(
   layers: Layer[],
   sourceUnits: SourceUnits,
   settings: Partial<OutlinePlanSettings>,
+  /** When false, skip G-code emission (restore/overlay rebuild only). */
+  includeGcode = true,
 ): ExposurePlan {
   const loops = extractOutlineLoops(plotResult, layerId);
   if (loops.length === 0) {
@@ -78,20 +80,26 @@ export function planOutlineFromLayer(
   }
 
   const displayChains = flipYChains(plotChains);
-  const originBounds = jobOriginBoundsMm(plotResult, layers, sourceUnits);
-  const chainsMm = chainsToMm(plotChains, sourceUnits);
-  const job = buildMillOutlineGcodeFromChains(chainsMm, {
-    safeZMm: settings.safeZMm,
-    cutDepthMm: settings.cutDepthMm,
-    peckDepthMm: settings.peckDepthMm,
-    plungeFeedMm: settings.plungeFeedMm,
-    toolDiameterMm: settings.toolDiameterMm,
-    spindleRpm: settings.spindleRpm,
-    feedRate: settings.feedRate,
-    origin: settings.origin,
-    header: settings.header,
-    originBounds,
-  });
+  const job = includeGcode
+    ? buildMillOutlineGcodeFromChains(chainsToMm(plotChains, sourceUnits), {
+        safeZMm: settings.safeZMm,
+        cutDepthMm: settings.cutDepthMm,
+        peckDepthMm: settings.peckDepthMm,
+        plungeFeedMm: settings.plungeFeedMm,
+        toolDiameterMm: settings.toolDiameterMm,
+        spindleRpm: settings.spindleRpm,
+        feedRate: settings.feedRate,
+        origin: settings.origin,
+        header: settings.header,
+        originBounds: jobOriginBoundsMm(plotResult, layers, sourceUnits),
+      })
+    : {
+        gcode: "",
+        lineCount: 0,
+        segmentCount: 0,
+        chainCount: plotChains.length,
+        bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+      };
 
   let segmentCount = 0;
   for (const chain of plotChains) {

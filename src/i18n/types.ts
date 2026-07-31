@@ -36,7 +36,15 @@ export interface Messages {
     unit: string;
     unitPicker: string;
     appSettings: string;
+    help: string;
     settingsMenu: string;
+  };
+  help: {
+    title: string;
+    search: string;
+    close: string;
+    emptySearch: string;
+    nav: string;
   };
   appSettings: {
     title: string;

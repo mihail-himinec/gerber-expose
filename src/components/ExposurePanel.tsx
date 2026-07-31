@@ -40,6 +40,7 @@ interface ExposurePanelProps {
   sendStatus?: string | null;
   onShowHatch: () => void;
   onStartSim: () => void;
+  onStopSim?: () => void;
   showHatch: boolean;
   simOpen?: boolean;
   exposureLayerMismatch?: boolean;
@@ -230,6 +231,7 @@ export function ExposurePanel({
   sendStatus = null,
   onShowHatch,
   onStartSim,
+  onStopSim,
   showHatch,
   simOpen = false,
   exposureLayerMismatch = false,
@@ -690,25 +692,40 @@ export function ExposurePanel({
               </button>
               <button
                 type="button"
-                className="machine-tool"
-                onClick={onStartSim}
-                disabled={disabled || generateBusy || engraveLineCount === 0 || previewStale}
-                title={t(
-                  isOutlineMode
-                    ? "exposure.simulateOutline"
-                    : isDrillMode
-                      ? "exposure.simulateDrill"
-                      : "exposure.simulate",
-                )}
-                aria-label={t(
-                  isOutlineMode
-                    ? "exposure.simulateOutline"
-                    : isDrillMode
-                      ? "exposure.simulateDrill"
-                      : "exposure.simulate",
-                )}
+                className={`machine-tool${simOpen ? " machine-tool--active" : ""}`}
+                onClick={simOpen ? onStopSim : onStartSim}
+                disabled={
+                  disabled ||
+                  generateBusy ||
+                  engraveLineCount === 0 ||
+                  previewStale ||
+                  (simOpen && !onStopSim)
+                }
+                title={
+                  simOpen
+                    ? t("exposure.simClose")
+                    : t(
+                        isOutlineMode
+                          ? "exposure.simulateOutline"
+                          : isDrillMode
+                            ? "exposure.simulateDrill"
+                            : "exposure.simulate",
+                      )
+                }
+                aria-label={
+                  simOpen
+                    ? t("exposure.simClose")
+                    : t(
+                        isOutlineMode
+                          ? "exposure.simulateOutline"
+                          : isDrillMode
+                            ? "exposure.simulateDrill"
+                            : "exposure.simulate",
+                      )
+                }
+                aria-pressed={simOpen}
               >
-                <IconPlay />
+                {simOpen ? <IconStop /> : <IconPlay />}
               </button>
               {job ? (
                 <button
@@ -760,6 +777,14 @@ function IconPlay() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
       <path d="M8 5.5v13a1 1 0 0 0 1.54.84l10-6.5a1 1 0 0 0 0-1.68l-10-6.5A1 1 0 0 0 8 5.5z" />
+    </svg>
+  );
+}
+
+function IconStop() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />
     </svg>
   );
 }
