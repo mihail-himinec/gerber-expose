@@ -12,13 +12,13 @@ const CYCLE_MS = 3600;
 
 const ACCENTS = ["#5BA8FF", "#FF4FA3", "#B4E000", "#FF5C5C"] as const;
 
-const PATH: { c: number; r: number }[] = [
-  { c: 1, r: 1 },
-  { c: 3, r: 0 },
-  { c: 4, r: 3 },
-  { c: 2, r: 4 },
-  { c: 0, r: 2 },
-  { c: 3, r: 2 },
+const PATH: { col: number; row: number }[] = [
+  { col: 1, row: 1 },
+  { col: 3, row: 0 },
+  { col: 4, row: 3 },
+  { col: 2, row: 4 },
+  { col: 0, row: 2 },
+  { col: 3, row: 2 },
 ];
 
 function ease(t: number): number {
@@ -52,18 +52,32 @@ const BASE = "rgb(156, 164, 176)";
 
 function paint(circles: SVGCircleElement[], progress: number): void {
   const n = PATH.length;
-  const scaled = progress * n;
-  const i0 = Math.floor(scaled) % n;
+  if (n === 0 || circles.length === 0) {
+    return;
+  }
+  // Keep progress in [0, 1) — avoids NaN/% edge cases and PATH[i] undefined.
+  const unit = Number.isFinite(progress) ? ((progress % 1) + 1) % 1 : 0;
+  const scaled = unit * n;
+  const i0 = Math.min(n - 1, Math.floor(scaled));
   const i1 = (i0 + 1) % n;
-  const local = scaled - Math.floor(scaled);
+  const local = scaled - i0;
   const blend = ease(Math.max(0, (local - 0.5) / 0.5));
 
-  const a = cell(PATH[i0].c, PATH[i0].r);
-  const b = cell(PATH[i1].c, PATH[i1].r);
+  const from = PATH[i0];
+  const to = PATH[i1];
+  if (!from || !to) {
+    return;
+  }
+
+  const a = cell(from.col, from.row);
+  const b = cell(to.col, to.row);
 
   for (let k = 0; k < circles.length; k += 1) {
     const base = LAYOUT[k];
     const el = circles[k];
+    if (!base || !el) {
+      continue;
+    }
 
     if (k === a && blend < 1) {
       el.setAttribute("fill", ACCENTS[i0 % ACCENTS.length]);
