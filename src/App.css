@@ -3703,10 +3703,6 @@ select:focus-visible {
   opacity: 0.38;
   cursor: not-allowed;
 }
-.send-bar:has(.machine-run-primary--send:disabled) {
-  opacity: 0.38;
-  pointer-events: none;
-}
 .send-bar__menu {
   position: absolute;
   bottom: calc(100% + 4px);
