@@ -1,25 +1,42 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Kimi-style toolbar mark: 5×5 fisheye grid, solid presence,
- * one accent hops. No dark stripe, no nested shapes.
+ * Toolbar mark: 5×5 fisheye grid. Between star flashes, random dots
+ * twinkle by band — white (top), blue (middle), red (bottom).
  */
 
 const N = 5;
 const VIEW = 32;
 const CENTER = VIEW / 2;
-const CYCLE_MS = 3600;
 
-const ACCENTS = ["#5BA8FF", "#FF4FA3", "#B4E000", "#FF5C5C"] as const;
+/** Quiet stretch between flashes. */
+const IDLE_MS = 3200;
+/** Expand + hold + fade of the star. */
+const FLASH_MS = 780;
+const CYCLE_MS = IDLE_MS + FLASH_MS;
 
-const PATH: { col: number; row: number }[] = [
-  { col: 1, row: 1 },
-  { col: 3, row: 0 },
-  { col: 4, row: 3 },
-  { col: 2, row: 4 },
-  { col: 0, row: 2 },
-  { col: 3, row: 2 },
+const STAR_ACCENTS = ["#5BA8FF", "#FF4FA3", "#B4E000", "#FF5C5C"] as const;
+const BASE = "rgb(156, 164, 176)";
+const SPARK_TOP = "#F4F7FB";
+const SPARK_MID = "#5BA8FF";
+const SPARK_BOT = "#FF5C5C";
+
+/** Plus / four-ray star: center → arms → tips. */
+const STAR: { col: number; row: number; ring: number }[] = [
+  { col: 2, row: 2, ring: 0 },
+  { col: 2, row: 1, ring: 1 },
+  { col: 2, row: 3, ring: 1 },
+  { col: 1, row: 2, ring: 1 },
+  { col: 3, row: 2, ring: 1 },
+  { col: 2, row: 0, ring: 2 },
+  { col: 2, row: 4, ring: 2 },
+  { col: 0, row: 2, ring: 2 },
+  { col: 4, row: 2, ring: 2 },
 ];
+
+const STAR_BY_CELL = new Map(STAR.map((s) => [s.row * N + s.col, s.ring]));
+
+type Sparkle = { cell: number; born: number; life: number };
 
 function ease(t: number): number {
   return t * t * (3 - 2 * t);
@@ -29,11 +46,7 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function cell(c: number, r: number): number {
-  return r * N + c;
-}
-
-function layout(c: number, r: number): { x: number; y: number; r: number } {
+function layout(c: number, r: number): { x: number; y: number; r: number; d: number; row: number } {
   const nx = (c - (N - 1) / 2) / ((N - 1) / 2);
   const ny = (r - (N - 1) / 2) / ((N - 1) / 2);
   const d = Math.min(1, Math.hypot(nx, ny));
@@ -43,34 +56,80 @@ function layout(c: number, r: number): { x: number; y: number; r: number } {
     x: CENTER + nx * span * pull,
     y: CENTER + ny * span * pull,
     r: lerp(1.55, 2.4, 1 - d * 0.7),
+    d,
+    row: r,
   };
 }
 
 const LAYOUT = Array.from({ length: N * N }, (_, k) => layout(k % N, Math.floor(k / N)));
 
-const BASE = "rgb(156, 164, 176)";
+/** Idle gray opacity: solid at center, fades toward the rim. */
+function baseOpacity(d: number): number {
+  return lerp(0.92, 0.22, d * d);
+}
 
-function paint(circles: SVGCircleElement[], progress: number): void {
-  const n = PATH.length;
-  if (n === 0 || circles.length === 0) {
+function zoneColor(row: number): string {
+  if (row <= 1) {
+    return SPARK_TOP;
+  }
+  if (row >= 3) {
+    return SPARK_BOT;
+  }
+  return SPARK_MID;
+}
+
+/** Intensity 0..1 for a star ring during flash local time 0..1. */
+function ringFlash(local: number, ring: number): number {
+  const start = ring * 0.16;
+  const peak = start + 0.1;
+  const end = start + 0.5;
+  if (local <= start || local >= end) {
+    return 0;
+  }
+  if (local < peak) {
+    return ease((local - start) / Math.max(peak - start, 1e-6));
+  }
+  return 1 - ease((local - peak) / Math.max(end - peak, 1e-6));
+}
+
+/** Triangle envelope 0→1→0 over a sparkle lifetime. */
+function sparkleStrength(age: number, life: number): number {
+  if (life <= 0 || age < 0 || age >= life) {
+    return 0;
+  }
+  const u = age / life;
+  const peak = 0.35;
+  if (u < peak) {
+    return ease(u / peak);
+  }
+  return 1 - ease((u - peak) / (1 - peak));
+}
+
+function paint(
+  circles: SVGCircleElement[],
+  elapsedMs: number,
+  sparkles: readonly Sparkle[],
+): void {
+  if (circles.length === 0) {
     return;
   }
-  // Keep progress in [0, 1) — avoids NaN/% edge cases and PATH[i] undefined.
-  const unit = Number.isFinite(progress) ? ((progress % 1) + 1) % 1 : 0;
-  const scaled = unit * n;
-  const i0 = Math.min(n - 1, Math.floor(scaled));
-  const i1 = (i0 + 1) % n;
-  const local = scaled - i0;
-  const blend = ease(Math.max(0, (local - 0.5) / 0.5));
 
-  const from = PATH[i0];
-  const to = PATH[i1];
-  if (!from || !to) {
-    return;
+  const cycle = ((elapsedMs % CYCLE_MS) + CYCLE_MS) % CYCLE_MS;
+  const flashIndex = Math.floor(elapsedMs / CYCLE_MS);
+  const accent =
+    STAR_ACCENTS[((flashIndex % STAR_ACCENTS.length) + STAR_ACCENTS.length) % STAR_ACCENTS.length];
+  const inFlash = cycle >= IDLE_MS;
+  const flashT = inFlash ? (cycle - IDLE_MS) / FLASH_MS : 0;
+
+  const sparkMax = new Float64Array(circles.length);
+  if (!inFlash) {
+    for (const spark of sparkles) {
+      const s = sparkleStrength(elapsedMs - spark.born, spark.life);
+      if (s > sparkMax[spark.cell]) {
+        sparkMax[spark.cell] = s;
+      }
+    }
   }
-
-  const a = cell(from.col, from.row);
-  const b = cell(to.col, to.row);
 
   for (let k = 0; k < circles.length; k += 1) {
     const base = LAYOUT[k];
@@ -79,22 +138,29 @@ function paint(circles: SVGCircleElement[], progress: number): void {
       continue;
     }
 
-    if (k === a && blend < 1) {
-      el.setAttribute("fill", ACCENTS[i0 % ACCENTS.length]);
-      el.setAttribute("opacity", lerp(1, 0.2, blend).toFixed(3));
-      el.setAttribute("r", (base.r * lerp(1.2, 1, blend)).toFixed(3));
+    const ring = STAR_BY_CELL.get(k);
+    const flash = ring != null && inFlash ? ringFlash(flashT, ring) : 0;
+
+    if (flash > 0.01) {
+      el.setAttribute("fill", accent);
+      el.setAttribute("opacity", lerp(0.35, 1, flash).toFixed(3));
+      el.setAttribute("r", (base.r * lerp(1, ring === 0 ? 1.45 : 1.28, flash)).toFixed(3));
       continue;
     }
 
-    if (k === b && blend > 0) {
-      el.setAttribute("fill", ACCENTS[i1 % ACCENTS.length]);
-      el.setAttribute("opacity", blend.toFixed(3));
-      el.setAttribute("r", (base.r * lerp(1, 1.2, blend)).toFixed(3));
+    const spark = sparkMax[k] ?? 0;
+    if (spark > 0.01) {
+      el.setAttribute("fill", zoneColor(base.row));
+      el.setAttribute("opacity", lerp(baseOpacity(base.d), 1, spark).toFixed(3));
+      el.setAttribute("r", (base.r * lerp(1, 1.22, spark)).toFixed(3));
       continue;
     }
 
+    // Dim the field slightly while the star is up so the rays read clearer.
+    const idle = baseOpacity(base.d);
+    const fieldMul = inFlash ? lerp(1, 0.4, Math.min(1, flashT * 2.2)) : 1;
     el.setAttribute("fill", BASE);
-    el.setAttribute("opacity", "0.9");
+    el.setAttribute("opacity", (idle * fieldMul).toFixed(3));
     el.setAttribute("r", base.r.toFixed(3));
   }
 }
@@ -113,17 +179,55 @@ export function BrandMark({ className }: BrandMarkProps) {
     }
     const circles = [...svg.querySelectorAll<SVGCircleElement>(".brand-mark__dot")];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    paint(circles, 0);
     if (reduced) {
+      paint(circles, IDLE_MS + FLASH_MS * 0.35, []);
       return;
     }
 
+    const sparkles: Sparkle[] = [];
+    let nextSpawn = 280 + Math.random() * 420;
     let raf = 0;
     const t0 = performance.now();
+
     const tick = (now: number) => {
-      paint(circles, ((now - t0) % CYCLE_MS) / CYCLE_MS);
+      const elapsed = now - t0;
+      const cycle = ((elapsed % CYCLE_MS) + CYCLE_MS) % CYCLE_MS;
+      const inFlash = cycle >= IDLE_MS;
+
+      // Drop finished sparkles; pause spawning during the star flash.
+      for (let i = sparkles.length - 1; i >= 0; i -= 1) {
+        if (elapsed - sparkles[i].born >= sparkles[i].life) {
+          sparkles.splice(i, 1);
+        }
+      }
+
+      if (!inFlash && elapsed >= nextSpawn) {
+        const cell = Math.floor(Math.random() * (N * N));
+        sparkles.push({
+          cell,
+          born: elapsed,
+          life: 380 + Math.random() * 420,
+        });
+        // Occasionally a second nearby blink for a denser idle.
+        if (Math.random() < 0.35) {
+          sparkles.push({
+            cell: Math.floor(Math.random() * (N * N)),
+            born: elapsed + 40 + Math.random() * 90,
+            life: 320 + Math.random() * 360,
+          });
+        }
+        nextSpawn = elapsed + 160 + Math.random() * 380;
+      }
+
+      // After a flash, wait a beat before twinkles resume.
+      if (inFlash) {
+        nextSpawn = Math.max(nextSpawn, elapsed + (CYCLE_MS - cycle) + 120 + Math.random() * 200);
+      }
+
+      paint(circles, elapsed, sparkles);
       raf = requestAnimationFrame(tick);
     };
+
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
@@ -145,7 +249,7 @@ export function BrandMark({ className }: BrandMarkProps) {
           cy={dot.y}
           r={dot.r}
           fill={BASE}
-          opacity={0.9}
+          opacity={baseOpacity(dot.d)}
         />
       ))}
     </svg>
