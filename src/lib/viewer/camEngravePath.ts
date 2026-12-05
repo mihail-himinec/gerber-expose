@@ -1,13 +1,13 @@
 import type { EngraveChain } from "../cam/serpentine";
 
-export interface EngraveSegment {
+interface EngraveSegment {
   from: [number, number];
   to: [number, number];
   length: number;
   lineCap: CanvasLineCap;
 }
 
-export interface IndexedEngraveSegment extends EngraveSegment {
+interface IndexedEngraveSegment extends EngraveSegment {
   start: number;
   end: number;
 }
@@ -17,7 +17,7 @@ export interface EngravePathIndex {
   segments: IndexedEngraveSegment[];
 }
 
-export interface EngraveChainRange {
+interface EngraveChainRange {
   chainIndex: number;
   kind: EngraveChain["kind"];
   start: number;

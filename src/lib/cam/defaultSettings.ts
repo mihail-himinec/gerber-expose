@@ -9,7 +9,6 @@ export const DEFAULT_EXPOSURE_SETTINGS: ExposurePlanSettings = {
   overlapRatio: 0.3,
   margin: 0,
   fillAlgorithm: "hatch",
-  traceOffsetStrategy: "clipper-seam",
   processMode: "engrave",
   clearBorderMm: 1,
   isolationPasses: 4,

@@ -16,7 +16,7 @@ const PALETTE = {
   outline: "#e8b431",
 } as const;
 
-export interface BoardDrawOptions {
+interface BoardDrawOptions {
   cssWidth: number;
   cssHeight: number;
   boardWidthPx: number;
@@ -36,15 +36,32 @@ interface LayerPaths {
   strokes: { width: number; path: Path2D }[];
 }
 
-interface ScenePathCache {
+interface RetainedLayerPaths {
   fingerprint: string;
-  byLayerId: Map<string, LayerPaths>;
+  paths: LayerPaths;
 }
 
-const sceneCache = new WeakMap<BoardScene, ScenePathCache>();
+interface RetainedLayerRaster {
+  fingerprint: string;
+  canvas: HTMLCanvasElement;
+}
 
-function cacheFingerprint(boardWidthPx: number, boardHeightPx: number): string {
-  return `${boardWidthPx.toFixed(2)}x${boardHeightPx.toFixed(2)}`;
+/**
+ * Paths follow the flattened geometry, not the scene wrapper.
+ * Color/opacity restroke used to refill them; they are now rasterized once and blitted.
+ */
+const layerPathCache = new WeakMap<FlattenedLayer, RetainedLayerPaths>();
+/** Opaque board-space paint of one layer in one color. Opacity is applied at blit time. */
+const layerRasterCache = new WeakMap<FlattenedLayer, RetainedLayerRaster>();
+/** Soldermask with openings already knocked out (board space). */
+const maskRasterCache = new WeakMap<FlattenedLayer, RetainedLayerRaster>();
+
+function cacheFingerprint(
+  viewBox: [number, number, number, number],
+  boardWidthPx: number,
+  boardHeightPx: number,
+): string {
+  return `${boardWidthPx.toFixed(2)}x${boardHeightPx.toFixed(2)}|${viewBox[0]},${viewBox[1]},${viewBox[2]},${viewBox[3]}`;
 }
 
 /**
@@ -117,22 +134,20 @@ function buildLayerPaths(
   return { fillEvenOdd, fillNonZero, hasFill, strokes };
 }
 
-function getScenePaths(scene: BoardScene, opts: BoardDrawOptions): ScenePathCache {
-  const fingerprint = cacheFingerprint(opts.boardWidthPx, opts.boardHeightPx);
-  const cached = sceneCache.get(scene);
+function pathsFor(
+  layer: BoardLayerScene,
+  viewBox: [number, number, number, number],
+  opts: BoardDrawOptions,
+): LayerPaths {
+  const fingerprint = cacheFingerprint(viewBox, opts.boardWidthPx, opts.boardHeightPx);
+  const cached = layerPathCache.get(layer.flattened);
   if (cached && cached.fingerprint === fingerprint) {
-    return cached;
+    return cached.paths;
   }
 
-  const project = makeProjector(scene.viewBox, opts.boardWidthPx, opts.boardHeightPx);
-  const byLayerId = new Map<string, LayerPaths>();
-  for (const layer of scene.layers) {
-    byLayerId.set(layer.id, buildLayerPaths(layer.flattened, project));
-  }
-
-  const next: ScenePathCache = { fingerprint, byLayerId };
-  sceneCache.set(scene, next);
-  return next;
+  const paths = buildLayerPaths(layer.flattened, makeProjector(viewBox, opts.boardWidthPx, opts.boardHeightPx));
+  layerPathCache.set(layer.flattened, { fingerprint, paths });
+  return paths;
 }
 
 function strokeWidthBoardPx(
@@ -162,22 +177,6 @@ function groupByRole(layers: BoardLayerScene[]): {
   };
 }
 
-function fillLayer(
-  ctx: CanvasRenderingContext2D,
-  paths: LayerPaths,
-  color: string,
-  alpha: number,
-): void {
-  if (!paths.hasFill) {
-    return;
-  }
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = color;
-  ctx.fill(paths.fillNonZero, "nonzero");
-  ctx.fill(paths.fillEvenOdd, "evenodd");
-  ctx.globalAlpha = 1;
-}
-
 function deviceSize(opts: BoardDrawOptions, dpr: number): { w: number; h: number } {
   return {
     w: Math.max(1, Math.round(opts.cssWidth * dpr)),
@@ -194,41 +193,175 @@ function applyBoardTransform(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.translate(opts.pan.x, opts.pan.y);
   ctx.scale(opts.totalScale, opts.totalScale);
-  const mirror = (opts.viewMode === "bottom") !== opts.flipHorizontal;
-  if (mirror) {
-    ctx.translate(opts.boardWidthPx, 0);
-    ctx.scale(-1, 1);
+  // Bottom view / flip button mirror the board in CSS on the stage content.
+  // Bitmaps stay in the top orientation so flip does not restroke them.
+}
+
+function ensureBoardCanvas(
+  existing: HTMLCanvasElement | undefined,
+  boardWidthPx: number,
+  boardHeightPx: number,
+): HTMLCanvasElement {
+  const canvas = existing ?? document.createElement("canvas");
+  const w = Math.max(1, Math.round(boardWidthPx));
+  const h = Math.max(1, Math.round(boardHeightPx));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  return canvas;
+}
+
+function paintLayerRaster(
+  canvas: HTMLCanvasElement,
+  paths: LayerPaths,
+  color: string,
+  viewBox: [number, number, number, number],
+  boardWidthPx: number,
+): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.globalAlpha = 1;
+
+  if (paths.hasFill) {
+    ctx.fillStyle = color;
+    ctx.fill(paths.fillNonZero, "nonzero");
+    ctx.fill(paths.fillEvenOdd, "evenodd");
+  }
+
+  if (paths.strokes.length > 0) {
+    ctx.strokeStyle = color;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    for (const stroke of paths.strokes) {
+      const widthBoard = strokeWidthBoardPx(stroke.width, viewBox, boardWidthPx);
+      ctx.lineWidth = Math.max(widthBoard, 1);
+      ctx.stroke(stroke.path);
+    }
   }
 }
 
-let maskCanvas: HTMLCanvasElement | null = null;
+/**
+ * Opaque board-space bitmap for one layer + color.
+ * Opacity and flip are applied later when the bitmap is blitted.
+ */
+function rasterFor(
+  layer: BoardLayerScene,
+  color: string,
+  viewBox: [number, number, number, number],
+  opts: BoardDrawOptions,
+): HTMLCanvasElement | null {
+  const paths = pathsFor(layer, viewBox, opts);
+  if (!paths.hasFill && paths.strokes.length === 0) {
+    return null;
+  }
 
-function getMaskCanvas(w: number, h: number): HTMLCanvasElement {
-  if (!maskCanvas) {
-    maskCanvas = document.createElement("canvas");
+  const fingerprint = `${cacheFingerprint(viewBox, opts.boardWidthPx, opts.boardHeightPx)}|${color}`;
+  const cached = layerRasterCache.get(layer.flattened);
+  if (cached && cached.fingerprint === fingerprint) {
+    return cached.canvas;
   }
-  if (maskCanvas.width !== w || maskCanvas.height !== h) {
-    maskCanvas.width = w;
-    maskCanvas.height = h;
+
+  const canvas = ensureBoardCanvas(cached?.canvas, opts.boardWidthPx, opts.boardHeightPx);
+  paintLayerRaster(canvas, paths, color, viewBox, opts.boardWidthPx);
+  layerRasterCache.set(layer.flattened, { fingerprint, canvas });
+  return canvas;
+}
+
+function blitLayer(
+  ctx: CanvasRenderingContext2D,
+  raster: HTMLCanvasElement,
+  alpha: number,
+  boardWidthPx: number,
+  boardHeightPx: number,
+): void {
+  if (!(alpha > 0)) {
+    return;
   }
-  return maskCanvas;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(raster, 0, 0, boardWidthPx, boardHeightPx);
+  ctx.globalAlpha = 1;
+}
+
+function roleColor(layers: BoardLayerScene[], fallback: string): string {
+  return layers.find((layer) => layer.customColor)?.customColor ?? fallback;
+}
+
+/** Mask openings fingerprint — geometry only; tint color is separate. */
+function maskOpeningsKey(
+  layers: BoardLayerScene[],
+  viewBox: [number, number, number, number],
+  opts: BoardDrawOptions,
+): string {
+  return [
+    cacheFingerprint(viewBox, opts.boardWidthPx, opts.boardHeightPx),
+    ...layers.map((layer) => layer.id),
+  ].join("|");
+}
+
+/**
+ * Board-space soldermask with openings knocked out.
+ * Retained so opacity/flip of other layers does not rebuild the knockout.
+ */
+function soldermaskRaster(
+  layers: BoardLayerScene[],
+  viewBox: [number, number, number, number],
+  opts: BoardDrawOptions,
+  tint: string,
+): HTMLCanvasElement | null {
+  if (layers.length === 0) {
+    return null;
+  }
+
+  // WeakMap needs a stable geometry owner — scene objects are rebuilt on opacity.
+  const cacheOwner = layers[0].flattened;
+  const fingerprint = `${maskOpeningsKey(layers, viewBox, opts)}|${tint}`;
+  const cached = maskRasterCache.get(cacheOwner);
+  if (cached && cached.fingerprint === fingerprint) {
+    return cached.canvas;
+  }
+
+  const canvas = ensureBoardCanvas(cached?.canvas, opts.boardWidthPx, opts.boardHeightPx);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return null;
+  }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, opts.boardWidthPx, opts.boardHeightPx);
+  ctx.globalCompositeOperation = "destination-out";
+  for (const layer of layers) {
+    const paths = pathsFor(layer, viewBox, opts);
+    if (!paths.hasFill) {
+      continue;
+    }
+    ctx.fillStyle = "#000";
+    ctx.fill(paths.fillNonZero, "nonzero");
+    ctx.fill(paths.fillEvenOdd, "evenodd");
+  }
+  ctx.globalCompositeOperation = "source-over";
+
+  maskRasterCache.set(cacheOwner, { fingerprint, canvas });
+  return canvas;
 }
 
 /**
  * Composite PCB look: substrate → copper → translucent soldermask (with pad openings)
  * → drill knockout → solder paste → silkscreen → board edge.
  *
- * Uses the realistic PCB palette by default; per-layer custom colors override the
- * matching role when the user has set them.
+ * Layer geometry is kept as board-space bitmaps. Opacity, flip, and bottom view only
+ * blit those bitmaps — they do not refill the Path2D stack.
  */
-function roleColor(layers: BoardLayerScene[], fallback: string): string {
-  return layers.find((layer) => layer.customColor)?.customColor ?? fallback;
-}
-
 function drawComposite(
   ctx: CanvasRenderingContext2D,
   scene: BoardScene,
-  cache: ScenePathCache,
   opts: BoardDrawOptions,
   dpr: number,
 ): void {
@@ -241,84 +374,50 @@ function drawComposite(
   ctx.fillStyle = PALETTE.substrate;
   ctx.fillRect(0, 0, boardWidthPx, boardHeightPx);
 
-  // Copper
   for (const layer of roles.copper) {
-    const paths = cache.byLayerId.get(layer.id);
-    if (paths) {
-      fillLayer(ctx, paths, layer.customColor ?? PALETTE.copper, layer.opacity);
+    const raster = rasterFor(layer, layer.customColor ?? PALETTE.copper, scene.viewBox, opts);
+    if (raster) {
+      blitLayer(ctx, raster, layer.opacity, boardWidthPx, boardHeightPx);
     }
   }
 
-  // Soldermask — translucent tint everywhere except openings (pads). Rendered in an
-  // offscreen buffer so we can knock the openings out before compositing with alpha.
   if (roles.soldermask.length > 0) {
-    const { w, h } = deviceSize(opts, dpr);
-    const buffer = getMaskCanvas(w, h);
-    const mctx = buffer.getContext("2d");
-    if (mctx) {
-      mctx.setTransform(1, 0, 0, 1, 0, 0);
-      mctx.clearRect(0, 0, w, h);
-      applyBoardTransform(mctx, opts, dpr);
-      mctx.fillStyle = roleColor(roles.soldermask, PALETTE.maskTint);
-      mctx.fillRect(0, 0, boardWidthPx, boardHeightPx);
-      mctx.globalCompositeOperation = "destination-out";
-      for (const layer of roles.soldermask) {
-        const paths = cache.byLayerId.get(layer.id);
-        if (paths) {
-          fillLayer(mctx, paths, "#000", 1);
-        }
-      }
-      mctx.globalCompositeOperation = "source-over";
-
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = PALETTE.maskAlpha;
-      ctx.drawImage(buffer, 0, 0);
-      ctx.restore();
+    const mask = soldermaskRaster(
+      roles.soldermask,
+      scene.viewBox,
+      opts,
+      roleColor(roles.soldermask, PALETTE.maskTint),
+    );
+    if (mask) {
+      blitLayer(ctx, mask, PALETTE.maskAlpha, boardWidthPx, boardHeightPx);
     }
   }
 
-  // Pad openings already reveal the copper beneath the mask knockout above.
-  applyBoardTransform(ctx, opts, dpr);
-
-  // Drill holes — drawn right after the mask so the bare hole sits on top of the
-  // copper/mask and never gets covered by solder paste on the pad.
   for (const layer of roles.drill) {
-    const paths = cache.byLayerId.get(layer.id);
-    if (paths) {
-      fillLayer(ctx, paths, layer.customColor ?? PALETTE.drill, 1);
+    const raster = rasterFor(layer, layer.customColor ?? PALETTE.drill, scene.viewBox, opts);
+    if (raster) {
+      blitLayer(ctx, raster, 1, boardWidthPx, boardHeightPx);
     }
   }
 
-  // Solder paste
   for (const layer of roles.solderpaste) {
-    const paths = cache.byLayerId.get(layer.id);
-    if (paths) {
-      fillLayer(ctx, paths, layer.customColor ?? PALETTE.paste, layer.opacity * 0.9);
+    const raster = rasterFor(layer, layer.customColor ?? PALETTE.paste, scene.viewBox, opts);
+    if (raster) {
+      blitLayer(ctx, raster, layer.opacity * 0.9, boardWidthPx, boardHeightPx);
     }
   }
 
-  // Silkscreen
   for (const layer of roles.silkscreen) {
-    const paths = cache.byLayerId.get(layer.id);
-    if (paths) {
-      fillLayer(ctx, paths, layer.customColor ?? PALETTE.silk, layer.opacity);
+    const raster = rasterFor(layer, layer.customColor ?? PALETTE.silk, scene.viewBox, opts);
+    if (raster) {
+      blitLayer(ctx, raster, layer.opacity, boardWidthPx, boardHeightPx);
     }
   }
 
-  // Board edge
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
   for (const layer of roles.outline) {
-    const paths = cache.byLayerId.get(layer.id);
-    if (!paths) {
-      continue;
-    }
-    ctx.strokeStyle = layer.customColor ?? PALETTE.outline;
-    for (const stroke of paths.strokes) {
-      const widthBoard = strokeWidthBoardPx(stroke.width, scene.viewBox, boardWidthPx);
-      ctx.lineWidth = Math.max(widthBoard, 1 / opts.totalScale);
-      ctx.stroke(stroke.path);
+    const raster = rasterFor(layer, layer.customColor ?? PALETTE.outline, scene.viewBox, opts);
+    if (raster) {
+      blitLayer(ctx, raster, 1, boardWidthPx, boardHeightPx);
     }
   }
 }
@@ -327,7 +426,6 @@ function drawComposite(
 function drawLayersFlat(
   ctx: CanvasRenderingContext2D,
   scene: BoardScene,
-  cache: ScenePathCache,
   opts: BoardDrawOptions,
   dpr: number,
 ): void {
@@ -341,23 +439,10 @@ function drawLayersFlat(
   ];
 
   for (const layer of ordered) {
-    const paths = cache.byLayerId.get(layer.id);
-    if (!paths) {
-      continue;
+    const raster = rasterFor(layer, layer.color, scene.viewBox, opts);
+    if (raster) {
+      blitLayer(ctx, raster, layer.opacity, opts.boardWidthPx, opts.boardHeightPx);
     }
-    if (paths.strokes.length > 0) {
-      ctx.strokeStyle = layer.color;
-      ctx.lineJoin = "round";
-      ctx.lineCap = "round";
-      ctx.globalAlpha = layer.opacity;
-      for (const stroke of paths.strokes) {
-        const widthBoard = strokeWidthBoardPx(stroke.width, scene.viewBox, opts.boardWidthPx);
-        ctx.lineWidth = Math.max(widthBoard, 1 / opts.totalScale);
-        ctx.stroke(stroke.path);
-      }
-      ctx.globalAlpha = 1;
-    }
-    fillLayer(ctx, paths, layer.color, layer.opacity);
   }
 }
 
@@ -401,12 +486,10 @@ export function drawBoard(
     return;
   }
 
-  const cache = getScenePaths(scene, opts);
-
   if (scene.viewMode === "layers") {
-    drawLayersFlat(ctx, scene, cache, opts, dpr);
+    drawLayersFlat(ctx, scene, opts, dpr);
   } else {
-    drawComposite(ctx, scene, cache, opts, dpr);
+    drawComposite(ctx, scene, opts, dpr);
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);

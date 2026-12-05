@@ -279,11 +279,6 @@ export interface Messages {
     liveEmergencyStop: string;
     boardModeHint: string;
   };
-  traceOffset: {
-    chamferBridge: string;
-    analyticWalk: string;
-    analyticLegs: string;
-  };
   gcodeViewer: {
     title: string;
     meta: string;

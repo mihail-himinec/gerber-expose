@@ -1,123 +1,92 @@
 import type { EngraveChain } from "./serpentine";
 import type { ExposureGcodeSettings, GcodeJob } from "./gcode";
+import { clipperKernel } from "./clipperKernel";
 import { DEFAULT_MILL_DRILL, type MillDrillSettings } from "./millDrillGcode";
 
 function num(value: number | undefined, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-function fmt(value: number): string {
-  return value.toFixed(3);
-}
-
-function zPassDepths(depth: number, peck: number): number[] {
-  const step = peck > 0 && peck < depth ? peck : depth;
-  const depths: number[] = [];
-  let cut = 0;
-  while (cut < depth - 1e-6) {
-    cut = Math.min(cut + step, depth);
-    depths.push(cut);
-  }
-  return depths;
-}
+const EMPTY_MILL_OUTLINE_JOB: GcodeJob = {
+  gcode: "",
+  lineCount: 0,
+  segmentCount: 0,
+  chainCount: 0,
+  bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+};
 
 /**
  * Mill/router outline cut: spindle on, pecked Z passes, follow tool-center paths at
  * cut feed. Chains must already be in mm (plot space, Y not flipped).
+ * Postprocessing runs through the board kernel only; without wasm, returns an empty job.
  */
 export function buildMillOutlineGcodeFromChains(
   chains: EngraveChain[],
   settings: Partial<MillDrillSettings> &
     Partial<Pick<ExposureGcodeSettings, "header" | "feedRate">> = {},
 ): GcodeJob {
+  return millOutlineGcodeInKernel(chains, settings) ?? EMPTY_MILL_OUTLINE_JOB;
+}
+
+function millOutlineGcodeInKernel(
+  chains: EngraveChain[],
+  settings: Partial<MillDrillSettings> &
+    Partial<Pick<ExposureGcodeSettings, "header" | "feedRate">>,
+): GcodeJob | null {
+  const api = clipperKernel();
+  if (!api) {
+    return null;
+  }
   const origin = { ...DEFAULT_MILL_DRILL.origin, ...(settings.origin ?? {}) };
   const header = settings.header ?? ["G21", "G90", "G94"];
-  const safeZ = Math.max(num(settings.safeZMm, DEFAULT_MILL_DRILL.safeZMm), 0.2);
-  const depth = Math.max(num(settings.cutDepthMm, DEFAULT_MILL_DRILL.cutDepthMm), 0.05);
-  const peck = num(settings.peckDepthMm, DEFAULT_MILL_DRILL.peckDepthMm);
-  const plungeFeed = Math.round(num(settings.plungeFeedMm, DEFAULT_MILL_DRILL.plungeFeedMm));
-  const cutFeed = Math.round(num(settings.feedRate, 1200));
-  const spindleRpm = Math.round(num(settings.spindleRpm, DEFAULT_MILL_DRILL.spindleRpm));
-  const originBounds = settings.originBounds ?? DEFAULT_MILL_DRILL.originBounds;
+  const bounds = settings.originBounds ?? DEFAULT_MILL_DRILL.originBounds;
+  const hasOrigin = Boolean(bounds && Number.isFinite(bounds.minX));
 
-  const activeChains = chains.filter((chain) => chain.points.length >= 2);
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let segmentCount = 0;
-
-  for (const chain of activeChains) {
-    for (const [x, y] of chain.points) {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
-    segmentCount += Math.max(0, chain.points.length - 1);
+  let verts = 0;
+  for (const chain of chains) {
+    verts += chain.points.length;
   }
-
-  if (!Number.isFinite(minX)) {
-    minX = minY = maxX = maxY = 0;
-  }
-
-  const ref =
-    originBounds && Number.isFinite(originBounds.minX)
-      ? originBounds
-      : { minX, minY, maxX, maxY };
-  const targetX = origin.mode === "absolute" ? origin.placeX : 0;
-  const targetY = origin.mode === "absolute" ? origin.placeY : 0;
-
-  // Outside contour: tool center sits past the board edge. In `current` mode park the
-  // toolpath bbox at the target so soft-limits stay non-negative; the board corner is
-  // then inset by ~tool radius. Absolute mode still pins the artwork corner to placeXY.
-  const pinToolpath = origin.mode === "current";
-  const anchorX = pinToolpath ? minX : ref.minX;
-  const anchorY = pinToolpath ? minY : ref.minY;
-  const offsetX = targetX - anchorX;
-  const offsetY = targetY - anchorY;
-  const boardPlaceX = ref.minX + offsetX;
-  const boardPlaceY = ref.minY + offsetY;
-
-  const lines: string[] = [
-    ...header,
-    `M3 S${spindleRpm}`,
-    `G0 Z${fmt(safeZ)}`,
-  ];
-
-  for (const zCut of zPassDepths(depth, peck)) {
-    for (const chain of activeChains) {
-      const [sx, sy] = chain.points[0];
-      lines.push(`G0 X${fmt(sx + offsetX)} Y${fmt(sy + offsetY)}`);
-      lines.push(`G1 Z${fmt(-zCut)} F${plungeFeed}`);
-      for (let i = 1; i < chain.points.length; i += 1) {
-        const [x, y] = chain.points[i];
-        lines.push(`G1 X${fmt(x + offsetX)} Y${fmt(y + offsetY)} F${cutFeed}`);
-      }
-      lines.push(`G0 Z${fmt(safeZ)}`);
+  const coords = new Float64Array(verts * 2);
+  const lengths = new Uint32Array(chains.length);
+  let cursor = 0;
+  for (let i = 0; i < chains.length; i += 1) {
+    const points = chains[i].points;
+    lengths[i] = points.length;
+    for (let k = 0; k < points.length; k += 1) {
+      coords[cursor] = points[k][0];
+      coords[cursor + 1] = points[k][1];
+      cursor += 2;
     }
   }
 
-  lines.push("M5");
-  lines.push(`G0 Z${fmt(safeZ)}`);
-  lines.push(`G0 X${fmt(targetX)} Y${fmt(targetY)}`);
-
-  return {
-    gcode: lines.join("\n"),
-    lineCount: lines.length,
-    segmentCount,
-    chainCount: activeChains.length,
-    bounds: {
-      minX: minX + offsetX,
-      minY: minY + offsetY,
-      maxX: maxX + offsetX,
-      maxY: maxY + offsetY,
-    },
-    originAnchorMm: {
-      x: ref.minX,
-      y: ref.minY,
-      placeX: boardPlaceX,
-      placeY: boardPlaceY,
-    },
-  };
+  const out = api.millOutlineGcode(
+    coords,
+    lengths,
+    num(settings.safeZMm, DEFAULT_MILL_DRILL.safeZMm),
+    num(settings.cutDepthMm, DEFAULT_MILL_DRILL.cutDepthMm),
+    num(settings.peckDepthMm, DEFAULT_MILL_DRILL.peckDepthMm),
+    num(settings.plungeFeedMm, DEFAULT_MILL_DRILL.plungeFeedMm),
+    num(settings.feedRate, 1200),
+    num(settings.spindleRpm, DEFAULT_MILL_DRILL.spindleRpm),
+    origin.mode === "absolute",
+    origin.placeX,
+    origin.placeY,
+    hasOrigin,
+    hasOrigin && bounds ? bounds.minX : 0,
+    hasOrigin && bounds ? bounds.minY : 0,
+    header.join("\n"),
+    header.length,
+  );
+  try {
+    return {
+      gcode: out.takeGcode(),
+      lineCount: out.lineCount,
+      segmentCount: out.segmentCount,
+      chainCount: out.chainCount,
+      bounds: { minX: out.minX, minY: out.minY, maxX: out.maxX, maxY: out.maxY },
+      originAnchorMm: { x: out.anchorX, y: out.anchorY, placeX: out.placeX, placeY: out.placeY },
+    };
+  } finally {
+    out.free();
+  }
 }

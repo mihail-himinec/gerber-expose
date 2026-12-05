@@ -27,7 +27,7 @@ function patternMenuItems(
 }
 
 /** Menu items for samples + built-in test patterns (nested). */
-export function buildSamplesMenuItems(
+function buildSamplesMenuItems(
   samples: SampleProject[],
   onLoadSample: (sampleId: string) => void,
   disabled: boolean,

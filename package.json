@@ -5,8 +5,9 @@
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "build:clipper": "wasm-pack build clipper-wasm --target web --release --out-dir pkg",
+    "dev": "npm run build:clipper && vite",
+    "build": "npm run build:clipper && tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"
   },
@@ -15,8 +16,6 @@
     "@tauri-apps/plugin-dialog": "^2.7.1",
     "@tauri-apps/plugin-fs": "^2.5.1",
     "@tauri-apps/plugin-opener": "^2",
-    "@tracespace/core": "^5.0.0-alpha.0",
-    "clipper2-ts": "^2.0.1-17",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

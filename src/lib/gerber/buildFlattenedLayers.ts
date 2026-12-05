@@ -2,7 +2,7 @@ import { buildLayerModel, flattenLayerModel, flattenOutlineLayer } from "../laye
 import type { FlattenedLayer } from "../layer";
 import { mmToSourceUnits } from "./sourceUnits";
 import type { GerberProject, Layer } from "./types";
-import type { PlotResult, ReadResult } from "@tracespace/core";
+import type { PlotResult, ReadResult } from "./types";
 
 /** Build flattened geometry cache for canvas viewer + CAM (plot coords). */
 export function buildFlattenedLayersById(

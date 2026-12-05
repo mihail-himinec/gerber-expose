@@ -5,7 +5,7 @@ import {
   type ImagePath,
   type ImageTree,
   type PathSegment,
-} from "@tracespace/plotter";
+} from "../gerber/own/plotTypes";
 
 /** One Excellon hit in plot/Gerber coordinates (Y-up). */
 export interface DrillHit {

@@ -284,11 +284,6 @@ export const ru = {
     boardModeHint:
       "Здесь слои и вид платы. Перейдите в Path, чтобы строить траекторию, или в Run — чтобы запускать задания.",
   },
-  traceOffset: {
-    chamferBridge: "Фаска-мост",
-    analyticWalk: "Аналитический обход",
-    analyticLegs: "Аналитические участки",
-  },
   gcodeViewer: {
     title: "G-код",
     meta: "{{lines}} строк · {{segments}} сегментов · {{chains}} цепочек",

@@ -2,8 +2,8 @@ import type { GerberProject, Layer } from "../gerber/types";
 import { isDrillLayer, isOutlineLayer, millLayers } from "../gerber/exposureLayer";
 import { detectSourceUnits } from "../gerber/sourceUnits";
 import { planExposureFromLayer } from "../cam/exposure";
-import { planDrillFromLayer } from "../cam/drill";
-import { planOutlineFromLayer } from "../cam/outline";
+import { planDrillFromLayer } from "../cam/drillPlan";
+import { planOutlineFromLayer } from "../cam/outlinePlan";
 import { DEFAULT_EXPOSURE_SETTINGS } from "../cam/defaultSettings";
 import type {
   LaserProjectV1,
@@ -189,7 +189,6 @@ function augmentOperation(
             )
           : planExposureFromLayer(
             loaded.plotResult,
-            loaded.renderLayersResult,
             op.layerId,
             loaded.viewBox,
             sourceUnits,

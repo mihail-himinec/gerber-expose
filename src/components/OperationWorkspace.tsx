@@ -6,11 +6,12 @@ import {
   type DrillFitInfo,
   type ExposurePlanSettings,
 } from "../lib/cam/exposure";
-import { planDrillFromLayer } from "../lib/cam/drill";
-import { planOutlineFromLayer } from "../lib/cam/outline";
+import { planDrillFromLayer } from "../lib/cam/drillPlan";
+import { planOutlineFromLayer } from "../lib/cam/outlinePlan";
 import { DEFAULT_EXPOSURE_SETTINGS } from "../lib/cam/defaultSettings";
 import { buildGcodeSimMotion, type GcodeSimMotion } from "../lib/cam/gcodeSimTiming";
 import type { EngraveChain } from "../lib/cam/serpentine";
+import type { CamMesh } from "../lib/cam/boardPlan";
 import { type GcodeJob } from "../lib/cam/gcode";
 import { detectSourceUnits, mmToSourceUnits, sourceUnitsToMm } from "../lib/gerber/sourceUnits";
 import {
@@ -40,6 +41,7 @@ export interface OperationPreviewSnapshot {
   op: OperationKind;
   job: GcodeJob | null;
   displayChains: EngraveChain[];
+  displayMesh?: CamMesh | null;
   showHatch: boolean;
   drillMode: boolean;
   spotDiameterSource: number | undefined;
@@ -156,6 +158,7 @@ export function OperationWorkspace({
   const [displayChains, setDisplayChains] = useState<EngraveChain[]>(
     initial?.displayChains ?? [],
   );
+  const [displayMesh, setDisplayMesh] = useState<CamMesh | null>(null);
   const [showHatch, setShowHatch] = useState(initial?.showHatch ?? false);
   const [generating, setGenerating] = useState(false);
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
@@ -271,6 +274,7 @@ export function OperationWorkspace({
     setRingCount(0);
     setDrillFit(null);
     setDisplayChains([]);
+    setDisplayMesh(null);
     setShowHatch(false);
     setFlashMessage(null);
     lastFingerprintRef.current = null;
@@ -367,7 +371,6 @@ export function OperationWorkspace({
                     )
                   : planExposureFromLayer(
                       project.plotResult,
-                      project.renderLayersResult,
                       layerId,
                       project.viewBox,
                       sourceUnits,
@@ -392,6 +395,7 @@ export function OperationWorkspace({
       setRingCount(plan.debug.ringCount);
       setDrillFit(plan.drillFit ?? null);
       setDisplayChains(plan.displayChains);
+      setDisplayMesh(plan.displayMesh ?? null);
       setShowHatch(true);
       lastFingerprintRef.current = fingerprintFor(layerId, settings);
     } catch (err) {
@@ -497,6 +501,7 @@ export function OperationWorkspace({
       op: kind,
       job,
       displayChains,
+      displayMesh,
       showHatch,
       drillMode: isMillOp,
       spotDiameterSource,
@@ -519,6 +524,7 @@ export function OperationWorkspace({
     isMillOp,
     job,
     displayChains,
+    displayMesh,
     showHatch,
     spotDiameterSource,
     toolDiameterSource,

@@ -284,11 +284,6 @@ export const en: Messages = {
     boardModeHint:
       "Inspect layers and the board view here. Switch to Path to generate toolpaths, or Run to stream jobs.",
   },
-  traceOffset: {
-    chamferBridge: "ChamferBridge",
-    analyticWalk: "Analytic walk",
-    analyticLegs: "Analytic legs",
-  },
   gcodeViewer: {
     title: "G-code",
     meta: "{{lines}} lines · {{segments}} segments · {{chains}} chains",

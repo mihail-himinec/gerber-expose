@@ -1,70 +1,21 @@
 import {
   ARC,
   CIRCLE,
-  IMAGE_PATH,
-  IMAGE_REGION,
-  IMAGE_SHAPE,
   LINE,
   OUTLINE,
   POLYGON,
   RECTANGLE,
-  type ImageGraphic,
-  type ImagePath,
-  type ImageRegion,
-  type ImageTree,
   type PathSegment,
   type Position,
   type RectangleShape,
   type Shape,
-} from "@tracespace/plotter";
-
-import { bufferStrokePolyline } from "./clipperGeom";
+} from "../gerber/own/plotTypes";
 
 export type Point = [number, number];
 
 const ARC_STEPS = 24;
 
-export function extractLayerPolygonsFromPlot(tree: ImageTree): Point[][] {
-  const polygons: Point[][] = [];
-
-  for (const child of tree.children) {
-    collectGraphicPolygons(child, polygons);
-  }
-
-  return polygons.filter((poly) => poly.length >= 3);
-}
-
-/** One group per Gerber graphic — flattened at hatch time for cross-graphic letter counters. */
-export function extractHatchGroupsFromPlot(tree: ImageTree): Point[][][] {
-  const groups: Point[][][] = [];
-
-  for (const child of tree.children) {
-    const polygons: Point[][] = [];
-    collectGraphicPolygons(child, polygons);
-    const valid = polygons.filter((polygon) => polygon.length >= 3);
-    if (valid.length > 0) {
-      groups.push(valid);
-    }
-  }
-
-  return groups;
-}
-
-/** Flip Y: plot space (Gerber) → SVG display space (tracespace renderer). */
-export function plotPolygonsToSvg(polygons: Point[][]): Point[][] {
-  return polygons.map((polygon) => polygon.map(([x, y]) => [x, -y] as Point));
-}
-
-export function plotPointsToSvg(points: Point[]): Point[] {
-  return points.map(([x, y]) => [x, -y] as Point);
-}
-
-export function pathCenterlineFromSegments(segments: PathSegment[]): Point[] {
-  const subchains = pathSubchainsFromSegments(segments);
-  return subchains[0] ?? [];
-}
-
-export function regionPolygonFromSegments(segments: PathSegment[]): Point[] {
+function regionPolygonFromSegments(segments: PathSegment[]): Point[] {
   return segmentsToPolygon(segments);
 }
 
@@ -145,75 +96,6 @@ export function shapeToPolygon(shape: Shape): Point[] | null {
     }
     default:
       return null;
-  }
-}
-
-/** @deprecated Use extractLayerPolygonsFromPlot */
-export function extractCopperPolygons(tree: ImageTree): Point[][] {
-  return extractLayerPolygonsFromPlot(tree);
-}
-
-function collectGraphicPolygons(graphic: ImageGraphic, polygons: Point[][]): void {
-  switch (graphic.type) {
-    case IMAGE_REGION:
-      appendRegionPolygons(graphic, polygons);
-      break;
-    case IMAGE_PATH:
-      appendPathPolygon(graphic, polygons);
-      break;
-    case IMAGE_SHAPE:
-      appendShapePolygons(graphic.shape, polygons);
-      break;
-  }
-}
-
-function appendRegionPolygons(region: ImageRegion, polygons: Point[][]): void {
-  const closed = segmentsToPolygon(region.segments);
-  if (closed.length >= 3) {
-    polygons.push(closed);
-  }
-}
-
-function appendPathPolygon(path: ImagePath, polygons: Point[][]): void {
-  const width = Math.max(path.width, 0.01);
-  const half = width / 2;
-  const subchains = pathSubchainsFromSegments(path.segments);
-
-  for (const points of subchains) {
-    if (points.length < 2) {
-      continue;
-    }
-
-    // Always buffer as an open stroke. Polygon end type on closed centerlines fills
-    // the interior and wipes letter counters (O, a, b…).
-    polygons.push(...bufferStrokePolyline(points, half, false));
-  }
-}
-
-function appendShapePolygons(shape: Shape, polygons: Point[][]): void {
-  switch (shape.type) {
-    case CIRCLE:
-      polygons.push(
-        approximateCircle(shape.cx, shape.cy, shape.r, circleSteps(shape.r)),
-      );
-      break;
-    case RECTANGLE:
-      polygons.push(rectangleShapeToPolygon(shape));
-      break;
-    case POLYGON:
-      if (shape.points.length >= 3) {
-        polygons.push(shape.points.map(([x, y]) => [x, y] as Point));
-      }
-      break;
-    case OUTLINE: {
-      const closed = segmentsToPolygon(shape.segments);
-      if (closed.length >= 3) {
-        polygons.push(closed);
-      }
-      break;
-    }
-    default:
-      break;
   }
 }
 
@@ -359,11 +241,6 @@ export function boundingBox(polygons: Point[][]): {
   }
 
   return { minX, minY, maxX, maxY };
-}
-
-export function polygonMinDimension(polygon: Point[]): number {
-  const { minX, minY, maxX, maxY } = boundingBox([polygon]);
-  return Math.min(maxX - minX, maxY - minY);
 }
 
 export function polygonAspectRatio(polygon: Point[]): number {

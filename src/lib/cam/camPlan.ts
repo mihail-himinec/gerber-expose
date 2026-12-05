@@ -10,15 +10,10 @@ import type { ExposureCamParams } from "./exposurePitch";
 import { DEFAULT_PROCESS_MODE, type ProcessMode } from "./processMode";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
-import {
-  DEFAULT_TRACE_OFFSET_STRATEGY,
-  type TraceOffsetStrategy,
-} from "./traceOffsetStrategy";
 
-export interface CamPlanOptions {
+interface CamPlanOptions {
   margin?: number;
   algorithm?: ExposureFillAlgorithm;
-  traceOffsetStrategy?: TraceOffsetStrategy;
   layerType?: string | null;
   /** Laser process — engrave copper, isolate around it, or clear the negative. */
   processMode?: ProcessMode;
@@ -73,14 +68,9 @@ export function buildCamPlan(
       layerType: options.layerType,
     });
   } else {
-    fill = buildOffsetExposureFillV2(
-      model,
-      flattened,
-      params,
-      margin,
-      options.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
-      { layerType: options.layerType },
-    );
+    fill = buildOffsetExposureFillV2(model, flattened, params, margin, {
+      layerType: options.layerType,
+    });
   }
 
   return { model, flattened, fill };

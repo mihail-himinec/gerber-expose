@@ -5,8 +5,8 @@ Gerber viewer + photoresist exposure CAM + GRBL sender for laser/CNC controllers
 ## Stack
 
 - **Tauri 2** + **React** + **TypeScript**
-- **@tracespace/core** — Gerber parse / board preview
-- **Hybrid CAM** — copper fill, isolation, drill, outline → G-code
+- **Own Gerber/Excellon plotter** — parse, layer ID, SVG preview (`src/lib/gerber/own`)
+- **clipper-wasm (Rust)** — board booleans, offsets, hatch → G-code
 - **serialport (Rust)** — USB GRBL; TCP for network GRBL; SD card / FluidNC config when supported
 
 ## What works (0.1)
@@ -62,11 +62,12 @@ npm run dev
 
 ```
 src/
-  lib/gerber/     # tracespace pipeline
-  lib/cam/        # geometry + hatch + gcode
+  lib/gerber/     # load + own plotter / identify / SVG
+  lib/cam/        # exposure/drill/outline plans + gcode
   lib/grbl/       # Tauri invoke wrappers
   lib/machine/    # profiles + drivers
   components/     # UI panels
+clipper-wasm/     # Clipper2 board kernel (wasm)
 src-tauri/
   src/            # serial, streaming, SD, FluidNC
 samples/          # example Gerbers

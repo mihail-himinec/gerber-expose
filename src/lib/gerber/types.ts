@@ -1,19 +1,52 @@
-import type {
-  Layer,
-  PlotResult,
-  ReadResult,
-  RenderBoardResult,
-  RenderLayersResult,
-} from "@tracespace/core";
-
 import type { FlattenedLayer } from "../layer";
-import type { SourceUnits } from "./sourceUnits";
+import type { GerberTree } from "./own/parseTypes";
+import type { ImagePath, ImageRegion, ImageTree, SizeEnvelope } from "./own/plotTypes";
+
+/** Coordinate units declared (or inferred) for the Gerber set. */
+export type SourceUnits = "mm" | "in";
+
+/** Layer kind inferred from the Gerber filename. */
+export type LayerType =
+  | "copper"
+  | "soldermask"
+  | "silkscreen"
+  | "solderpaste"
+  | "drill"
+  | "outline"
+  | "drawing"
+  | null;
+
+/** Board side inferred from the Gerber filename. */
+export type LayerSide = "top" | "bottom" | "inner" | "all" | null;
+
+export interface Layer {
+  id: string;
+  filename: string;
+  type: LayerType;
+  side: LayerSide;
+}
+
+export interface ReadResult {
+  layers: Layer[];
+  parseTreesById: Record<string, GerberTree>;
+}
+
+interface BoardShape {
+  size: SizeEnvelope;
+  regions: ImageRegion[];
+  openPaths: ImagePath[];
+  failureReason?: "missingOutlineLayer" | "noPathsInOutlineLayer" | "noClosedRegionsFound";
+}
+
+export interface PlotResult {
+  layers: Layer[];
+  plotTreesById: Record<string, ImageTree>;
+  boardShape: BoardShape;
+}
 
 export interface GerberProject {
   readResult: ReadResult;
   plotResult: PlotResult;
-  renderLayersResult: RenderLayersResult;
-  boardResult: RenderBoardResult;
   layerRenderContent: Record<string, string>;
   layerSvgs: Record<string, string>;
   boardTopSvg: string;
@@ -23,7 +56,3 @@ export interface GerberProject {
   viewBox: [number, number, number, number];
   sourceUnits: SourceUnits;
 }
-
-export type { Layer };
-
-export const COPPER_TYPES = new Set(["copper"]);

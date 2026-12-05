@@ -1,5 +1,6 @@
 import type { EngraveChain } from "./serpentine";
-import { createLaserDialect, type LaserDialectId } from "./laserDialect";
+import { clipperKernel } from "./clipperKernel";
+import type { LaserDialectId } from "./laserDialect";
 
 export interface JobOrigin {
   /** Which bbox point maps to the machine zero. Extensible (center, 9-grid) later. */
@@ -50,6 +51,13 @@ export interface GcodeJob {
    * board outline bottom-left. Lets the viewer map work coordinates back to the board.
    */
   originAnchorMm?: { x: number; y: number; placeX: number; placeY: number };
+  /**
+   * G-code XY is mirrored about the board center vs Gerber/file space (bottom-side
+   * exposure). Preview chains stay unmirrored — `jobMmToDisplay` un-mirrors for the board.
+   */
+  mirrorX?: boolean;
+  /** viewBox (source units) used for `mirrorX`. */
+  mirrorViewBox?: [number, number, number, number];
 }
 
 const DEFAULT_SETTINGS: ExposureGcodeSettings = {
@@ -63,147 +71,124 @@ const DEFAULT_SETTINGS: ExposureGcodeSettings = {
   dialect: "grbl",
 };
 
-/** Bottom-left of the engrave bbox over all chains with >= 2 points. */
-function computeChainBounds(chains: EngraveChain[]): {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-} {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const chain of chains) {
-    if (chain.points.length < 2) {
-      continue;
-    }
-    for (const [x, y] of chain.points) {
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
-  }
-  return {
-    minX: Number.isFinite(minX) ? minX : 0,
-    minY: Number.isFinite(minY) ? minY : 0,
-    maxX: Number.isFinite(maxX) ? maxX : 0,
-    maxY: Number.isFinite(maxY) ? maxY : 0,
-  };
-}
+const EMPTY_GCODE_JOB: GcodeJob = {
+  gcode: "",
+  lineCount: 0,
+  segmentCount: 0,
+  chainCount: 0,
+  bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+};
 
-/** Emit G-code from optimized engrave chains — laser toggles once per chain, not per line. */
+/**
+ * Emit G-code from optimized engrave chains — laser toggles once per chain, not per line.
+ * Postprocessing runs through the board kernel only; without wasm, returns an empty job.
+ */
 export function buildExposureGcodeFromChains(
   chains: EngraveChain[],
   settings: Partial<ExposureGcodeSettings> = {},
 ): GcodeJob {
   const cfg = { ...DEFAULT_SETTINGS, ...settings };
   const origin = { ...DEFAULT_JOB_ORIGIN, ...(settings.origin ?? {}) };
-  const dialect = createLaserDialect(cfg.dialect, {
-    useDynamicPower: cfg.useDynamicPower,
-    sMax: cfg.sMax,
-  });
-  // Power is normalized 0..1 here; the dialect scales it to its own range.
-  const power01 = clamp(cfg.sMax > 0 ? cfg.laserPower / cfg.sMax : 0, 0, 1);
-
-  const raw = computeChainBounds(chains);
-  // Origin reference: the board outline bbox when supplied (so 0 lands on the
-  // physical board corner), otherwise the engrave chain bbox.
-  const ref =
-    cfg.originBounds && Number.isFinite(cfg.originBounds.minX) ? cfg.originBounds : raw;
-  // Translate so the chosen anchor (bottom-left) lands at the target machine point:
-  // `current` → (0,0); `absolute` → (placeX, placeY).
-  const targetX = origin.mode === "absolute" ? origin.placeX : 0;
-  const targetY = origin.mode === "absolute" ? origin.placeY : 0;
-  const offsetX = targetX - ref.minX;
-  const offsetY = targetY - ref.minY;
-
-  let segmentCount = 0;
-  const lines: string[] = [...cfg.header, ...dialect.programStart()];
-  // F is modal in GRBL — omit the word when unchanged to shorten lines (~2× on
-  // engrave segments) and raise the sustainable line rate at 115200 baud.
-  let lastFeed: number | null = null;
-  const feedWord = (feed: number): number | null => {
-    if (lastFeed === feed) {
-      return null;
-    }
-    lastFeed = feed;
-    return feed;
-  };
-
-  for (const chain of chains) {
-    if (chain.points.length < 2) {
-      continue;
-    }
-
-    const [sx, sy] = chain.points[0];
-    lines.push(dialect.travel(sx + offsetX, sy + offsetY, feedWord(cfg.travelFeed)));
-    lines.push(...dialect.laserOn(power01));
-
-    for (let i = 1; i < chain.points.length; i += 1) {
-      const [x, y] = chain.points[i];
-      segmentCount += 1;
-      // Power was set by laserOn; S on every G1 is redundant (and costly on serial).
-      lines.push(dialect.engrave(x + offsetX, y + offsetY, feedWord(cfg.feedRate), null));
-    }
-
-    lines.push(...dialect.laserOff());
-  }
-
-  lines.push(...dialect.programEnd(targetX, targetY));
-
-  return {
-    gcode: lines.join("\n"),
-    lineCount: lines.length,
-    segmentCount,
-    chainCount: chains.filter((chain) => chain.points.length >= 2).length,
-    bounds: {
-      minX: raw.minX + offsetX,
-      minY: raw.minY + offsetY,
-      maxX: raw.maxX + offsetX,
-      maxY: raw.maxY + offsetY,
-    },
-    originAnchorMm: { x: ref.minX, y: ref.minY, placeX: targetX, placeY: targetY },
-  };
+  return exposureGcodeInKernel(chains, cfg, origin) ?? EMPTY_GCODE_JOB;
 }
 
-export interface FrameGcodeOptions {
+function exposureGcodeInKernel(
+  chains: EngraveChain[],
+  cfg: ExposureGcodeSettings,
+  origin: JobOrigin,
+): GcodeJob | null {
+  const api = clipperKernel();
+  if (!api) {
+    return null;
+  }
+
+  let verts = 0;
+  for (const chain of chains) {
+    verts += chain.points.length;
+  }
+  const coords = new Float64Array(verts * 2);
+  const lengths = new Uint32Array(chains.length);
+  let cursor = 0;
+  for (let i = 0; i < chains.length; i += 1) {
+    const points = chains[i].points;
+    lengths[i] = points.length;
+    for (let k = 0; k < points.length; k += 1) {
+      coords[cursor] = points[k][0];
+      coords[cursor + 1] = points[k][1];
+      cursor += 2;
+    }
+  }
+
+  const bounds = cfg.originBounds;
+  const hasOrigin = Boolean(bounds && Number.isFinite(bounds.minX));
+  const out = api.exposureGcode(
+    coords,
+    lengths,
+    cfg.dialect === "klipper" ? 1 : 0,
+    cfg.useDynamicPower,
+    cfg.sMax,
+    cfg.laserPower,
+    cfg.feedRate,
+    cfg.travelFeed,
+    origin.mode === "absolute",
+    origin.placeX,
+    origin.placeY,
+    hasOrigin,
+    hasOrigin && bounds ? bounds.minX : 0,
+    hasOrigin && bounds ? bounds.minY : 0,
+    cfg.header.join("\n"),
+    cfg.header.length,
+  );
+  try {
+    return {
+      gcode: out.takeGcode(),
+      lineCount: out.lineCount,
+      segmentCount: out.segmentCount,
+      chainCount: out.chainCount,
+      bounds: {
+        minX: out.minX,
+        minY: out.minY,
+        maxX: out.maxX,
+        maxY: out.maxY,
+      },
+      originAnchorMm: {
+        x: out.anchorX,
+        y: out.anchorY,
+        placeX: out.placeX,
+        placeY: out.placeY,
+      },
+    };
+  } finally {
+    out.free();
+  }
+}
+
+interface FrameGcodeOptions {
   dialect?: LaserDialectId;
   feed?: number;
 }
 
-/** Trace the job bounding box with the laser off — used to preview placement. */
+/**
+ * Trace the job bounding box with the laser off — used to preview placement.
+ * Runs through the board kernel only; without wasm, returns an empty program.
+ */
 export function buildFrameGcode(
   bounds: GcodeJob["bounds"],
   options: FrameGcodeOptions = {},
 ): string {
+  const api = clipperKernel();
+  if (!api) {
+    return "";
+  }
   const { minX, minY, maxX, maxY } = bounds;
-  const feed = options.feed ?? 3000;
-  const dialect = createLaserDialect(options.dialect ?? "grbl", {
-    useDynamicPower: false,
-    sMax: 1000,
-  });
-
-  return [
-    "G21",
-    "G90",
-    ...dialect.laserOff(),
-    `G0 X${fmt(minX)} Y${fmt(minY)} F${feed}`,
-    `G1 X${fmt(maxX)} Y${fmt(minY)} F${feed}`,
-    `G1 X${fmt(maxX)} Y${fmt(maxY)} F${feed}`,
-    `G1 X${fmt(minX)} Y${fmt(maxY)} F${feed}`,
-    `G1 X${fmt(minX)} Y${fmt(minY)} F${feed}`,
-    ...dialect.programEnd(minX, minY),
-  ].join("\n");
-}
-
-function fmt(value: number): string {
-  return value.toFixed(3);
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
+  return api.frameGcode(
+    minX,
+    minY,
+    maxX,
+    maxY,
+    options.feed ?? 3000,
+    options.dialect === "klipper" ? 1 : 0,
+  );
 }
 
 /** Non-empty, non-comment lines — matches `grbl_stream_gcode` filtering in Rust. */

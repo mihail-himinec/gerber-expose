@@ -5,10 +5,10 @@ import {
 import type { Point } from "./extractGeometry";
 import type { DrillHit } from "./drillExtract";
 import { isDrillSlot } from "./drillExtract";
-import { createLaserDialect } from "./laserDialect";
+import { clipperKernel } from "./clipperKernel";
 import type { EngraveChain } from "./serpentine";
 
-export interface DrillGcodeSettings extends ExposureGcodeSettings {
+interface DrillGcodeSettings extends ExposureGcodeSettings {
   /** Beam on time at each hole center (milliseconds). */
   drillDwellMs: number;
   /** When hole diameter exceeds spot, engrave this circle instead of center dwell. */
@@ -27,10 +27,6 @@ const DEFAULT_DRILL: DrillGcodeSettings = {
   drillDwellMs: 120,
   spotDiameterMm: 0.1,
 };
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 /** Closed circle polyline for preview / large-hole cutting (mm). */
 export function drillHitToCircleChain(hit: DrillHit, segments = 12): EngraveChain {
@@ -57,129 +53,80 @@ export function drillHitToSlotChain(hit: DrillHit): EngraveChain {
   };
 }
 
-function hitBounds(hit: DrillHit): { minX: number; minY: number; maxX: number; maxY: number } {
-  if (isDrillSlot(hit) && hit.x2 != null && hit.y2 != null) {
-    return {
-      minX: Math.min(hit.x, hit.x2) - hit.r,
-      minY: Math.min(hit.y, hit.y2) - hit.r,
-      maxX: Math.max(hit.x, hit.x2) + hit.r,
-      maxY: Math.max(hit.y, hit.y2) + hit.r,
-    };
-  }
-  return {
-    minX: hit.x - hit.r,
-    minY: hit.y - hit.r,
-    maxX: hit.x + hit.r,
-    maxY: hit.y + hit.r,
-  };
-}
+const EMPTY_DRILL_JOB: GcodeJob = {
+  gcode: "",
+  lineCount: 0,
+  segmentCount: 0,
+  chainCount: 0,
+  bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+};
 
 /**
  * Drill job G-code: rapid to each hit, dwell or small circle when hole > spot.
  * Hits must already be in mm and visit-ordered.
+ * Postprocessing runs through the board kernel only; without wasm, returns an empty job.
  */
 export function buildDrillGcodeFromHits(
   hits: DrillHit[],
   settings: Partial<DrillGcodeSettings> = {},
 ): GcodeJob {
+  return laserDrillGcodeInKernel(hits, settings) ?? EMPTY_DRILL_JOB;
+}
+
+function laserDrillGcodeInKernel(
+  hits: DrillHit[],
+  settings: Partial<DrillGcodeSettings>,
+): GcodeJob | null {
+  const api = clipperKernel();
+  if (!api) {
+    return null;
+  }
   const cfg = { ...DEFAULT_DRILL, ...settings };
   const origin = { ...DEFAULT_DRILL.origin, ...(settings.origin ?? {}) };
-  const dialect = createLaserDialect(cfg.dialect, {
-    useDynamicPower: cfg.useDynamicPower,
-    sMax: cfg.sMax,
-  });
-  const power01 = clamp(cfg.sMax > 0 ? cfg.laserPower / cfg.sMax : 0, 0, 1);
-  const dwellSec = Math.max(0.001, cfg.drillDwellMs / 1000);
-  const spotRadius = Math.max(cfg.spotDiameterMm / 2, 0.001);
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const hit of hits) {
-    const b = hitBounds(hit);
-    minX = Math.min(minX, b.minX);
-    minY = Math.min(minY, b.minY);
-    maxX = Math.max(maxX, b.maxX);
-    maxY = Math.max(maxY, b.maxY);
+  const bounds = cfg.originBounds;
+  const hasOrigin = Boolean(bounds && Number.isFinite(bounds.minX));
+  const packed = new Float64Array(hits.length * 5);
+  const present = new Uint8Array(hits.length);
+  for (let i = 0; i < hits.length; i += 1) {
+    const hit = hits[i];
+    const hasEnd = hit.x2 != null && hit.y2 != null;
+    packed[i * 5] = hit.x;
+    packed[i * 5 + 1] = hit.y;
+    packed[i * 5 + 2] = hit.r;
+    packed[i * 5 + 3] = hasEnd ? (hit.x2 as number) : 0;
+    packed[i * 5 + 4] = hasEnd ? (hit.y2 as number) : 0;
+    present[i] = hasEnd ? 1 : 0;
   }
-  if (!Number.isFinite(minX)) {
-    minX = minY = maxX = maxY = 0;
-  }
-
-  const ref =
-    cfg.originBounds && Number.isFinite(cfg.originBounds.minX) ? cfg.originBounds : {
-      minX,
-      minY,
-      maxX,
-      maxY,
+  const out = api.laserDrillGcode(
+    packed,
+    present,
+    cfg.dialect === "klipper" ? 1 : 0,
+    cfg.useDynamicPower,
+    cfg.sMax,
+    cfg.laserPower,
+    cfg.feedRate,
+    cfg.travelFeed,
+    cfg.drillDwellMs,
+    cfg.spotDiameterMm,
+    origin.mode === "absolute",
+    origin.placeX,
+    origin.placeY,
+    hasOrigin,
+    hasOrigin && bounds ? bounds.minX : 0,
+    hasOrigin && bounds ? bounds.minY : 0,
+    cfg.header.join("\n"),
+    cfg.header.length,
+  );
+  try {
+    return {
+      gcode: out.takeGcode(),
+      lineCount: out.lineCount,
+      segmentCount: out.segmentCount,
+      chainCount: out.chainCount,
+      bounds: { minX: out.minX, minY: out.minY, maxX: out.maxX, maxY: out.maxY },
+      originAnchorMm: { x: out.anchorX, y: out.anchorY, placeX: out.placeX, placeY: out.placeY },
     };
-  const targetX = origin.mode === "absolute" ? origin.placeX : 0;
-  const targetY = origin.mode === "absolute" ? origin.placeY : 0;
-  const offsetX = targetX - ref.minX;
-  const offsetY = targetY - ref.minY;
-
-  const lines: string[] = [...cfg.header, ...dialect.programStart()];
-  let segmentCount = 0;
-  let lastFeed: number | null = null;
-  const feedWord = (feed: number): number | null => {
-    if (lastFeed === feed) {
-      return null;
-    }
-    lastFeed = feed;
-    return feed;
-  };
-
-  for (const hit of hits) {
-    if (isDrillSlot(hit) && hit.x2 != null && hit.y2 != null) {
-      const x1 = hit.x + offsetX;
-      const y1 = hit.y + offsetY;
-      const x2 = hit.x2 + offsetX;
-      const y2 = hit.y2 + offsetY;
-      lines.push(dialect.travel(x1, y1, feedWord(cfg.travelFeed)));
-      lines.push(...dialect.laserOn(power01));
-      segmentCount += 1;
-      lines.push(dialect.engrave(x2, y2, feedWord(cfg.feedRate), null));
-      lines.push(...dialect.laserOff());
-      continue;
-    }
-
-    const x = hit.x + offsetX;
-    const y = hit.y + offsetY;
-    lines.push(dialect.travel(x, y, feedWord(cfg.travelFeed)));
-
-    if (hit.r * 2 > spotRadius * 2.2) {
-      lines.push(...dialect.laserOn(power01));
-      const steps = Math.max(8, Math.ceil((hit.r * 2) / spotRadius));
-      for (let i = 1; i <= steps; i += 1) {
-        const angle = (i / steps) * Math.PI * 2;
-        const px = x + Math.cos(angle) * hit.r;
-        const py = y + Math.sin(angle) * hit.r;
-        segmentCount += 1;
-        lines.push(dialect.engrave(px, py, feedWord(cfg.feedRate), null));
-      }
-      lines.push(...dialect.laserOff());
-      continue;
-    }
-
-    lines.push(...dialect.laserOn(power01));
-    lines.push(`G4 P${dwellSec.toFixed(3)}`);
-    lines.push(...dialect.laserOff());
+  } finally {
+    out.free();
   }
-
-  lines.push(...dialect.programEnd(targetX, targetY));
-
-  return {
-    gcode: lines.join("\n"),
-    lineCount: lines.length,
-    segmentCount,
-    chainCount: hits.length,
-    bounds: {
-      minX: minX + offsetX,
-      minY: minY + offsetY,
-      maxX: maxX + offsetX,
-      maxY: maxY + offsetY,
-    },
-    originAnchorMm: { x: ref.minX, y: ref.minY, placeX: targetX, placeY: targetY },
-  };
 }

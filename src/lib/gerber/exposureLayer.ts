@@ -1,4 +1,4 @@
-import type { PlotResult } from "@tracespace/core";
+import type { PlotResult } from "./types";
 
 import type { BoardViewMode } from "../viewer/viewMode";
 import type { TranslateFn } from "../../i18n/types";
@@ -6,14 +6,14 @@ import { extractDrillHits } from "../cam/drillExtract";
 import type { Layer } from "./types";
 
 /** Layers that can be hatched and sent to the laser (same CAM pipeline). */
-export const EXPOSABLE_LAYER_TYPES = new Set([
+const EXPOSABLE_LAYER_TYPES = new Set([
   "copper",
   "soldermask",
   "silkscreen",
   "solderpaste",
 ]);
 
-export function isExposableLayer(layer: Layer): boolean {
+function isExposableLayer(layer: Layer): boolean {
   return EXPOSABLE_LAYER_TYPES.has(layer.type ?? "");
 }
 
@@ -22,7 +22,7 @@ export function isDrillLayer(layer: Layer): boolean {
 }
 
 /** True when the drill plot has at least one round hole or G85 slot. */
-export function drillLayerHasHits(plotResult: PlotResult, layerId: string): boolean {
+function drillLayerHasHits(plotResult: PlotResult, layerId: string): boolean {
   const tree = plotResult.plotTreesById[layerId];
   return tree != null && extractDrillHits(tree).length > 0;
 }
@@ -34,10 +34,6 @@ export function isOutlineLayer(layer: Layer): boolean {
 /** Layers available in the G-code / exposure panel selector. */
 export function isGcodeLayer(layer: Layer): boolean {
   return isExposableLayer(layer) || isDrillLayer(layer) || isOutlineLayer(layer);
-}
-
-export function outlineLayers(layers: Layer[]): Layer[] {
-  return layers.filter(isOutlineLayer);
 }
 
 /** Drill + outline layers for the unified mill operation. Skips empty Via-style drills. */
@@ -55,22 +51,6 @@ export function millLayers(layers: Layer[], plotResult?: PlotResult): Layer[] {
 
 export function exposableLayers(layers: Layer[]): Layer[] {
   return layers.filter(isExposableLayer);
-}
-
-export function gcodeLayers(layers: Layer[]): Layer[] {
-  return layers.filter(isGcodeLayer);
-}
-
-export function pickDefaultGcodeLayer(layers: Layer[]): string | null {
-  const copper = layers.find((layer) => layer.type === "copper");
-  if (copper) {
-    return copper.id;
-  }
-  const drill = layers.find((layer) => layer.type === "drill");
-  if (drill) {
-    return drill.id;
-  }
-  return gcodeLayers(layers)[0]?.id ?? null;
 }
 
 export function viewModeForLayerSide(layer: Layer): BoardViewMode | null {
@@ -176,45 +156,6 @@ export function exposureLayerMatchesView(
   }
 
   return layer.side === viewMode;
-}
-
-const STACK_LAYER_TYPES = new Set([
-  "copper",
-  "soldermask",
-  "silkscreen",
-  "solderpaste",
-]);
-
-export function boardLayerIdsForHatchPreview(
-  layers: Layer[],
-  visibleLayerIds: Set<string>,
-  exposureLayerId: string,
-  viewMode: BoardViewMode,
-): Set<string> {
-  const preview = new Set<string>([exposureLayerId]);
-
-  for (const layer of layers) {
-    if (layer.id === exposureLayerId) {
-      continue;
-    }
-
-    if (STACK_LAYER_TYPES.has(layer.type ?? "")) {
-      if (layer.type === "copper" && viewMode === "layers") {
-        preview.add(layer.id);
-      }
-      continue;
-    }
-
-    if (!visibleLayerIds.has(layer.id)) {
-      continue;
-    }
-
-    if (layer.type === "outline" || layer.type === "drill") {
-      preview.add(layer.id);
-    }
-  }
-
-  return preview;
 }
 
 export function exposureLayerLabel(layer: Layer, t: TranslateFn): string {

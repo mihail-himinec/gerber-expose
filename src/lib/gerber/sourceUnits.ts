@@ -1,8 +1,8 @@
-import type { PlotResult, ReadResult } from "@tracespace/core";
+import type { PlotResult, ReadResult, SourceUnits } from "./types";
 
 import { MM_PER_INCH } from "../viewer/units";
 
-export type SourceUnits = "mm" | "in";
+export type { SourceUnits };
 
 /** Convert mm settings to Gerber/SVG source units (viewBox space). */
 export function mmToSourceUnits(valueMm: number, units: SourceUnits): number {

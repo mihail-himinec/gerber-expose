@@ -1,104 +1,104 @@
+import { clipperKernel } from "./clipperKernel";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
 
-function chainStart(chain: EngraveChain): [number, number] {
-  return chain.points[0];
+const CHAIN_KIND_CODE = {
+  trace: 0,
+  pad: 1,
+  pour: 2,
+  bore: 3,
+  path: 4,
+} as const;
+
+const CHAIN_KIND_BY_CODE = ["trace", "pad", "pour", "bore", "path"] as const;
+
+function orderGroupsInKernel(groups: EngraveChain[][]): {
+  chains: EngraveChain[];
+  travelSegments: HatchSegment[];
+} | null {
+  const api = clipperKernel();
+  if (!api || groups.length === 0) {
+    return null;
+  }
+
+  let verts = 0;
+  let chainCount = 0;
+  for (const group of groups) {
+    chainCount += group.length;
+    for (const chain of group) {
+      verts += chain.points.length;
+    }
+  }
+  const coords = new Float64Array(verts * 2);
+  const lengths = new Uint32Array(chainCount);
+  const kinds = new Uint8Array(chainCount);
+  const groupCounts = new Uint32Array(groups.length);
+  let cursor = 0;
+  let chainIndex = 0;
+  for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+    const group = groups[groupIndex];
+    groupCounts[groupIndex] = group.length;
+    for (const chain of group) {
+      lengths[chainIndex] = chain.points.length;
+      kinds[chainIndex] = chain.kind ? CHAIN_KIND_CODE[chain.kind] : 255;
+      chainIndex += 1;
+      for (const [x, y] of chain.points) {
+        coords[cursor] = x;
+        coords[cursor + 1] = y;
+        cursor += 2;
+      }
+    }
+  }
+
+  const out = api.orderGroups(coords, lengths, groupCounts, kinds);
+  try {
+    const flat = out.takeChainCoords();
+    const outLengths = out.takeChainLengths();
+    const outKinds = out.takeChainKinds();
+    const travelFlat = out.takeTravelCoords();
+    const chains: EngraveChain[] = [];
+    let pointCursor = 0;
+    for (let i = 0; i < outLengths.length; i += 1) {
+      const count = outLengths[i];
+      const points: [number, number][] = new Array(count);
+      for (let k = 0; k < count; k += 1) {
+        points[k] = [flat[pointCursor], flat[pointCursor + 1]];
+        pointCursor += 2;
+      }
+      const kindCode = outKinds[i];
+      const kind = CHAIN_KIND_BY_CODE[kindCode];
+      chains.push(kind ? { points, kind } : { points });
+    }
+    const travelSegments: HatchSegment[] = [];
+    for (let i = 0; i + 3 < travelFlat.length; i += 4) {
+      travelSegments.push({
+        x1: travelFlat[i],
+        y1: travelFlat[i + 1],
+        x2: travelFlat[i + 2],
+        y2: travelFlat[i + 3],
+      });
+    }
+    return { chains, travelSegments };
+  } finally {
+    out.free();
+  }
 }
 
-function chainEnd(chain: EngraveChain): [number, number] {
-  return chain.points[chain.points.length - 1];
-}
-
-/** Visit mask islands in NN order; ring order inside each island is preserved. */
+/**
+ * Visit component groups in nearest-neighbor order through the board kernel.
+ * Without wasm, groups stay in input order (no JS NN rewrite).
+ */
 export function orderComponentGroupsNearestNeighbor(groups: EngraveChain[][]): {
   chains: EngraveChain[];
   travelSegments: HatchSegment[];
 } {
-  const valid = groups.filter((group) => group.some((chain) => chain.points.length >= 2));
-  if (valid.length === 0) {
+  if (groups.length === 0) {
     return { chains: [], travelSegments: [] };
   }
-  if (valid.length === 1) {
-    return { chains: [...valid[0]], travelSegments: [] };
-  }
-
-  const remaining = valid.map((group) => group.filter((chain) => chain.points.length >= 2));
-  const travelSegments: HatchSegment[] = [];
-  const ordered: EngraveChain[][] = [remaining.shift()!];
-
-  while (remaining.length > 0) {
-    const lastPoint = chainEnd(ordered[ordered.length - 1][ordered[ordered.length - 1].length - 1]);
-    let bestIndex = 0;
-    let bestDistance = Infinity;
-
-    for (let i = 0; i < remaining.length; i += 1) {
-      const start = chainStart(remaining[i][0]);
-      const distance = Math.hypot(start[0] - lastPoint[0], start[1] - lastPoint[1]);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = i;
-      }
+  return (
+    orderGroupsInKernel(groups) ?? {
+      chains: groups.flatMap((group) => group.filter((chain) => chain.points.length >= 2)),
+      travelSegments: [],
     }
-
-    const nextGroup = remaining.splice(bestIndex, 1)[0];
-    const nextStart = chainStart(nextGroup[0]);
-    if (Math.hypot(nextStart[0] - lastPoint[0], nextStart[1] - lastPoint[1]) >= 1e-6) {
-      travelSegments.push({
-        x1: lastPoint[0],
-        y1: lastPoint[1],
-        x2: nextStart[0],
-        y2: nextStart[1],
-      });
-    }
-    ordered.push(nextGroup);
-  }
-
-  return { chains: ordered.flat(), travelSegments };
-}
-
-/** FlatCAM-style: visit islands in nearest-neighbor order to shorten G0 travel. */
-export function orderChainsNearestNeighbor(chains: EngraveChain[]): {
-  chains: EngraveChain[];
-  travelSegments: HatchSegment[];
-} {
-  if (chains.length <= 1) {
-    return { chains: [...chains], travelSegments: [] };
-  }
-
-  const remaining = chains.filter((chain) => chain.points.length >= 2);
-  if (remaining.length === 0) {
-    return { chains: [], travelSegments: [] };
-  }
-
-  const ordered: EngraveChain[] = [remaining.shift()!];
-  const travelSegments: HatchSegment[] = [];
-
-  while (remaining.length > 0) {
-    const lastPoint = chainEnd(ordered[ordered.length - 1]);
-    let bestIndex = 0;
-    let bestDistance = Infinity;
-
-    for (let i = 0; i < remaining.length; i += 1) {
-      const start = chainStart(remaining[i]);
-      const distance = Math.hypot(start[0] - lastPoint[0], start[1] - lastPoint[1]);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = i;
-      }
-    }
-
-    const next = remaining.splice(bestIndex, 1)[0];
-    const nextStart = chainStart(next);
-    if (Math.hypot(nextStart[0] - lastPoint[0], nextStart[1] - lastPoint[1]) >= 1e-6) {
-      travelSegments.push({
-        x1: lastPoint[0],
-        y1: lastPoint[1],
-        x2: nextStart[0],
-        y2: nextStart[1],
-      });
-    }
-    ordered.push(next);
-  }
-
-  return { chains: ordered, travelSegments };
+  );
 }

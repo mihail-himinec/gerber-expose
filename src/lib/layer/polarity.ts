@@ -5,10 +5,9 @@ import {
   REGION_MODE,
   type GerberTree,
   type Polarity,
-} from "@tracespace/parser";
-import { IMAGE_REGION, type ImageRegion, type ImageTree } from "@tracespace/plotter";
+} from "../gerber/own/parseTypes";
+import { IMAGE_REGION, type ImageRegion, type ImageTree } from "../gerber/own/plotTypes";
 
-import { differencePolygons, unionPolygons } from "../cam/clipperGeom";
 import type { Point } from "../cam/extractGeometry";
 import { regionContoursFromSegments } from "../cam/extractGeometry";
 
@@ -39,14 +38,11 @@ function contoursFromRegion(region: ImageRegion): Point[][] {
   return regionContoursFromSegments(region.segments).filter((contour) => contour.length >= 3);
 }
 
-/**
- * EasyEDA/KiCad pour model: union LPD regions, subtract LPC clears.
- * Returns polygon loops in plot/Gerber coordinates (Y-up).
- */
-export function flattenPolarityPour(
+/** Dark and clear region contours, still separate. The kernel unions and subtracts them. */
+export function polarityRegionGroups(
   parseTree: GerberTree,
   plotTree: ImageTree,
-): Point[][] | null {
+): { dark: Point[][]; clear: Point[][] } | null {
   if (!parseTreeUsesClearPolarity(parseTree)) {
     return null;
   }
@@ -60,8 +56,8 @@ export function flattenPolarityPour(
   }
 
   const pairCount = Math.min(regionGraphics.length, polarities.length);
-  const darkPolys: Point[][] = [];
-  const clearPolys: Point[][] = [];
+  const dark: Point[][] = [];
+  const clear: Point[][] = [];
 
   for (let index = 0; index < pairCount; index += 1) {
     const contours = contoursFromRegion(regionGraphics[index]);
@@ -69,28 +65,23 @@ export function flattenPolarityPour(
       continue;
     }
     if (polarities[index] === DARK) {
-      darkPolys.push(...contours);
+      dark.push(...contours);
     } else {
-      clearPolys.push(...contours);
+      clear.push(...contours);
     }
   }
 
   for (let index = pairCount; index < regionGraphics.length; index += 1) {
     const contours = contoursFromRegion(regionGraphics[index]);
     if (contours.length > 0) {
-      darkPolys.push(...contours);
+      dark.push(...contours);
     }
   }
 
-  if (darkPolys.length === 0) {
+  if (dark.length === 0) {
     return null;
   }
 
-  const mergedDark = unionPolygons(darkPolys);
-  if (clearPolys.length === 0) {
-    return mergedDark;
-  }
-
-  const mergedClear = unionPolygons(clearPolys);
-  return differencePolygons(mergedDark, mergedClear);
+  return { dark, clear };
 }
+

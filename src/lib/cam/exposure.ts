@@ -1,9 +1,10 @@
-import type { PlotResult, ReadResult, RenderLayersResult } from "@tracespace/core";
+import type { PlotResult, ReadResult } from "../gerber/types";
 
 import { buildLayerModel } from "../layer";
 import type { Layer } from "../gerber/types";
 
 import { buildCamPlan } from "./camPlan";
+import { flipCamMeshY, type CamMesh } from "./boardPlan";
 import {
   DEFAULT_EXPOSURE_FILL_ALGORITHM,
   type ExposureFillAlgorithm,
@@ -21,10 +22,6 @@ import { extractOutlineLoops } from "./outlineExtract";
 import { DEFAULT_PROCESS_MODE, type ProcessMode } from "./processMode";
 import { countEngraveLines } from "./serpentine";
 import type { EngraveChain } from "./serpentine";
-import {
-  DEFAULT_TRACE_OFFSET_STRATEGY,
-  type TraceOffsetStrategy,
-} from "./traceOffsetStrategy";
 export interface ExposurePlanSettings extends ExposureGcodeSettings {
   linePitch: number;
   autoPitch: boolean;
@@ -32,7 +29,6 @@ export interface ExposurePlanSettings extends ExposureGcodeSettings {
   overlapRatio: number;
   margin: number;
   fillAlgorithm: ExposureFillAlgorithm;
-  traceOffsetStrategy: TraceOffsetStrategy;
   /** Laser process — engrave copper, isolate around it, or clear the negative. */
   processMode: ProcessMode;
   /** Copper-clear border around the board (mm). */
@@ -55,7 +51,7 @@ export interface ExposurePlanSettings extends ExposureGcodeSettings {
   spindleRpm: number;
 }
 
-export interface TracePreviewStroke {
+interface TracePreviewStroke {
   centerline: Point[];
   width: number;
   closed: boolean;
@@ -64,6 +60,8 @@ export interface TracePreviewStroke {
 export interface ExposurePlan {
   toolpathChains: EngraveChain[];
   displayChains: EngraveChain[];
+  /** Hatch preview mesh in display space. Absent for offset, drill, and outline. */
+  displayMesh?: CamMesh;
   /** Gerber stroke footprints for preview (one subchain = one stroke). */
   displayTraceStrokes: TracePreviewStroke[];
   travelDisplaySegments: HatchSegment[];
@@ -214,18 +212,6 @@ function mirrorChainsX(
   }));
 }
 
-function mirrorSegmentsX(
-  segments: HatchSegment[],
-  viewBox: [number, number, number, number],
-): HatchSegment[] {
-  return segments.map((segment) => ({
-    x1: mirrorXValue(segment.x1, viewBox),
-    y1: segment.y1,
-    x2: mirrorXValue(segment.x2, viewBox),
-    y2: segment.y2,
-  }));
-}
-
 function mirrorLoopsX(
   loops: Point[][],
   viewBox: [number, number, number, number],
@@ -262,10 +248,9 @@ function traceStrokesForDisplay(elements: ExposureElement[]): TracePreviewStroke
     }));
 }
 
-/** Vector exposure: LayerModel → CamPlan → G-code. SVG render not used for geometry. */
+/** Vector exposure: LayerModel → CamPlan → G-code. Geometry comes from the plot, not SVG. */
 export function planExposureFromLayer(
   plotResult: PlotResult,
-  _renderLayersResult: RenderLayersResult,
   layerId: string,
   viewBox: [number, number, number, number],
   sourceUnits: SourceUnits,
@@ -306,7 +291,6 @@ export function planExposureFromLayer(
   const camPlan = buildCamPlan(model, camParams, {
     margin: settings.margin ?? 0,
     algorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
-    traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
     layerType: layer?.type ?? null,
     processMode,
     clearBorder: mmToSourceUnits(settings.clearBorderMm ?? 1, units),
@@ -322,12 +306,13 @@ export function planExposureFromLayer(
   const elements = extractExposureElements(tree, pitch);
   const boardWidthMm = viewBoxToMm(viewBox, units)[2];
   const plotChains = mirrorX ? mirrorChainsX(fill.chains, viewBox) : fill.chains;
-  const travelSegments = mirrorX
-    ? mirrorSegmentsX(fill.travelSegments, viewBox)
-    : fill.travelSegments;
   const lineStats = analyzeSegments(chainSegments(plotChains), units, boardWidthMm);
 
-  const displayChains = flipYChains(plotChains);
+  // Preview stays in file orientation. The viewer mirrors it with the copper,
+  // so the flip does not rebuild these paths. G-code above is still mirrored:
+  // the board is flipped on the machine.
+  const displayChains = flipYChains(fill.chains);
+  const displayMesh = fill.mesh ? flipCamMeshY(fill.mesh) : undefined;
   const displayTraceStrokes = traceStrokesForDisplay(elements);
   const originOutline =
     nativeOutline && mirrorX ? mirrorLoopsX(nativeOutline, viewBox) : nativeOutline;
@@ -336,12 +321,17 @@ export function planExposureFromLayer(
     ...settings,
     originBounds,
   });
+  if (mirrorX) {
+    job.mirrorX = true;
+    job.mirrorViewBox = viewBox;
+  }
 
   return {
     toolpathChains: plotChains,
     displayChains,
+    displayMesh,
     displayTraceStrokes,
-    travelDisplaySegments: flipYSegments(travelSegments),
+    travelDisplaySegments: flipYSegments(fill.travelSegments),
     engraveLineCount: countEngraveLines(displayChains),
     job,
     debug: {
@@ -360,10 +350,6 @@ export function planExposureFromLayer(
   };
 }
 
-export function effectiveLinePitchMm(settings: Partial<ExposurePlanSettings>): number {
-  return resolvePitchMm(settings);
-}
-
 /** Settings that change exposure geometry (for live preview refresh). */
 export function exposureGeometryFingerprint(
   layerId: string,
@@ -377,7 +363,6 @@ export function exposureGeometryFingerprint(
     overlapRatio: settings.overlapRatio,
     margin: settings.margin,
     fillAlgorithm: settings.fillAlgorithm ?? DEFAULT_EXPOSURE_FILL_ALGORITHM,
-    traceOffsetStrategy: settings.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
     processMode: settings.processMode ?? DEFAULT_PROCESS_MODE,
     clearBorderMm: settings.clearBorderMm,
     isolationPasses: settings.isolationPasses,

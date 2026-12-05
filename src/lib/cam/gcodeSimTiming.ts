@@ -1,5 +1,5 @@
 /** Feed rates used to estimate job duration for playback (mm/min). */
-export interface GcodeSimFeeds {
+interface GcodeSimFeeds {
   travelFeed: number;
   /** G1 XY cut / laser engrave when no F on the line. */
   cutFeed: number;
@@ -7,7 +7,7 @@ export interface GcodeSimFeeds {
   plungeFeed: number;
 }
 
-export interface GcodeSimKeyframe {
+interface GcodeSimKeyframe {
   timeSec: number;
   /** Work XY in job mm (same frame as emitted G-code). */
   xMm: number;
