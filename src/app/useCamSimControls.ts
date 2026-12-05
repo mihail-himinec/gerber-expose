@@ -1,43 +1,52 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 
+import { useShallow } from "zustand/react/shallow";
 import type { ViewerActions } from "../components/BoardViewer";
 import type { ExposureSimIslandHandle } from "../components/ExposureSimIsland";
-import type { GcodeSimMinimapHandle } from "../components/GcodeSimMinimap";
-import type { GcodeJob } from "../lib/cam/gcode";
-import { buildGcodeSimMap, type GcodeSimMap } from "../lib/cam/gcodeSimMap";
-import type { EngraveChain } from "../lib/cam/serpentine";
-import type { OperationKind } from "../lib/machine";
-import type { WorkspaceMode } from "../lib/ui/panelPrefs";
+import { buildGcodeSimMap } from "../lib/cam/gcodeSimMap";
 import type { CamSimUiRefs } from "../lib/viewer/camSimUi";
-
-export type CamSimControlsDeps = {
-  activeOp: OperationKind;
-  job: GcodeJob | null;
-  displayChains: EngraveChain[];
-  liveRunActive: boolean;
-  liveExecutionSentRef: RefObject<number>;
-  setWorkspaceMode: (mode: WorkspaceMode) => void;
-  viewerActionsRef: RefObject<ViewerActions | null>;
-  gcodeMinimapRef: RefObject<GcodeSimMinimapHandle | null>;
-  gcodeSimMapRef: { current: GcodeSimMap | null };
-};
-
-export function useCamSimControls({
-  activeOp,
-  job,
-  displayChains,
-  liveRunActive,
-  liveExecutionSentRef,
-  setWorkspaceMode,
-  viewerActionsRef,
+import { EMPTY_CHAINS } from "./appHelpers";
+import {
+  appStore,
   gcodeMinimapRef,
   gcodeSimMapRef,
-}: CamSimControlsDeps) {
-  const [simOpen, setSimOpen] = useState(false);
-  const [simPlaying, setSimPlaying] = useState(false);
-  const [simProgress, setSimProgress] = useState(0);
-  const [simSpeed, setSimSpeed] = useState(10);
-  const [showGcodeMinimap, setShowGcodeMinimap] = useState(false);
+  liveExecutionSentRef,
+  selectLiveRunActive,
+  useAppStore,
+} from "./store";
+
+export type CamSimControlsDeps = {
+  viewerActionsRef: RefObject<ViewerActions | null>;
+};
+
+export function useCamSimControls({ viewerActionsRef }: CamSimControlsDeps) {
+  const { activeOp, job, displayChains, simOpen, simPlaying, simProgress, simSpeed, showGcodeMinimap } =
+    useAppStore(
+      useShallow((s) => {
+        const preview = s.previews[s.activeOp];
+        return {
+          activeOp: s.activeOp,
+          job: preview?.job ?? null,
+          displayChains: preview?.displayChains ?? EMPTY_CHAINS,
+          simOpen: s.simOpen,
+          simPlaying: s.simPlaying,
+          simProgress: s.simProgress,
+          simSpeed: s.simSpeed,
+          showGcodeMinimap: s.showGcodeMinimap,
+        };
+      }),
+    );
+  const liveRunActive = useAppStore(selectLiveRunActive);
+  const {
+    setSimPlaying,
+    setSimProgress,
+    setSimSpeed,
+    setShowGcodeMinimap,
+    openSim,
+    resetSimUi,
+    setWorkspaceMode,
+  } = appStore.getState();
+
   const exposureSimRef = useRef<ExposureSimIslandHandle>(null);
   const camSimUiRef = useRef<CamSimUiRefs>({});
 
@@ -83,10 +92,7 @@ export function useCamSimControls({
 
   // Close the simulation when the active operation or its job changes.
   useEffect(() => {
-    setSimOpen(false);
-    setSimPlaying(false);
-    setSimProgress(0);
-    setShowGcodeMinimap(false);
+    resetSimUi();
   }, [activeOp, job]);
 
   // Open G-code panel and switch to Run when a live job starts.
@@ -97,7 +103,7 @@ export function useCamSimControls({
       setWorkspaceMode("run");
     }
     wasLiveRunRef.current = liveRunActive;
-  }, [liveRunActive, setWorkspaceMode]);
+  }, [liveRunActive]);
 
   const syncSimUi = useCallback(
     (progress: number) => {
@@ -120,17 +126,8 @@ export function useCamSimControls({
       return;
     }
     setWorkspaceMode("path");
-    setSimOpen(true);
-    setSimProgress(0);
-    setSimPlaying(true);
-  }, [displayChains.length, setWorkspaceMode]);
-
-  const handleCloseSim = useCallback(() => {
-    setSimOpen(false);
-    setSimPlaying(false);
-    setSimProgress(0);
-    setShowGcodeMinimap(false);
-  }, []);
+    openSim();
+  }, [displayChains.length]);
 
   const handleSimPlayPause = useCallback(() => {
     if (simProgress >= 1) {
@@ -169,9 +166,11 @@ export function useCamSimControls({
     exposureSimRef,
     camSimUiRef,
     camSimActive,
+    gcodeMinimapRef,
+    gcodeSimMapRef,
     handleCamSimComplete,
     handleStartSim,
-    handleCloseSim,
+    handleCloseSim: resetSimUi,
     handleSimPlayPause,
     handleSimReset,
     handleSimProgressChange,

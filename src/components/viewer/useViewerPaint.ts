@@ -4,7 +4,7 @@ import { buildEngravePathIndex, type EngravePathIndex } from "../../lib/viewer/c
 import { drawCamOverlay, drawMachineOverlay } from "../../lib/viewer/camCanvas";
 import { drawCamSimulation } from "../../lib/viewer/camSimulation";
 import { engraveProgressAtLineCount } from "../../lib/cam/gcodeSimMap";
-import { drawBoard } from "../../lib/viewer/boardRenderer";
+import { paintBoardLayer } from "../../lib/viewer/paintBoardJob";
 import { drawViewerGrid } from "../../lib/viewer/gridCanvas";
 import type { ViewerRefs } from "./useViewerRefs";
 import type { ResolvedViewerProps } from "./viewerTypes";
@@ -371,27 +371,18 @@ export function useViewerPaint(
 
     const boardW = widthPxRef.current;
     const boardH = heightPxRef.current;
-    const scene = boardSceneRef.current;
-    if (scene) {
-      drawBoard(boardCanvas, scene, {
-        cssWidth: boardW,
-        cssHeight: boardH,
-        boardWidthPx: boardW,
-        boardHeightPx: boardH,
-        pan: BOARD_SPACE_PAN,
-        totalScale: BOARD_SPACE_SCALE,
-        // Flip is CSS on the content wrapper; the bitmap stays top-oriented.
-        viewMode: "top",
-        flipHorizontal: false,
-      });
-      return;
-    }
-
-    const ctx = boardCanvas.getContext("2d");
-    if (ctx) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, boardCanvas.width, boardCanvas.height);
-    }
+    // OffscreenCanvas worker paints the board; React only ships the scene snapshot.
+    void paintBoardLayer(boardCanvas, boardSceneRef.current, {
+      cssWidth: boardW,
+      cssHeight: boardH,
+      boardWidthPx: boardW,
+      boardHeightPx: boardH,
+      pan: BOARD_SPACE_PAN,
+      totalScale: BOARD_SPACE_SCALE,
+      // Flip is CSS on the content wrapper; the bitmap stays top-oriented.
+      viewMode: "top",
+      flipHorizontal: false,
+    });
   }, [boardCanvasRef, widthPxRef, heightPxRef, boardSceneRef]);
 
   const applyPanView = useCallback(() => {

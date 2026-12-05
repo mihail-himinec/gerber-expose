@@ -2,17 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   exposureGeometryFingerprint,
-  planExposureFromLayer,
   type DrillFitInfo,
   type ExposurePlanSettings,
 } from "../lib/cam/exposure";
-import { planDrillFromLayer } from "../lib/cam/drillPlan";
-import { planOutlineFromLayer } from "../lib/cam/outlinePlan";
 import { DEFAULT_EXPOSURE_SETTINGS } from "../lib/cam/defaultSettings";
 import { buildGcodeSimMotion, type GcodeSimMotion } from "../lib/cam/gcodeSimTiming";
 import type { EngraveChain } from "../lib/cam/serpentine";
 import type { CamMesh } from "../lib/cam/boardPlan";
 import { type GcodeJob } from "../lib/cam/gcode";
+import { cancelPlanCamJob, nextPlanCamRequestId, planCamJob } from "../lib/cam/planCamJob";
+import type { PlanCamKind } from "../lib/cam/planCamTypes";
 import { detectSourceUnits, mmToSourceUnits, sourceUnitsToMm } from "../lib/gerber/sourceUnits";
 import {
   exposableLayers,
@@ -33,46 +32,13 @@ import { engravePathLength } from "../lib/viewer/camSimulation";
 import type { OperationKind } from "../lib/machine";
 import type { MachineTool } from "../lib/machine/types";
 import { translateError, useI18n } from "../i18n";
+import { useAppStore } from "../app/store";
+import type { OperationInitialState, OperationPreviewSnapshot } from "../app/store/types";
 import { ExposurePanel } from "./ExposurePanel";
 
 export { DEFAULT_EXPOSURE_SETTINGS };
 
-export interface OperationPreviewSnapshot {
-  op: OperationKind;
-  job: GcodeJob | null;
-  displayChains: EngraveChain[];
-  displayMesh?: CamMesh | null;
-  showHatch: boolean;
-  drillMode: boolean;
-  spotDiameterSource: number | undefined;
-  toolDiameterSource: number | undefined;
-  engraveLengthMm: number;
-  /** Estimated real job duration (sec) from G-code motion model. */
-  simDurationSec: number;
-  simMotion: GcodeSimMotion | null;
-  feedRate: number;
-  previewStale: boolean;
-  generating: boolean;
-  /** Serializable slice for autosave / project files. */
-  settings: ExposurePlanSettings;
-  layerId: string | null;
-  engraveLineCount: number;
-  chainCount: number;
-  ringCount: number;
-  geometryFingerprint: string | null;
-}
-
-export interface OperationInitialState {
-  settings?: ExposurePlanSettings;
-  layerId?: string | null;
-  showHatch?: boolean;
-  job?: GcodeJob | null;
-  displayChains?: EngraveChain[];
-  engraveLineCount?: number;
-  chainCount?: number;
-  ringCount?: number;
-  geometryFingerprint?: string | null;
-}
+export type { OperationInitialState, OperationPreviewSnapshot };
 
 export interface PlacementHandlers {
   setPlace: (placeX: number, placeY: number) => void;
@@ -161,10 +127,11 @@ export function OperationWorkspace({
   const [displayMesh, setDisplayMesh] = useState<CamMesh | null>(null);
   const [showHatch, setShowHatch] = useState(initial?.showHatch ?? false);
   const [generating, setGenerating] = useState(false);
-  const [flashMessage, setFlashMessage] = useState<string | null>(null);
+  const setFlashMessage = useAppStore((s) => s.setFlashMessage);
 
   const lastFingerprintRef = useRef<string | null>(initial?.geometryFingerprint ?? null);
   const generateRequestRef = useRef(0);
+  const planCamRequestRef = useRef<number | null>(null);
   const prevLayerIdRef = useRef<string | null>(layerId);
 
   const selectedLayer = useMemo(
@@ -276,7 +243,6 @@ export function OperationWorkspace({
     setDisplayChains([]);
     setDisplayMesh(null);
     setShowHatch(false);
-    setFlashMessage(null);
     lastFingerprintRef.current = null;
   }, []);
 
@@ -331,8 +297,11 @@ export function OperationWorkspace({
 
     const requestId = generateRequestRef.current + 1;
     generateRequestRef.current = requestId;
+    if (planCamRequestRef.current != null) {
+      cancelPlanCamJob(planCamRequestRef.current);
+      planCamRequestRef.current = null;
+    }
     setGenerating(true);
-    setFlashMessage(null);
     onError(null);
 
     await new Promise<void>((resolve) => {
@@ -348,46 +317,32 @@ export function OperationWorkspace({
         project.readResult,
         project.viewBox,
       );
-      // Yield once more so the generating spinner can paint before Clipper/hatch work.
-      const plan = await new Promise<ReturnType<typeof planExposureFromLayer>>((resolve, reject) => {
-        window.setTimeout(() => {
-          try {
-            resolve(
-              isOutlineLayer(layer)
-                ? planOutlineFromLayer(
-                    project.plotResult,
-                    layerId,
-                    project.readResult.layers,
-                    sourceUnits,
-                    settings,
-                  )
-                : isDrillLayer(layer)
-                  ? planDrillFromLayer(
-                      project.plotResult,
-                      layerId,
-                      project.readResult.layers,
-                      sourceUnits,
-                      { ...settings, tool: camTool },
-                    )
-                  : planExposureFromLayer(
-                      project.plotResult,
-                      layerId,
-                      project.viewBox,
-                      sourceUnits,
-                      settings,
-                      project.readResult.layers,
-                      project.readResult,
-                      viewMode === "bottom",
-                    ),
-            );
-          } catch (err) {
-            reject(err);
-          }
-        }, 0);
-      });
+      const kind: PlanCamKind = isOutlineLayer(layer)
+        ? "outline"
+        : isDrillLayer(layer)
+          ? "drill"
+          : "exposure";
+      const planRequestId = nextPlanCamRequestId();
+      planCamRequestRef.current = planRequestId;
+      const plan = await planCamJob(
+        {
+          kind,
+          layerId,
+          viewBox: project.viewBox,
+          sourceUnits,
+          settings: kind === "drill" ? { ...settings, tool: camTool } : settings,
+          layers: project.readResult.layers,
+          plotResult: project.plotResult,
+          readResult: kind === "exposure" ? project.readResult : undefined,
+          mirrorX: kind === "exposure" ? viewMode === "bottom" : false,
+        },
+        planRequestId,
+      );
       if (generateRequestRef.current !== requestId) {
+        cancelPlanCamJob(planRequestId);
         return;
       }
+      planCamRequestRef.current = null;
 
       setJob(plan.job);
       setEngraveLineCount(plan.engraveLineCount);
@@ -402,8 +357,13 @@ export function OperationWorkspace({
       if (generateRequestRef.current !== requestId) {
         return;
       }
+      const message = err instanceof Error ? err.message : String(err);
+      if (message === "CAM plan cancelled") {
+        return;
+      }
+      planCamRequestRef.current = null;
       resetResult();
-      onError(err instanceof Error ? translateError(err.message, t) : t("errors.generateGcode"));
+      onError(translateError(message, t));
     } finally {
       if (generateRequestRef.current === requestId) {
         setGenerating(false);
@@ -569,7 +529,6 @@ export function OperationWorkspace({
         exposureLayerMismatch={layerMismatch}
         previewStale={previewStale}
         generating={generating}
-        flashMessage={flashMessage}
         disabled={camDisabled}
       />
     </div>

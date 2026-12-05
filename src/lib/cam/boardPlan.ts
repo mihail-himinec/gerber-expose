@@ -917,6 +917,111 @@ export function flipCamMeshY(mesh: CamMesh): CamMesh {
   return { segments, ringCoords, ringLengths: mesh.ringLengths };
 }
 
+function unpackToolpathPlan(plan: {
+  takeChainCoords: () => Float64Array;
+  takeChainLengths: () => Uint32Array;
+  takeChainKinds: () => Uint8Array;
+  takeTravelCoords: () => Float64Array;
+  takeMeshSegments: () => Float64Array;
+  takeMeshRingCoords: () => Float64Array;
+  takeMeshRingLengths: () => Uint32Array;
+  serpentineRegions: number;
+  traceRegions: number;
+  ringCount: number;
+  regionCount: number;
+  free: () => void;
+}): BoardHatchPlan {
+  try {
+    return {
+      chains: unpackChains(plan.takeChainCoords(), plan.takeChainLengths(), plan.takeChainKinds()),
+      travelSegments: unpackTravel(plan.takeTravelCoords()),
+      mesh: {
+        segments: plan.takeMeshSegments(),
+        ringCoords: plan.takeMeshRingCoords(),
+        ringLengths: plan.takeMeshRingLengths(),
+      },
+      serpentineRegions: plan.serpentineRegions,
+      traceRegions: plan.traceRegions,
+      ringCount: plan.ringCount,
+      regionCount: plan.regionCount,
+    };
+  } finally {
+    plan.free();
+  }
+}
+
+/**
+ * Flatten plot items + hatch in one kernel call (default engrave path).
+ * Returns null when the wasm kernel is not loaded yet.
+ */
+export function planOperationFromItems(
+  items: LayerFlattenItem[],
+  params: ExposureCamParams,
+  margin: number,
+  layerType: string | null | undefined,
+): BoardHatchPlan | null {
+  const api = clipperKernel();
+  if (!api || typeof api.planOperation !== "function") {
+    return null;
+  }
+  if (items.length === 0) {
+    return {
+      chains: [],
+      travelSegments: [],
+      mesh: { segments: new Float64Array(), ringCoords: new Float64Array(), ringLengths: new Uint32Array() },
+      serpentineRegions: 0,
+      traceRegions: 0,
+      ringCount: 0,
+      regionCount: 0,
+    };
+  }
+
+  const chains: Point[][] = [];
+  const kinds = new Uint8Array(items.length);
+  const counts = new Uint32Array(items.length);
+  const radii = new Float64Array(items.length);
+  const evenOdd = new Uint8Array(items.length);
+  const sources = new Uint8Array(items.length);
+  const closedFlags: number[] = [];
+
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    const usable = item.chains.filter((chain, chainIndex) => {
+      const min = item.kind === 0 ? 2 : 3;
+      if (chain.length < min) {
+        return false;
+      }
+      if (item.kind === 0) {
+        closedFlags.push(item.closed[chainIndex] ? 1 : 0);
+      }
+      return true;
+    });
+    kinds[i] = item.kind;
+    counts[i] = usable.length;
+    radii[i] = item.radius;
+    evenOdd[i] = item.evenOdd ? 1 : 0;
+    sources[i] = item.source;
+    chains.push(...usable);
+  }
+
+  const packed = packChains(chains, 2);
+  const plan = api.planOperation(
+    packed.coords,
+    packed.lengths,
+    kinds,
+    counts,
+    radii,
+    new Uint8Array(closedFlags),
+    evenOdd,
+    sources,
+    params.rowStep,
+    margin,
+    params.spotRadius,
+    layerType === "silkscreen",
+  );
+  return unpackToolpathPlan(plan);
+}
+
 /**
  * One kernel call: fill regions in, engrave chains and a preview mesh out.
  * Returns null when the wasm kernel is not loaded yet.
@@ -944,23 +1049,7 @@ export function planBoardHatch(
       params.spotRadius,
       layerType === "silkscreen",
     );
-    try {
-      return {
-        chains: unpackChains(plan.takeChainCoords(), plan.takeChainLengths(), plan.takeChainKinds()),
-        travelSegments: unpackTravel(plan.takeTravelCoords()),
-        mesh: {
-          segments: plan.takeMeshSegments(),
-          ringCoords: plan.takeMeshRingCoords(),
-          ringLengths: plan.takeMeshRingLengths(),
-        },
-        serpentineRegions: plan.serpentineRegions,
-        traceRegions: plan.traceRegions,
-        ringCount: plan.ringCount,
-        regionCount: plan.regionCount,
-      };
-    } finally {
-      plan.free();
-    }
+    return unpackToolpathPlan(plan);
   } finally {
     layer.free();
   }

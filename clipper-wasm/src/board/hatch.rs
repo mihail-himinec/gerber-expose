@@ -2,6 +2,7 @@
 
 use wasm_bindgen::prelude::*;
 
+use super::flatten::{flatten_layer_items, LayerBuild, SOURCE_TRACE};
 use super::geom::*;
 use crate::{js_round, offset_paths};
 
@@ -767,5 +768,57 @@ pub fn hatch_serpentine(
         travel_coords: batch.travel_coords,
         travel_counts: batch.travel_counts,
     }
+}
+
+fn islands_from_layer_build(build: &LayerBuild) -> Vec<Island> {
+    let contours = decode_contours(&build.coords, &build.lengths);
+    let mut islands = Vec::with_capacity(build.island_counts.len());
+    let mut cursor = 0usize;
+    for (index, &count) in build.island_counts.iter().enumerate() {
+        let n = count as usize;
+        if cursor + n > contours.len() {
+            break;
+        }
+        let group = contours[cursor..cursor + n].to_vec();
+        cursor += n;
+        let source = build.sources.get(index).copied().unwrap_or(SOURCE_TRACE);
+        islands.push(Island {
+            contours: group,
+            even_odd: build.even_odd.get(index).copied().unwrap_or(0) != 0,
+            // Match JS canonicalRegionsFromFlattened: traces are stroke footprints.
+            stroke_footprint: source == SOURCE_TRACE,
+        });
+    }
+    islands
+}
+
+/// Flatten plot items then hatch in one kernel call (default engrave path).
+/// Same flatten inputs as `flattenLayer`, same hatch params as `BoardLayer.planHatch`.
+#[wasm_bindgen(js_name = planOperation)]
+pub fn plan_operation(
+    coords: &[f64],
+    lengths: &[u32],
+    kinds: &[u8],
+    counts: &[u32],
+    radii: &[f64],
+    closed: &[u8],
+    even_odd: &[u8],
+    sources: &[u8],
+    pitch: f64,
+    margin: f64,
+    spot_radius: f64,
+    silkscreen: bool,
+) -> ToolpathPlan {
+    let build = flatten_layer_items(
+        coords, lengths, kinds, counts, radii, closed, even_odd, sources,
+    );
+    let islands = islands_from_layer_build(&build);
+    ToolpathPlan::from_output(plan_hatch(
+        &islands,
+        pitch,
+        margin,
+        spot_radius,
+        silkscreen,
+    ))
 }
 

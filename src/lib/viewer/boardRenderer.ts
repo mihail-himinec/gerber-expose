@@ -16,7 +16,7 @@ const PALETTE = {
   outline: "#e8b431",
 } as const;
 
-interface BoardDrawOptions {
+export interface BoardDrawOptions {
   cssWidth: number;
   cssHeight: number;
   boardWidthPx: number;
@@ -26,6 +26,11 @@ interface BoardDrawOptions {
   viewMode: BoardViewMode;
   flipHorizontal: boolean;
 }
+
+/** Main-thread canvas or worker OffscreenCanvas. */
+export type PaintSurface = HTMLCanvasElement | OffscreenCanvas;
+
+type PaintContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 interface LayerPaths {
   /** Fill subpaths grouped by fill rule (cannot mix in one Path2D). */
@@ -43,7 +48,7 @@ interface RetainedLayerPaths {
 
 interface RetainedLayerRaster {
   fingerprint: string;
-  canvas: HTMLCanvasElement;
+  canvas: PaintSurface;
 }
 
 /**
@@ -186,7 +191,7 @@ function deviceSize(opts: BoardDrawOptions, dpr: number): { w: number; h: number
 
 /** Apply dpr base + pan/zoom + side/flip mirror so board-px paths land on screen. */
 function applyBoardTransform(
-  ctx: CanvasRenderingContext2D,
+  ctx: PaintContext,
   opts: BoardDrawOptions,
   dpr: number,
 ): void {
@@ -197,14 +202,18 @@ function applyBoardTransform(
   // Bitmaps stay in the top orientation so flip does not restroke them.
 }
 
-function ensureBoardCanvas(
-  existing: HTMLCanvasElement | undefined,
+function createRasterSurface(
+  existing: PaintSurface | undefined,
   boardWidthPx: number,
   boardHeightPx: number,
-): HTMLCanvasElement {
-  const canvas = existing ?? document.createElement("canvas");
+): PaintSurface {
   const w = Math.max(1, Math.round(boardWidthPx));
   const h = Math.max(1, Math.round(boardHeightPx));
+  const canvas =
+    existing ??
+    (typeof OffscreenCanvas !== "undefined"
+      ? new OffscreenCanvas(w, h)
+      : document.createElement("canvas"));
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -213,13 +222,13 @@ function ensureBoardCanvas(
 }
 
 function paintLayerRaster(
-  canvas: HTMLCanvasElement,
+  canvas: PaintSurface,
   paths: LayerPaths,
   color: string,
   viewBox: [number, number, number, number],
   boardWidthPx: number,
 ): void {
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d") as PaintContext | null;
   if (!ctx) {
     return;
   }
@@ -254,7 +263,7 @@ function rasterFor(
   color: string,
   viewBox: [number, number, number, number],
   opts: BoardDrawOptions,
-): HTMLCanvasElement | null {
+): PaintSurface | null {
   const paths = pathsFor(layer, viewBox, opts);
   if (!paths.hasFill && paths.strokes.length === 0) {
     return null;
@@ -266,15 +275,15 @@ function rasterFor(
     return cached.canvas;
   }
 
-  const canvas = ensureBoardCanvas(cached?.canvas, opts.boardWidthPx, opts.boardHeightPx);
+  const canvas = createRasterSurface(cached?.canvas, opts.boardWidthPx, opts.boardHeightPx);
   paintLayerRaster(canvas, paths, color, viewBox, opts.boardWidthPx);
   layerRasterCache.set(layer.flattened, { fingerprint, canvas });
   return canvas;
 }
 
 function blitLayer(
-  ctx: CanvasRenderingContext2D,
-  raster: HTMLCanvasElement,
+  ctx: PaintContext,
+  raster: PaintSurface,
   alpha: number,
   boardWidthPx: number,
   boardHeightPx: number,
@@ -312,7 +321,7 @@ function soldermaskRaster(
   viewBox: [number, number, number, number],
   opts: BoardDrawOptions,
   tint: string,
-): HTMLCanvasElement | null {
+): PaintSurface | null {
   if (layers.length === 0) {
     return null;
   }
@@ -325,8 +334,8 @@ function soldermaskRaster(
     return cached.canvas;
   }
 
-  const canvas = ensureBoardCanvas(cached?.canvas, opts.boardWidthPx, opts.boardHeightPx);
-  const ctx = canvas.getContext("2d");
+  const canvas = createRasterSurface(cached?.canvas, opts.boardWidthPx, opts.boardHeightPx);
+  const ctx = canvas.getContext("2d") as PaintContext | null;
   if (!ctx) {
     return null;
   }
@@ -360,7 +369,7 @@ function soldermaskRaster(
  * blit those bitmaps — they do not refill the Path2D stack.
  */
 function drawComposite(
-  ctx: CanvasRenderingContext2D,
+  ctx: PaintContext,
   scene: BoardScene,
   opts: BoardDrawOptions,
   dpr: number,
@@ -424,7 +433,7 @@ function drawComposite(
 
 /** Per-layer inspection: each visible layer drawn flat in its own color. */
 function drawLayersFlat(
-  ctx: CanvasRenderingContext2D,
+  ctx: PaintContext,
   scene: BoardScene,
   opts: BoardDrawOptions,
   dpr: number,
@@ -446,35 +455,44 @@ function drawLayersFlat(
   }
 }
 
-export function drawBoard(
-  canvas: HTMLCanvasElement,
+/** Resolve DPR for board paint (main thread or explicit worker value). */
+export function resolveBoardPaintDpr(opts: BoardDrawOptions, devicePixelRatio = 1): number {
+  const MAX_SIDE = 8192;
+  // Full-board canvases are already large; retina doubles GPU memory for little gain.
+  const cssPixels = Math.max(1, opts.cssWidth * opts.cssHeight);
+  let dpr = Math.min(devicePixelRatio || 1, cssPixels > 1_500_000 ? 1 : 2);
+  const cssEdge = Math.max(opts.cssWidth, opts.cssHeight);
+  if (cssEdge * dpr > MAX_SIDE) {
+    dpr = MAX_SIDE / cssEdge;
+  }
+  return Math.max(dpr, 0.25);
+}
+
+/**
+ * Paint a board scene onto any surface (DOM canvas or OffscreenCanvas).
+ * Does not touch CSS — callers size the display element separately.
+ */
+export function drawBoardOnSurface(
+  canvas: PaintSurface,
   scene: BoardScene,
   opts: BoardDrawOptions,
+  dpr: number,
 ): void {
   if (opts.cssWidth <= 0 || opts.cssHeight <= 0) {
     return;
   }
 
-  // Match camCanvas: stay under WKWebView's ~16384px side limit at high DPR.
-  const MAX_SIDE = 16384;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cssEdge = Math.max(opts.cssWidth, opts.cssHeight);
-  if (cssEdge * dpr > MAX_SIDE) {
-    dpr = MAX_SIDE / cssEdge;
-  }
   const { w, h } = deviceSize(opts, dpr);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
-    canvas.style.width = `${opts.cssWidth}px`;
-    canvas.style.height = `${opts.cssHeight}px`;
   }
 
   if (canvas.width < 1 || canvas.height < 1) {
     return;
   }
 
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d") as PaintContext | null;
   if (!ctx) {
     return;
   }
@@ -493,4 +511,22 @@ export function drawBoard(
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+export function drawBoard(
+  canvas: HTMLCanvasElement,
+  scene: BoardScene,
+  opts: BoardDrawOptions,
+): void {
+  const dpr = resolveBoardPaintDpr(
+    opts,
+    typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1,
+  );
+  if (canvas.style.width !== `${opts.cssWidth}px`) {
+    canvas.style.width = `${opts.cssWidth}px`;
+  }
+  if (canvas.style.height !== `${opts.cssHeight}px`) {
+    canvas.style.height = `${opts.cssHeight}px`;
+  }
+  drawBoardOnSurface(canvas, scene, opts, dpr);
 }

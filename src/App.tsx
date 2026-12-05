@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useCallback } from "react";
 
 import { isTauri } from "@tauri-apps/api/core";
+import { useShallow } from "zustand/react/shallow";
 import "./App.css";
 import { AppSettingsModal } from "./components/AppSettingsModal";
 import { AppStatusBar } from "./components/AppStatusBar";
@@ -8,30 +9,25 @@ import { AppToolbar } from "./components/AppToolbar";
 import { BoardViewer, type ViewerActions } from "./components/BoardViewer";
 import { ExposureSimIsland } from "./components/ExposureSimIsland";
 import { LiveRunIsland } from "./components/LiveRunIsland";
-import { GcodeSimMinimap, type GcodeSimMinimapHandle } from "./components/GcodeSimMinimap";
+import { GcodeSimMinimap } from "./components/GcodeSimMinimap";
 import { LayerPanel } from "./components/LayerPanel";
 import { LoadingSplash } from "./components/LoadingSplash";
 import { MachineTerminalDock } from "./components/MachineTerminalDock";
 import { MachinePanel } from "./components/MachinePanel";
 import { MachineFilesPanel } from "./components/MachineFilesPanel";
 import { OperationModePicker } from "./components/OperationModePicker";
-import {
-  OperationWorkspace,
-  type OperationPreviewSnapshot,
-  type PlacementHandlers,
-} from "./components/OperationWorkspace";
+import { OperationWorkspace, type PlacementHandlers } from "./components/OperationWorkspace";
 import { ResizablePanel } from "./components/ResizablePanel";
 import { StartScreen } from "./components/StartScreen";
+import { ToastHost } from "./components/ToastHost";
 import { ViewSideIsland } from "./components/ViewSideIsland";
 import { ViewerToolsIsland } from "./components/ViewerToolsIsland";
-import { usePanelPref } from "./lib/ui/panelPrefs";
 import { DEFAULT_EXPOSURE_SETTINGS } from "./lib/cam/defaultSettings";
 import type { OperationKind } from "./lib/machine";
 import { OPERATION_KINDS } from "./lib/machine/profile";
 import { getAssignedProfile } from "./lib/machine/profileStore";
 import { buildBoardScene } from "./lib/viewer/boardScene";
 import { jobMmToDisplay } from "./lib/viewer/jobDisplayMap";
-import type { GerberProject } from "./lib/gerber/types";
 import { syncNativeAppMenu } from "./lib/app/nativeMenu";
 import { inlineProjectName } from "./lib/project/recentProjects";
 import type { ProjectSource } from "./lib/project/types";
@@ -42,32 +38,48 @@ import { useCamSimControls } from "./app/useCamSimControls";
 import { useLayerViewState } from "./app/useLayerViewState";
 import { useMachineBridge } from "./app/useMachineBridge";
 import { useProjectSession } from "./app/useProjectSession";
-import type { GcodeSimMap } from "./lib/cam/gcodeSimMap";
+import { appStore, selectActivePreview, selectLiveRunActive, useAppStore } from "./app/store";
 
 function App() {
   const { t, locale } = useI18n();
   const sampleProjects = useMemo(() => listSampleProjects(), []);
   const viewerActionsRef = useRef<ViewerActions | null>(null);
   const placementHandlersRef = useRef<PlacementHandlers | null>(null);
-  const gcodeMinimapRef = useRef<GcodeSimMinimapHandle>(null);
-  const gcodeSimMapRef = useRef<GcodeSimMap | null>(null);
 
-  // Cross-cutting state shared by the extracted hooks.
-  const [project, setProject] = useState<GerberProject | null>(null);
-  const [projectSource, setProjectSource] = useState<ProjectSource | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [flashMessage, setFlashMessage] = useState<string | null>(null);
-  const [activeOp, setActiveOp] = useState<OperationKind>("exposure");
-  const [previews, setPreviews] = useState<Record<OperationKind, OperationPreviewSnapshot | null>>(
-    { exposure: null, mill: null },
+  const {
+    project,
+    activeOp,
+    workspaceMode,
+    leftPanelCollapsed,
+    rightPanelCollapsed,
+    terminalCollapsed,
+    terminalHeight,
+    appSettingsOpen,
+  } = useAppStore(
+    useShallow((s) => ({
+      project: s.project,
+      activeOp: s.activeOp,
+      workspaceMode: s.workspaceMode,
+      leftPanelCollapsed: s.leftPanelCollapsed,
+      rightPanelCollapsed: s.rightPanelCollapsed,
+      terminalCollapsed: s.terminalCollapsed,
+      terminalHeight: s.terminalHeight,
+      appSettingsOpen: s.appSettingsOpen,
+    })),
   );
-
-  const [leftPanelCollapsed, setLeftPanelCollapsed] = usePanelPref("leftPanelCollapsed");
-  const [rightPanelCollapsed, setRightPanelCollapsed] = usePanelPref("rightPanelCollapsed");
-  const [terminalCollapsed, setTerminalCollapsed] = usePanelPref("terminalCollapsed");
-  const [workspaceMode, setWorkspaceMode] = usePanelPref("workspaceMode");
-  const [terminalHeight, setTerminalHeight] = useState(200);
-  const [appSettingsOpen, setAppSettingsOpen] = useState(false);
+  const activePreview = useAppStore(selectActivePreview);
+  const liveRunActive = useAppStore(selectLiveRunActive);
+  const {
+    setActiveOp,
+    setPreview,
+    setError,
+    setWorkspaceMode,
+    setLeftPanelCollapsed,
+    setRightPanelCollapsed,
+    setTerminalCollapsed,
+    setTerminalHeight,
+    setAppSettingsOpen,
+  } = appStore.getState();
 
   const projectDisplayName = useCallback(
     (source: ProjectSource): string => {
@@ -79,7 +91,6 @@ function App() {
     [sampleProjects],
   );
 
-  const layerView = useLayerViewState({ project, setActiveOp });
   const {
     visibleLayerIds,
     selectedLayerId,
@@ -106,10 +117,9 @@ function App() {
     setLayerColor,
     resetLayerColor,
     handleUnitChange,
-  } = layerView;
+  } = useLayerViewState();
 
   // ── Derived: active operation drives the shared viewer / simulation ─────────
-  const activePreview = previews[activeOp];
   const displayChains = activePreview?.displayChains ?? EMPTY_CHAINS;
   const displayMesh = activePreview?.displayMesh ?? null;
   const job = activePreview?.job ?? null;
@@ -149,7 +159,6 @@ function App() {
     gcodeFiles,
     selectedGcodeId,
     setSelectedGcodeId,
-    liveStreamUi,
     liveExecutionProgressRef,
     liveExecutionStreamingRef,
     liveExecutionSentRef,
@@ -168,27 +177,7 @@ function App() {
     handleDeleteGcodeFile,
     machineFooterLine,
     machineChip,
-  } = useMachineBridge({
-    project,
-    projectSource,
-    projectDisplayName,
-    activeOp,
-    previews,
-    camDrillMode,
-    setWorkspaceMode,
-    setTerminalCollapsed,
-    setError,
-    setFlashMessage,
-    gcodeMinimapRef,
-    gcodeSimMapRef,
-  });
-
-  const liveRunActive =
-    displayChains.length > 0 &&
-    (liveStreamUi ||
-      machineStatus.streaming ||
-      (machineStatus.progressTotal > 0 &&
-        machineStatus.progressSent < machineStatus.progressTotal));
+  } = useMachineBridge({ projectDisplayName });
 
   const {
     simOpen,
@@ -201,23 +190,15 @@ function App() {
     exposureSimRef,
     camSimUiRef,
     camSimActive,
+    gcodeMinimapRef,
+    gcodeSimMapRef,
     handleCamSimComplete,
     handleStartSim,
     handleCloseSim,
     handleSimPlayPause,
     handleSimReset,
     handleSimProgressChange,
-  } = useCamSimControls({
-    activeOp,
-    job,
-    displayChains,
-    liveRunActive,
-    liveExecutionSentRef,
-    setWorkspaceMode,
-    viewerActionsRef,
-    gcodeMinimapRef,
-    gcodeSimMapRef,
-  });
+  } = useCamSimControls({ viewerActionsRef });
 
   const {
     fileInputRef,
@@ -238,26 +219,7 @@ function App() {
     handleOpenRecent,
     handleRemoveRecent,
     handleNewProject,
-  } = useProjectSession({
-    project,
-    setProject,
-    projectSource,
-    setProjectSource,
-    projectDisplayName,
-    activeOp,
-    setActiveOp,
-    previews,
-    setPreviews,
-    layerView,
-    setWorkspaceMode,
-    setError,
-    setFlashMessage,
-    resetSimUi: handleCloseSim,
-  });
-
-  const handlePreview = useCallback((snapshot: OperationPreviewSnapshot) => {
-    setPreviews((prev) => ({ ...prev, [snapshot.op]: snapshot }));
-  }, []);
+  } = useProjectSession({ projectDisplayName });
 
   const handleRegisterPlacement = useCallback((handlers: PlacementHandlers | null) => {
     placementHandlersRef.current = handlers;
@@ -390,7 +352,7 @@ function App() {
         onSendToSd={handleSendToSd}
         machineConnected={machineStatus.connected}
         sendStatus={sdUploadStatus}
-        onPreview={handlePreview}
+        onPreview={setPreview}
         onError={setError}
         initial={initialOps[op]}
         onRegisterPlacement={activeOp === op ? handleRegisterPlacement : undefined}
@@ -479,8 +441,6 @@ function App() {
         }}
       />
 
-      {error ? <div className="error-banner">{error}</div> : null}
-
       {loading || bootstrapping ? (
         <LoadingSplash
           phase={loadingPhase}
@@ -508,13 +468,14 @@ function App() {
               title={workspaceMode === "run" ? t("machine.filesTitle") : t("panels.layers")}
               defaultWidth={300}
               collapsed={leftPanelCollapsed}
+              onExpand={() => setLeftPanelCollapsed(false)}
             >
               <div hidden={workspaceMode === "run"} className="left-panel-slot">
                 <LayerPanel
                   layers={project.readResult.layers}
                   visibleLayerIds={visibleLayerIds}
                   selectedLayerId={selectedLayerId}
-                  exposureLayerId={previews[activeOp]?.layerId ?? null}
+                  exposureLayerId={activePreview?.layerId ?? null}
                   layerOpacities={layerOpacities}
                   layerColors={layerColors}
                   onToggleVisibility={toggleLayerVisibility}
@@ -657,6 +618,7 @@ function App() {
               title={workspaceMode === "run" ? t("panels.machine") : t("panels.operation")}
               defaultWidth={340}
               collapsed={rightPanelCollapsed}
+              onExpand={() => setRightPanelCollapsed(false)}
             >
               <div
                 className="right-panel right-panel--machine"
@@ -752,13 +714,13 @@ function App() {
             ? t(`load.${loadingPhase}`)
             : generatingExposure || previewStale
               ? t("exposure.generatingGcode")
-              : flashMessage
-                ? flashMessage
-                : project
-                  ? t("common.ready")
-                  : t("status.dropHint")
+              : project
+                ? t("common.ready")
+                : t("status.dropHint")
         }
       />
+
+      <ToastHost />
 
       {sdUploadStatus ? (
         <div className="upload-toast">

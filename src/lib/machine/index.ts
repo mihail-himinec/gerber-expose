@@ -1,3 +1,9 @@
+/**
+ * Machine package surface — profiles, drivers, streaming, live status.
+ *
+ * Consumes CAM `GcodeJob` / work bounds; does not import Gerber plot trees.
+ */
+
 export type { MachineDriver, MachineDriverCapabilities } from "./driver";
 export { checkJobBounds, type JobBoundsRect, type JobBoundsWarning } from "./bounds";
 export { createMachineDriver, getMachineDriver } from "./driverFactory";

@@ -1,17 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { isTauri } from "@tauri-apps/api/core";
-import type { LoadingPhase } from "../components/LoadingSplash";
-import type {
-  OperationInitialState,
-  OperationPreviewSnapshot,
-} from "../components/OperationWorkspace";
+import { useShallow } from "zustand/react/shallow";
 import { translateError, useI18n } from "../i18n";
 import { DEFAULT_EXPOSURE_SETTINGS } from "../lib/cam/defaultSettings";
-import { inferInitialViewMode } from "../lib/gerber/exposureLayer";
 import { loadGerberFiles } from "../lib/gerber/loadGerber";
 import { fetchSampleFiles } from "../lib/gerber/loadSamples";
-import type { GerberProject } from "../lib/gerber/types";
 import type { OperationKind } from "../lib/machine";
 import { clearAutosave, loadAutosave, saveAutosave } from "../lib/project/autosave";
 import { readProjectFileFromDisk, saveProjectFile } from "../lib/project/projectFile";
@@ -21,7 +15,6 @@ import {
   projectSourceKey,
   removeRecentProject,
   upsertRecentProject,
-  type RecentProjectMeta,
 } from "../lib/project/recentProjects";
 import { restoredSessionFromProject, augmentRestoredSessionWithCamPreview } from "../lib/project/restore";
 import {
@@ -30,90 +23,83 @@ import {
   parseProjectFile,
   readFilesAsSource,
 } from "../lib/project/serialize";
-import type {
-  LaserProjectV1,
-  OperationSessionState,
-  ProjectSource,
-  RestoredSessionUi,
-} from "../lib/project/types";
-import type { WorkspaceMode } from "../lib/ui/panelPrefs";
-import { defaultGridStep } from "../lib/viewer/units";
+import type { LaserProjectV1, OperationSessionState, ProjectSource } from "../lib/project/types";
 import { renderProjectThumbnail } from "../lib/viewer/thumbnail";
-import { coerceViewerTool } from "./appHelpers";
-import type { LayerViewState } from "./useLayerViewState";
+import { appStore, useAppStore } from "./store";
 
 export type ProjectSessionDeps = {
-  project: GerberProject | null;
-  setProject: (project: GerberProject | null) => void;
-  projectSource: ProjectSource | null;
-  setProjectSource: (source: ProjectSource | null) => void;
   projectDisplayName: (source: ProjectSource) => string;
-  activeOp: OperationKind;
-  setActiveOp: (op: OperationKind) => void;
-  previews: Record<OperationKind, OperationPreviewSnapshot | null>;
-  setPreviews: (previews: Record<OperationKind, OperationPreviewSnapshot | null>) => void;
-  layerView: LayerViewState;
-  setWorkspaceMode: (mode: WorkspaceMode) => void;
-  setError: (message: string | null) => void;
-  setFlashMessage: (message: string | null) => void;
-  resetSimUi: () => void;
 };
 
-export function useProjectSession({
-  project,
-  setProject,
-  projectSource,
-  setProjectSource,
-  projectDisplayName,
-  activeOp,
-  setActiveOp,
-  previews,
-  setPreviews,
-  layerView,
-  setWorkspaceMode,
-  setError,
-  setFlashMessage,
-  resetSimUi,
-}: ProjectSessionDeps) {
+export function useProjectSession({ projectDisplayName }: ProjectSessionDeps) {
   const { t } = useI18n();
   const {
+    project,
+    projectSource,
+    recentProjects,
+    bootstrapping,
+    loading,
+    loadingPhase,
+    loadingFileCount,
+    loadingSample,
+    activeOp,
+    previews,
+    initialOps,
+    workspaceEpoch,
     viewMode,
-    setViewMode,
     visibleLayerIds,
-    setVisibleLayerIds,
     selectedLayerId,
-    setSelectedLayerId,
     layerOpacities,
-    setLayerOpacities,
     layerColors,
-    setLayerColors,
     displayUnit,
-    setDisplayUnit,
     gridStep,
-    setGridStep,
     gridStyle,
-    setGridStyle,
     flipHorizontal,
-    setFlipHorizontal,
     viewerTool,
-    setViewerTool,
-  } = layerView;
+  } = useAppStore(
+    useShallow((s) => ({
+      project: s.project,
+      projectSource: s.projectSource,
+      recentProjects: s.recentProjects,
+      bootstrapping: s.bootstrapping,
+      loading: s.loading,
+      loadingPhase: s.loadingPhase,
+      loadingFileCount: s.loadingFileCount,
+      loadingSample: s.loadingSample,
+      activeOp: s.activeOp,
+      previews: s.previews,
+      initialOps: s.initialOps,
+      workspaceEpoch: s.workspaceEpoch,
+      viewMode: s.viewMode,
+      visibleLayerIds: s.visibleLayerIds,
+      selectedLayerId: s.selectedLayerId,
+      layerOpacities: s.layerOpacities,
+      layerColors: s.layerColors,
+      displayUnit: s.displayUnit,
+      gridStep: s.gridStep,
+      gridStyle: s.gridStyle,
+      flipHorizontal: s.flipHorizontal,
+      viewerTool: s.viewerTool,
+    })),
+  );
+  const {
+    setProjectSource,
+    setRecentProjects,
+    setBootstrapping,
+    setLoadingPhase,
+    setLoadingFileCount,
+    endLoading,
+    applyLoadedProject,
+    applyRestoredSession,
+    resetProject,
+    setError,
+    setFlashMessage,
+  } = appStore.getState();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const projectInputRef = useRef<HTMLInputElement>(null);
   const skipPersistRef = useRef(true);
-  const [recentProjects, setRecentProjects] = useState<RecentProjectMeta[]>([]);
   const recentThumbRef = useRef<{ id: string; data: string } | null>(null);
-  const [bootstrapping, setBootstrapping] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("preparing");
-  const [loadingFileCount, setLoadingFileCount] = useState<number | undefined>();
-  const [loadingSample, setLoadingSample] = useState(false);
-
-  const [initialOps, setInitialOps] = useState<Record<OperationKind, OperationInitialState | undefined>>(
-    { exposure: undefined, mill: undefined },
-  );
-  const [workspaceEpoch, setWorkspaceEpoch] = useState(0);
 
   const refreshRecents = useCallback(async () => {
     try {
@@ -123,73 +109,11 @@ export function useProjectSession({
     }
   }, []);
 
-  const resetSharedSession = useCallback(() => {
-    setPreviews({ exposure: null, mill: null });
-    resetSimUi();
-    setFlashMessage(null);
-  }, []);
-
-  const applyRestoredSession = useCallback(
-    (loaded: GerberProject, session: RestoredSessionUi, source: ProjectSource) => {
-      setProject(loaded);
-      setProjectSource(source);
-      setVisibleLayerIds(session.visibleLayerIds);
-      setSelectedLayerId(session.selectedLayerId);
-      setLayerOpacities(session.layerOpacities);
-      setLayerColors(session.layerColors);
-      setViewMode(session.viewMode);
-      setDisplayUnit(session.displayUnit);
-      setGridStep(session.gridStep);
-      setGridStyle(session.gridStyle);
-      setFlipHorizontal(session.flipHorizontal);
-      setViewerTool(coerceViewerTool(session.viewerTool));
-      setActiveOp(session.activeOperation);
-      setInitialOps({
-        exposure: session.operations.exposure,
-        mill: session.operations.mill,
-      });
-      setWorkspaceEpoch((n) => n + 1);
-      resetSharedSession();
-    },
-    [resetSharedSession],
-  );
-
-  const applyLoadedProject = useCallback(
-    (loaded: GerberProject) => {
-      setProject(loaded);
-      setVisibleLayerIds(new Set(loaded.readResult.layers.map((layer) => layer.id)));
-      setSelectedLayerId(loaded.readResult.layers[0]?.id ?? null);
-      setLayerOpacities({});
-      setLayerColors({});
-
-      const initialView = inferInitialViewMode(
-        loaded.readResult.layers,
-        loaded.readResult.layers[0]?.id,
-      );
-      setViewMode(initialView);
-      setActiveOp("exposure");
-      setInitialOps({ exposure: undefined, mill: undefined });
-      setWorkspaceEpoch((n) => n + 1);
-      resetSharedSession();
-    },
-    [resetSharedSession],
-  );
-
   const beginLoading = useCallback(async (options: { sample: boolean; fileCount?: number }) => {
-    setLoading(true);
-    setLoadingSample(options.sample);
-    setLoadingFileCount(options.fileCount);
-    setLoadingPhase("preparing");
-    setError(null);
+    appStore.getState().beginLoading(options);
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     });
-  }, []);
-
-  const endLoading = useCallback(() => {
-    setLoading(false);
-    setLoadingFileCount(undefined);
-    setLoadingSample(false);
   }, []);
 
   const restoreFromSnapshot = useCallback(
@@ -219,7 +143,7 @@ export function useProjectSession({
         endLoading();
       }
     },
-    [applyRestoredSession, beginLoading, endLoading, t],
+    [beginLoading, t],
   );
 
   const opSession = useCallback(
@@ -315,7 +239,7 @@ export function useProjectSession({
         endLoading();
       }
     },
-    [applyLoadedProject, beginLoading, endLoading, t],
+    [beginLoading, t],
   );
 
   const loadSample = useCallback(
@@ -337,7 +261,7 @@ export function useProjectSession({
         endLoading();
       }
     },
-    [applyLoadedProject, beginLoading, endLoading, t],
+    [beginLoading, t],
   );
 
   useEffect(() => {
@@ -503,23 +427,7 @@ export function useProjectSession({
 
   function handleNewProject() {
     skipPersistRef.current = true;
-    setProject(null);
-    setProjectSource(null);
-    setVisibleLayerIds(new Set());
-    setSelectedLayerId(null);
-    setLayerOpacities({});
-    setLayerColors({});
-    setActiveOp("exposure");
-    setWorkspaceMode("path");
-    setInitialOps({ exposure: undefined, mill: undefined });
-    setWorkspaceEpoch((n) => n + 1);
-    resetSharedSession();
-    setViewMode("top");
-    setDisplayUnit("mm");
-    setGridStep(defaultGridStep("mm"));
-    setFlipHorizontal(false);
-    setViewerTool("pan");
-    setError(null);
+    resetProject();
     void clearAutosave().finally(() => {
       skipPersistRef.current = false;
     });

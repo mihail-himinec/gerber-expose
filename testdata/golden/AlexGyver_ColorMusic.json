@@ -1,0 +1,160 @@
+{
+  "sampleId": "AlexGyver_ColorMusic",
+  "layerCount": 10,
+  "flatten": {
+    "Drill_NPTH_Through.DRL": {
+      "islandCount": 4,
+      "contourCount": 4,
+      "pointCount": 96,
+      "bounds": {
+        "minX": -0.14,
+        "minY": -0.54,
+        "maxX": 2.04,
+        "maxY": 1.345
+      }
+    },
+    "Drill_PTH_Through_Via.DRL": {
+      "islandCount": 0,
+      "contourCount": 0,
+      "pointCount": 0,
+      "bounds": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 0,
+        "maxY": 0
+      }
+    },
+    "Drill_PTH_Through.DRL": {
+      "islandCount": 63,
+      "contourCount": 63,
+      "pointCount": 1452,
+      "bounds": {
+        "minX": -0.0825,
+        "minY": -0.528,
+        "maxX": 1.9105,
+        "maxY": 1.3225
+      }
+    },
+    "Gerber_BoardOutlineLayer.GKO": {
+      "islandCount": 3,
+      "contourCount": 3,
+      "pointCount": 12,
+      "bounds": {
+        "minX": -0.2,
+        "minY": -0.6,
+        "maxX": 2.1,
+        "maxY": 1.4
+      }
+    },
+    "Gerber_BottomLayer.GBL": {
+      "islandCount": 77,
+      "contourCount": 153,
+      "pointCount": 4961,
+      "bounds": {
+        "minX": -0.1898,
+        "minY": -0.5898,
+        "maxX": 2.0898,
+        "maxY": 1.3898
+      }
+    },
+    "Gerber_BottomSolderMaskLayer.GBS": {
+      "islandCount": 57,
+      "contourCount": 57,
+      "pointCount": 1428,
+      "bounds": {
+        "minX": -0.1,
+        "minY": -0.5435,
+        "maxX": 1.884,
+        "maxY": 1.346
+      }
+    },
+    "Gerber_DocumentLayer.GDL": {
+      "islandCount": 9,
+      "contourCount": 12,
+      "pointCount": 298,
+      "bounds": {
+        "minX": 1.809,
+        "minY": -0.302,
+        "maxX": 1.957,
+        "maxY": 0.042
+      }
+    },
+    "Gerber_TopLayer.GTL": {
+      "islandCount": 67,
+      "contourCount": 139,
+      "pointCount": 4583,
+      "bounds": {
+        "minX": -0.1898,
+        "minY": -0.5898,
+        "maxX": 2.0898,
+        "maxY": 1.3898
+      }
+    },
+    "Gerber_TopSilkscreenLayer.GTO": {
+      "islandCount": 403,
+      "contourCount": 500,
+      "pointCount": 12063,
+      "bounds": {
+        "minX": -0.13,
+        "minY": -0.5741,
+        "maxX": 2.0653,
+        "maxY": 1.385
+      }
+    },
+    "Gerber_TopSolderMaskLayer.GTS": {
+      "islandCount": 57,
+      "contourCount": 57,
+      "pointCount": 1428,
+      "bounds": {
+        "minX": -0.1,
+        "minY": -0.5435,
+        "maxX": 1.884,
+        "maxY": 1.346
+      }
+    }
+  },
+  "plans": [
+    {
+      "kind": "exposure",
+      "layerId": "Gerber_TopLayer.GTL",
+      "engraveLineCount": 9722,
+      "chainCount": 5177,
+      "ringCount": 139,
+      "bounds": {
+        "minX": 0.3099,
+        "minY": 0.3099,
+        "maxX": 58.1101,
+        "maxY": 50.4901
+      },
+      "gcodeSha256": "1d680c0be952f22da010e699d564037427b682ff856d282a888df6791a0200cf"
+    },
+    {
+      "kind": "drill",
+      "layerId": "Drill_NPTH_Through.DRL",
+      "engraveLineCount": 4,
+      "chainCount": 4,
+      "ringCount": 4,
+      "bounds": {
+        "minX": 1.524,
+        "minY": 1.524,
+        "maxX": 56.896,
+        "maxY": 49.403
+      },
+      "gcodeSha256": "2e2dd87914dc0017cc0a39d07a4decf85815a4f0253931882364d3d88b21aa9c"
+    },
+    {
+      "kind": "outline",
+      "layerId": "Gerber_BoardOutlineLayer.GKO",
+      "engraveLineCount": 15,
+      "chainCount": 1,
+      "ringCount": 1,
+      "bounds": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 59.4716,
+        "maxY": 51.8516
+      },
+      "gcodeSha256": "21c3c94f5760a8513c5a1c7b1a55766cbf7d1aff08aed0645bfeff05e9ca762f"
+    }
+  ]
+}

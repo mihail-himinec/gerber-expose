@@ -44,7 +44,6 @@ interface ExposurePanelProps {
   simOpen?: boolean;
   exposureLayerMismatch?: boolean;
   generating?: boolean;
-  flashMessage?: string | null;
   previewStale?: boolean;
   disabled?: boolean;
 }
@@ -234,7 +233,6 @@ export function ExposurePanel({
   simOpen = false,
   exposureLayerMismatch = false,
   generating = false,
-  flashMessage = null,
   previewStale = false,
   disabled = false,
 }: ExposurePanelProps) {
@@ -655,8 +653,6 @@ export function ExposurePanel({
       </div>
 
       <div className="cam-panel__footer">
-        {flashMessage ? <div className="cam-summary cam-summary--flash">{flashMessage}</div> : null}
-
         <div className="machine-run-row">
           <button
             type="button"

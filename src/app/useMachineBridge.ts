@@ -1,137 +1,117 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
+import { useShallow } from "zustand/react/shallow";
 import type { MachineStatusChip } from "../components/AppToolbar";
-import type { GcodeSimMinimapHandle } from "../components/GcodeSimMinimap";
-import type { MachineConsoleHandle } from "../components/MachineConsole";
-import type { MachineJobBinding, MachineSdBinding } from "../components/MachineFilesPanel";
-import type { MachineTerminalBinding } from "../components/MachineTerminalDock";
-import type { OperationPreviewSnapshot } from "../components/OperationWorkspace";
 import { useI18n } from "../i18n";
-import { engraveProgressAtLineCount, liveProgressAtLineCount, type GcodeSimMap } from "../lib/cam/gcodeSimMap";
+import { engraveProgressAtLineCount, liveProgressAtLineCount } from "../lib/cam/gcodeSimMap";
 import type { GcodeJob } from "../lib/cam/gcode";
 import { formatCount } from "../lib/formatCount";
 import { formatGrblState, formatGrblStateShort, parseGrblStateName, type GrblStateKey } from "../lib/grbl/grblState";
-import type { MachineStatusSnapshot } from "../lib/grbl/machineStatus";
 import {
   deleteGcodeFile,
   getGcodeFile,
   listGcodeFiles,
   saveGcodeFile,
-  type StoredGcodeFileMeta,
 } from "../lib/gcode/storage";
 import { exposureLayerLabel, gcodeFilenameForLayer } from "../lib/gerber/exposureLayer";
-import type { GerberProject } from "../lib/gerber/types";
-import type { MachineProfilesData, MachineStreamProgress, OperationKind } from "../lib/machine";
+import type { MachineStreamProgress, OperationKind } from "../lib/machine";
 import { OPERATION_KINDS } from "../lib/machine/profile";
-import {
-  getAssignedProfile,
-  loadMachineProfiles,
-  saveMachineProfiles,
-  setAssignment,
-} from "../lib/machine/profileStore";
 import type { ProjectSource } from "../lib/project/types";
 import { confirmDialog } from "../lib/ui/confirmDialog";
-import type { WorkspaceMode } from "../lib/ui/panelPrefs";
-import { machineStatusForProfile } from "./appHelpers";
-
-export type MachineBridgeDeps = {
-  project: GerberProject | null;
-  projectSource: ProjectSource | null;
-  projectDisplayName: (source: ProjectSource) => string;
-  activeOp: OperationKind;
-  previews: Record<OperationKind, OperationPreviewSnapshot | null>;
-  camDrillMode: boolean;
-  setWorkspaceMode: (mode: WorkspaceMode) => void;
-  setTerminalCollapsed: (collapsed: boolean) => void;
-  setError: (message: string | null) => void;
-  setFlashMessage: (message: string | null) => void;
-  gcodeMinimapRef: RefObject<GcodeSimMinimapHandle | null>;
-  gcodeSimMapRef: { current: GcodeSimMap | null };
-};
-
-export function useMachineBridge({
-  project,
-  projectSource,
-  projectDisplayName,
-  activeOp,
-  previews,
-  camDrillMode,
-  setWorkspaceMode,
-  setTerminalCollapsed,
-  setError,
-  setFlashMessage,
+import {
+  appStore,
   gcodeMinimapRef,
   gcodeSimMapRef,
-}: MachineBridgeDeps) {
+  liveExecutionProgressRef,
+  liveExecutionSentRef,
+  liveExecutionStreamingRef,
+  liveExecutionTickRef,
+  machineConsoleRef,
+  selectMachineBusy,
+  useAppStore,
+} from "./store";
+
+export type MachineBridgeDeps = {
+  projectDisplayName: (source: ProjectSource) => string;
+};
+
+export function useMachineBridge({ projectDisplayName }: MachineBridgeDeps) {
   const { t, locale } = useI18n();
-
-  const [profilesData, setProfilesData] = useState<MachineProfilesData>(() =>
-    loadMachineProfiles(),
+  const {
+    project,
+    projectSource,
+    activeOp,
+    previews,
+    profilesData,
+    machineStatuses,
+    terminalBinding,
+    jobBinding,
+    sdBinding,
+    pendingSdUpload,
+    sdUploadStatus,
+    sdUploadProgress,
+    gcodeFiles,
+    selectedGcodeId,
+    liveStreamUi,
+  } = useAppStore(
+    useShallow((s) => ({
+      project: s.project,
+      projectSource: s.projectSource,
+      activeOp: s.activeOp,
+      previews: s.previews,
+      profilesData: s.profilesData,
+      machineStatuses: s.machineStatuses,
+      terminalBinding: s.terminalBinding,
+      jobBinding: s.jobBinding,
+      sdBinding: s.sdBinding,
+      pendingSdUpload: s.pendingSdUpload,
+      sdUploadStatus: s.sdUploadStatus,
+      sdUploadProgress: s.sdUploadProgress,
+      gcodeFiles: s.gcodeFiles,
+      selectedGcodeId: s.selectedGcodeId,
+      liveStreamUi: s.liveStreamUi,
+    })),
   );
-  const [machineStatuses, setMachineStatuses] = useState<
-    Record<OperationKind, MachineStatusSnapshot>
-  >(() => {
-    const data = loadMachineProfiles();
-    return {
-      exposure: machineStatusForProfile(getAssignedProfile(data, "exposure")),
-      mill: machineStatusForProfile(getAssignedProfile(data, "mill")),
-    };
-  });
+  const machineBusy = useAppStore(selectMachineBusy);
+  const {
+    persistProfiles,
+    assignProfile,
+    updateMachineStatus,
+    setMachineStreamProgress,
+    setTerminalBinding,
+    setJobBinding,
+    setSdBinding,
+    setPendingSdUpload,
+    setSdUploadStatus,
+    setSdUploadProgress,
+    setGcodeFiles,
+    setSelectedGcodeId,
+    setLiveStreamUi,
+    setWorkspaceMode,
+    setTerminalCollapsed,
+    setError,
+    setFlashMessage,
+  } = appStore.getState();
 
-  const machineConsoleRef = useRef<MachineConsoleHandle>(null);
-  const [terminalBinding, setTerminalBinding] = useState<MachineTerminalBinding | null>(null);
-  const [jobBinding, setJobBinding] = useState<MachineJobBinding | null>(null);
-  const jobBindingRef = useRef<MachineJobBinding | null>(null);
-  jobBindingRef.current = jobBinding;
   const pendingRunRef = useRef<GcodeJob | null>(null);
-  const [pendingSdUpload, setPendingSdUpload] = useState<{ name: string; gcode: string; andRun: boolean } | null>(null);
-  const [sdUploadStatus, setSdUploadStatus] = useState<string | null>(null);
-  const [sdUploadProgress, setSdUploadProgress] = useState<number | null>(null);
-  const [sdBinding, setSdBinding] = useState<MachineSdBinding | null>(null);
-  const [gcodeFiles, setGcodeFiles] = useState<StoredGcodeFileMeta[]>([]);
-  const [selectedGcodeId, setSelectedGcodeId] = useState<string | null>(null);
-
   const footerProgressAtRef = useRef(0);
   const footerProgressSentRef = useRef(-1);
-  const liveExecutionProgressRef = useRef(0);
-  const liveExecutionStreamingRef = useRef(false);
-  const liveExecutionSentRef = useRef(0);
-  const liveExecutionTickRef = useRef<(() => void) | null>(null);
-  const [liveStreamUi, setLiveStreamUi] = useState(false);
 
   const machineStatus = machineStatuses[activeOp];
-
-  const machineBusy = useMemo(
-    () => OPERATION_KINDS.some((op) => machineStatuses[op].streaming),
-    [machineStatuses],
-  );
-
-  const persistProfiles = useCallback((next: MachineProfilesData) => {
-    setProfilesData(next);
-    saveMachineProfiles(next);
-  }, []);
-
-  const assignProfile = useCallback(
-    (op: OperationKind, id: string) => {
-      persistProfiles(setAssignment(profilesData, op, id));
-    },
-    [persistProfiles, profilesData],
-  );
-
-  const camDrillModeRef = useRef(camDrillMode);
-  camDrillModeRef.current = camDrillMode;
 
   const applyLiveExecutionProgress = useCallback(
     (progress: MachineStreamProgress | null, streaming: boolean) => {
       liveExecutionStreamingRef.current = streaming;
-      setLiveStreamUi((prev) => (prev === streaming ? prev : streaming));
+      setLiveStreamUi(streaming);
       if (streaming && progress && progress.total > 0) {
         liveExecutionSentRef.current = progress.sent;
         const map = gcodeSimMapRef.current;
+        const state = appStore.getState();
+        const drillMode = state.previews[state.activeOp]?.drillMode ?? false;
         // Laser hatch: progress by completed G1 length so the burn trail keeps up
         // with the toolhead. Drill/mill: raw stream line ratio (includes G0 travels).
         liveExecutionProgressRef.current = map
-          ? camDrillModeRef.current
+          ? drillMode
             ? liveProgressAtLineCount(map, progress.sent, progress.total)
             : engraveProgressAtLineCount(map, progress.sent)
           : Math.min(1, progress.sent / progress.total);
@@ -170,27 +150,7 @@ export function useMachineBridge({
         if (sentChanged && (due || finished || footerProgressSentRef.current < 0)) {
           footerProgressAtRef.current = now;
           footerProgressSentRef.current = progress.sent;
-          const sent = progress.sent;
-          const total = progress.total;
-          setMachineStatuses((prev) => {
-            const cur = prev[op];
-            if (
-              cur.streaming === true &&
-              cur.progressSent === sent &&
-              cur.progressTotal === total
-            ) {
-              return prev;
-            }
-            return {
-              ...prev,
-              [op]: {
-                ...cur,
-                streaming: true,
-                progressSent: sent,
-                progressTotal: total,
-              },
-            };
-          });
+          setMachineStreamProgress(op, progress.sent, progress.total);
         }
       } else if (!streaming) {
         footerProgressSentRef.current = -1;
@@ -200,51 +160,9 @@ export function useMachineBridge({
     [activeOp, applyLiveExecutionProgress],
   );
 
-  const handleMachineStatus = useCallback(
-    (op: OperationKind, snapshot: MachineStatusSnapshot) => {
-      setMachineStatuses((prev) => {
-        const cur = prev[op];
-        const sameWpos =
-          cur?.wpos === snapshot.wpos ||
-          (cur?.wpos != null &&
-            snapshot.wpos != null &&
-            cur.wpos[0] === snapshot.wpos[0] &&
-            cur.wpos[1] === snapshot.wpos[1] &&
-            cur.wpos[2] === snapshot.wpos[2]);
-        if (
-          cur &&
-          cur.connected === snapshot.connected &&
-          cur.port === snapshot.port &&
-          cur.streaming === snapshot.streaming &&
-          cur.paused === snapshot.paused &&
-          cur.progressSent === snapshot.progressSent &&
-          cur.progressTotal === snapshot.progressTotal &&
-          cur.grblState === snapshot.grblState &&
-          sameWpos
-        ) {
-          return prev;
-        }
-        return { ...prev, [op]: snapshot };
-      });
-    },
-    [],
-  );
-
-  const handleTerminalBinding = useCallback((binding: MachineTerminalBinding | null) => {
-    setTerminalBinding(binding);
-  }, []);
-
-  const handleJobBinding = useCallback((binding: MachineJobBinding | null) => {
-    setJobBinding(binding);
-  }, []);
-
-  const handleSdBinding = useCallback((binding: MachineSdBinding | null) => {
-    setSdBinding(binding);
-  }, []);
-
   const tryStartPendingRun = useCallback(() => {
     const pending = pendingRunRef.current;
-    const binding = jobBindingRef.current;
+    const binding = appStore.getState().jobBinding;
     if (!pending || !binding || binding.runDisabled) {
       return;
     }
@@ -338,7 +256,6 @@ export function useMachineBridge({
       projectDisplayName,
       refreshGcodeFiles,
       t,
-      setWorkspaceMode,
       tryStartPendingRun,
     ],
   );
@@ -364,7 +281,7 @@ export function useMachineBridge({
       setPendingSdUpload({ name: info.name, gcode: info.job.gcode, andRun });
       setWorkspaceMode("run");
     },
-    [getActiveJobInfo, setWorkspaceMode],
+    [getActiveJobInfo],
   );
 
   const handleDeleteGcodeFile = useCallback(
@@ -496,10 +413,10 @@ export function useMachineBridge({
     liveExecutionSentRef,
     liveExecutionTickRef,
     handleStreamUiFrame,
-    handleMachineStatus,
-    handleTerminalBinding,
-    handleJobBinding,
-    handleSdBinding,
+    handleMachineStatus: updateMachineStatus,
+    handleTerminalBinding: setTerminalBinding,
+    handleJobBinding: setJobBinding,
+    handleSdBinding: setSdBinding,
     sharedProfileWarning,
     refreshGcodeFiles,
     selectMachineGcode,

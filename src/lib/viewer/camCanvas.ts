@@ -145,7 +145,7 @@ function sourceToScreen(
 }
 
 /** Safari / WKWebView (Tauri) reject canvases beyond this on a side — draw calls then no-op. */
-const MAX_CANVAS_SIDE_PX = 16384;
+const MAX_CANVAS_SIDE_PX = 8192;
 
 function bindDisplayCanvas(
   canvas: HTMLCanvasElement,
@@ -156,9 +156,10 @@ function bindDisplayCanvas(
     return null;
   }
 
-  // Prefer retina, but back off so (css × dpr) stays within the WebKit canvas cap.
-  // CAM overlays are board-sized + pad and commonly exceed 8192×2 on large PCBs.
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Prefer retina on small surfaces; full-board CAM buffers skip DPR 2 — WebKit
+  // GPU ("Graphics and Media") otherwise mirrors multi‑MB canvases into GiB.
+  const cssPixels = Math.max(1, cssWidth * cssHeight);
+  let dpr = Math.min(window.devicePixelRatio || 1, cssPixels > 1_500_000 ? 1 : 2);
   const cssEdge = Math.max(cssWidth, cssHeight);
   if (cssEdge * dpr > MAX_CANVAS_SIDE_PX) {
     dpr = MAX_CANVAS_SIDE_PX / cssEdge;

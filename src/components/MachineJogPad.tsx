@@ -9,30 +9,6 @@ import {
 import { useI18n } from "../i18n";
 import { Field, Input } from "./ui/FormControls";
 
-/** Z jog column: 4 up + 4 down (mm). Independent of the XY step selector. */
-const Z_JOG_UP_MM = [10, 1, 0.1, 0.01] as const;
-const Z_JOG_DOWN_MM = [-0.01, -0.1, -1, -10] as const;
-
-function zStepTone(mm: number): "xl" | "lg" | "md" | "sm" {
-  const abs = Math.abs(mm);
-  if (abs >= 10) {
-    return "xl";
-  }
-  if (abs >= 1) {
-    return "lg";
-  }
-  if (abs >= 0.1) {
-    return "md";
-  }
-  return "sm";
-}
-
-function formatZStep(mm: number): string {
-  const abs = Math.abs(mm);
-  const body = Number.isInteger(abs) ? String(abs) : String(abs);
-  return `${mm > 0 ? "+" : "−"}${body}`;
-}
-
 interface MachineJogPadProps {
   disabled?: boolean;
   /** When false, center is a non-interactive hub instead of Home. */
@@ -381,36 +357,31 @@ export function MachineJogPad({
           )}
         </div>
 
-        <div className="machine-jog__z" aria-label={t("machine.jogZAxis")}>
-          <div className="machine-jog__z-group machine-jog__z-group--up">
-            {Z_JOG_UP_MM.map((mm) => (
-              <button
-                key={`z+${mm}`}
-                type="button"
-                className={`machine-jog__btn machine-jog__z-btn machine-jog__z-btn--${zStepTone(mm)}`}
-                disabled={disabled}
-                aria-label={t("machine.jogZStep", { step: formatZStep(mm) })}
-                {...bindJogMm(0, 0, mm)}
-              >
-                {formatZStep(mm)}
-              </button>
-            ))}
-          </div>
-          <div className="machine-jog__z-rule" aria-hidden />
-          <div className="machine-jog__z-group machine-jog__z-group--down">
-            {Z_JOG_DOWN_MM.map((mm) => (
-              <button
-                key={`z${mm}`}
-                type="button"
-                className={`machine-jog__btn machine-jog__z-btn machine-jog__z-btn--${zStepTone(mm)}`}
-                disabled={disabled}
-                aria-label={t("machine.jogZStep", { step: formatZStep(mm) })}
-                {...bindJogMm(0, 0, mm)}
-              >
-                {formatZStep(mm)}
-              </button>
-            ))}
-          </div>
+        <div className="machine-jog__z" role="group" aria-label={t("machine.jogZAxis")}>
+          <button
+            type="button"
+            className="machine-jog__btn machine-jog__z-btn machine-jog__z-btn--up"
+            disabled={disabled}
+            aria-label={t("machine.jogZPlus")}
+            title={`${t("machine.jogZPlus")} · ${step} mm`}
+            {...bindJog(0, 0, 1)}
+          >
+            <JogArrow deg={0} />
+            <span className="machine-jog__z-label">{t("machine.jogZPlus")}</span>
+            <span className="machine-jog__z-step">{step}</span>
+          </button>
+          <button
+            type="button"
+            className="machine-jog__btn machine-jog__z-btn machine-jog__z-btn--down"
+            disabled={disabled}
+            aria-label={t("machine.jogZMinus")}
+            title={`${t("machine.jogZMinus")} · ${step} mm`}
+            {...bindJog(0, 0, -1)}
+          >
+            <JogArrow deg={180} />
+            <span className="machine-jog__z-label">{t("machine.jogZMinus")}</span>
+            <span className="machine-jog__z-step">{step}</span>
+          </button>
         </div>
       </div>
     </div>

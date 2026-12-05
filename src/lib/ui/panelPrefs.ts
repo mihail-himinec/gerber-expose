@@ -97,6 +97,17 @@ function subscribe(listener: () => void) {
   };
 }
 
+export function getPanelPref<K extends keyof PanelPrefs>(key: K): PanelPrefs[K] {
+  return prefs[key];
+}
+
+export function setPanelPref<K extends keyof PanelPrefs>(key: K, value: PanelPrefs[K]) {
+  if (value === prefs[key]) {
+    return;
+  }
+  persist({ ...prefs, [key]: value });
+}
+
 export function usePanelPref<K extends keyof PanelPrefs>(
   key: K,
 ): [PanelPrefs[K], (value: PanelPrefs[K] | ((prev: PanelPrefs[K]) => PanelPrefs[K])) => void] {
@@ -108,11 +119,7 @@ export function usePanelPref<K extends keyof PanelPrefs>(
 
   const setValue = useCallback(
     (next: PanelPrefs[K] | ((prev: PanelPrefs[K]) => PanelPrefs[K])) => {
-      const resolved = typeof next === "function" ? next(prefs[key]) : next;
-      if (resolved === prefs[key]) {
-        return;
-      }
-      persist({ ...prefs, [key]: resolved });
+      setPanelPref(key, typeof next === "function" ? next(prefs[key]) : next);
     },
     [key],
   );

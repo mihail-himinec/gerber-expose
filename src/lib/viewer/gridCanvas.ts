@@ -22,6 +22,7 @@ export function drawViewerGrid(
     return;
   }
 
+  // Grid is stage-sized (usually fine); still avoid DPR>2.
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const pixelWidth = Math.round(cssWidth * dpr);
   const pixelHeight = Math.round(cssHeight * dpr);

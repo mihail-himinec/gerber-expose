@@ -1,6 +1,5 @@
 import { OPERATION_KINDS, type OperationKind } from "../lib/machine";
 import { useI18n } from "../i18n";
-import { Select } from "./ui/FormControls";
 
 function modeLabel(t: ReturnType<typeof useI18n>["t"], mode: OperationKind): string {
   switch (mode) {
@@ -9,10 +8,6 @@ function modeLabel(t: ReturnType<typeof useI18n>["t"], mode: OperationKind): str
     default:
       return t("exposure.title");
   }
-}
-
-function isOperationKind(value: string): value is OperationKind {
-  return (OPERATION_KINDS as readonly string[]).includes(value);
 }
 
 interface OperationModePickerProps {
@@ -26,22 +21,20 @@ export function OperationModePicker({ value, onChange, disabled }: OperationMode
 
   return (
     <div className="operation-mode-picker">
-      <Select
-        className="operation-mode-picker__select"
-        label={t("panels.operation")}
-        value={value}
-        disabled={disabled}
-        ariaLabel={t("panels.mode")}
-        options={OPERATION_KINDS.map((mode) => ({
-          value: mode,
-          label: modeLabel(t, mode),
-        }))}
-        onChange={(next) => {
-          if (isOperationKind(next)) {
-            onChange(next);
-          }
-        }}
-      />
+      <div className="toggle-group operation-mode-picker__tiles" role="group" aria-label={t("panels.mode")}>
+        {OPERATION_KINDS.map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className={`toggle-group__btn${value === mode ? " toggle-group__btn--active" : ""}`}
+            aria-pressed={value === mode}
+            disabled={disabled}
+            onClick={() => onChange(mode)}
+          >
+            {modeLabel(t, mode)}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

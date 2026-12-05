@@ -108,7 +108,7 @@ function islandsFromKernel(items: LayerFlattenItem[]): FlattenedIsland[] | null 
 }
 
 /** Plot order. A clear-polarity pour is first; its regions are not repeated as fills. */
-function layerItems(model: LayerModel, pitch: number): LayerFlattenItem[] {
+export function layerFlattenItems(model: LayerModel, pitch: number): LayerFlattenItem[] {
   const items: LayerFlattenItem[] = [];
   const { plotTree, polarity } = model;
 
@@ -199,6 +199,6 @@ export function flattenOutlineLayer(plotTree: ImageTree): FlattenedLayer {
  * Returns an empty layer when wasm is not loaded (no JS buffer fallback).
  */
 export function flattenLayerModel(model: LayerModel, pitch: number): FlattenedLayer {
-  const kernelIslands = islandsFromKernel(layerItems(model, pitch));
+  const kernelIslands = islandsFromKernel(layerFlattenItems(model, pitch));
   return layerFromIslands(kernelIslands ?? []);
 }

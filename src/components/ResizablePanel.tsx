@@ -11,6 +11,8 @@ interface ResizablePanelProps {
   minWidth?: number;
   maxWidth?: number;
   collapsed: boolean;
+  /** Expand when the collapsed rail is clicked. */
+  onExpand?: () => void;
   children: ReactNode;
 }
 
@@ -21,6 +23,7 @@ export function ResizablePanel({
   minWidth = 220,
   maxWidth = 560,
   collapsed,
+  onExpand,
   children,
 }: ResizablePanelProps) {
   const { t } = useI18n();
@@ -80,15 +83,21 @@ export function ResizablePanel({
       className={`dock-panel dock-panel--${side} ${collapsed ? "dock-panel--collapsed" : ""}`}
       style={{ width: collapsed ? COLLAPSED_WIDTH : width }}
       aria-label={title}
-      aria-hidden={collapsed}
     >
       <div className="dock-panel__body" hidden={collapsed}>
         {children}
       </div>
       {collapsed ? (
-        <div className="dock-panel__collapsed">
+        <button
+          type="button"
+          className="dock-panel__collapsed"
+          onClick={onExpand}
+          aria-expanded={false}
+          aria-label={title}
+          title={title}
+        >
           <span className="dock-panel__collapsed-label">{title}</span>
-        </div>
+        </button>
       ) : (
         <div
           className={`dock-resize-handle dock-resize-handle--${side}`}

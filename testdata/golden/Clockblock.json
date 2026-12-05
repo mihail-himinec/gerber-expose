@@ -1,0 +1,160 @@
+{
+  "sampleId": "Clockblock",
+  "layerCount": 10,
+  "flatten": {
+    "clockblock-B_Cu.gbr": {
+      "islandCount": 592,
+      "contourCount": 633,
+      "pointCount": 21755,
+      "bounds": {
+        "minX": 0.0175,
+        "minY": 0.0275,
+        "maxX": 4.0825,
+        "maxY": 4.1725
+      }
+    },
+    "clockblock-B_Mask.gbr": {
+      "islandCount": 32,
+      "contourCount": 32,
+      "pointCount": 748,
+      "bounds": {
+        "minX": 0.1845,
+        "minY": 0.1845,
+        "maxX": 4.0855,
+        "maxY": 4.0155
+      }
+    },
+    "clockblock-B_SilkS.gbr": {
+      "islandCount": 214,
+      "contourCount": 250,
+      "pointCount": 6219,
+      "bounds": {
+        "minX": 0.0843,
+        "minY": 0.1845,
+        "maxX": 4.0855,
+        "maxY": 4.0155
+      }
+    },
+    "clockblock-Edge_Cuts.gbr": {
+      "islandCount": 34,
+      "contourCount": 34,
+      "pointCount": 94,
+      "bounds": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 4.1,
+        "maxY": 4.2
+      }
+    },
+    "clockblock-F_Cu.gbr": {
+      "islandCount": 1352,
+      "contourCount": 1553,
+      "pointCount": 44596,
+      "bounds": {
+        "minX": 0.0204,
+        "minY": 0.0275,
+        "maxX": 4.0875,
+        "maxY": 4.1725
+      }
+    },
+    "clockblock-F_Mask.gbr": {
+      "islandCount": 347,
+      "contourCount": 347,
+      "pointCount": 2339,
+      "bounds": {
+        "minX": 0.0354,
+        "minY": 0.1845,
+        "maxX": 4.0855,
+        "maxY": 4.0155
+      }
+    },
+    "clockblock-F_Paste.gbr": {
+      "islandCount": 303,
+      "contourCount": 303,
+      "pointCount": 1308,
+      "bounds": {
+        "minX": 0.0394,
+        "minY": 0.6394,
+        "maxX": 3.9628,
+        "maxY": 3.5605
+      }
+    },
+    "clockblock-F_SilkS.gbr": {
+      "islandCount": 1995,
+      "contourCount": 2610,
+      "pointCount": 58428,
+      "bounds": {
+        "minX": 0.0354,
+        "minY": 0.1522,
+        "maxX": 4.1087,
+        "maxY": 4.0155
+      }
+    },
+    "clockblock-NPTH.drl": {
+      "islandCount": 18,
+      "contourCount": 18,
+      "pointCount": 432,
+      "bounds": {
+        "minX": 0.1875,
+        "minY": 0.1875,
+        "maxX": 4.0825,
+        "maxY": 4.0125
+      }
+    },
+    "clockblock.drl": {
+      "islandCount": 206,
+      "contourCount": 206,
+      "pointCount": 4944,
+      "bounds": {
+        "minX": 0.095,
+        "minY": 0.626,
+        "maxX": 4.074,
+        "maxY": 3.574
+      }
+    }
+  },
+  "plans": [
+    {
+      "kind": "exposure",
+      "layerId": "clockblock-F_Cu.gbr",
+      "engraveLineCount": 116417,
+      "chainCount": 77285,
+      "ringCount": 1575,
+      "bounds": {
+        "minX": 0.569,
+        "minY": 0.7493,
+        "maxX": 103.7717,
+        "maxY": 105.9307
+      },
+      "gcodeSha256": "e1658f3164a95c85065db618dd6128d07094303fda5cc4c17dc229f621188b2d"
+    },
+    {
+      "kind": "drill",
+      "layerId": "clockblock-NPTH.drl",
+      "engraveLineCount": 18,
+      "chainCount": 18,
+      "ringCount": 18,
+      "bounds": {
+        "minX": 4.7625,
+        "minY": 4.7625,
+        "maxX": 103.6955,
+        "maxY": 101.9175
+      },
+      "gcodeSha256": "e3b9297738e561eff337cfb294abc6e8ed64055e563845ce9ec4a0ebceb41f23"
+    },
+    {
+      "kind": "outline",
+      "layerId": "clockblock-Edge_Cuts.gbr",
+      "engraveLineCount": 51,
+      "chainCount": 1,
+      "ringCount": 1,
+      "bounds": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 105.1916,
+        "maxY": 107.7316
+      },
+      "gcodeSha256": "617f716d25ffb2b2e0eb9071dbad4f47dea9aa2cae4cf5b532aefe4d7bf87e49"
+    }
+  ]
+}

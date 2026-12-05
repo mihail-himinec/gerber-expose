@@ -179,64 +179,64 @@ export function AppToolbar({
               </button>
             ))}
           </div>
+
+          {showGridTools ? (
+            <div className="toolbar-view-tools" aria-label={t("toolbar.gridStyle")}>
+              <div className="toolbar-grid-group" role="group" aria-label={t("toolbar.gridStyle")}>
+                {GRID_STYLES.map((style) => (
+                  <button
+                    key={style}
+                    type="button"
+                    className={`toolbar-grid-style-btn${
+                      gridStyle === style ? " toolbar-grid-style-btn--active" : ""
+                    }`}
+                    title={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
+                    aria-label={t(
+                      style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus",
+                    )}
+                    aria-pressed={gridStyle === style}
+                    onClick={() => onGridStyleChange(style)}
+                  >
+                    {style === "lines" ? <IconGridLines /> : <IconGridPlus />}
+                  </button>
+                ))}
+              </div>
+
+              <Picker
+                className="ui-dropdown--toolbar"
+                face={<>{t("toolbar.grid", { step: gridStep, unit: unitSuffix })}</>}
+                value={gridStep}
+                options={GRID_STEP_OPTIONS[displayUnit].map((step) => ({
+                  value: step,
+                  label: `${step} ${unitSuffix}`,
+                }))}
+                onChange={(value) => onGridStepChange(Number(value))}
+                ariaLabel={t("toolbar.gridStep")}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
       <div className="toolbar-right">
         {showGridTools ? (
-          <>
-            <div className="toolbar-grid-group" role="group" aria-label={t("toolbar.gridStyle")}>
-              {GRID_STYLES.map((style) => (
-                <button
-                  key={style}
-                  type="button"
-                  className={`toolbar-grid-style-btn${
-                    gridStyle === style ? " toolbar-grid-style-btn--active" : ""
-                  }`}
-                  title={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
-                  aria-label={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
-                  aria-pressed={gridStyle === style}
-                  onClick={() => onGridStyleChange(style)}
-                >
-                  {style === "lines" ? <IconGridLines /> : <IconGridPlus />}
-                </button>
-              ))}
-            </div>
-
-            <Picker
-              className="ui-dropdown--toolbar"
-              face={
-                <>
-                  {t("toolbar.grid", { step: gridStep, unit: unitSuffix })}
-                </>
-              }
-              value={gridStep}
-              options={GRID_STEP_OPTIONS[displayUnit].map((step) => ({
-                value: step,
-                label: `${step} ${unitSuffix}`,
-              }))}
-              onChange={(value) => onGridStepChange(Number(value))}
-              ariaLabel={t("toolbar.gridStep")}
-            />
-
-            <Picker
-              className="ui-dropdown--toolbar"
-              face={
-                <>
-                  <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
-                  <span className="ui-dropdown__value">{unitDisplayName(displayUnit)}</span>
-                </>
-              }
-              value={displayUnit}
-              options={[
-                { value: "mm", label: "MM" },
-                { value: "mil", label: "MIL" },
-                { value: "inch", label: "INCH" },
-              ]}
-              onChange={(value) => onUnitChange(value as DisplayUnit)}
-              ariaLabel={t("toolbar.unitPicker")}
-            />
-          </>
+          <Picker
+            className="ui-dropdown--toolbar"
+            face={
+              <>
+                <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
+                <span className="ui-dropdown__value">{unitDisplayName(displayUnit)}</span>
+              </>
+            }
+            value={displayUnit}
+            options={[
+              { value: "mm", label: "MM" },
+              { value: "mil", label: "MIL" },
+              { value: "inch", label: "INCH" },
+            ]}
+            onChange={(value) => onUnitChange(value as DisplayUnit)}
+            ariaLabel={t("toolbar.unitPicker")}
+          />
         ) : null}
 
         <Picker

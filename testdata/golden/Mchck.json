@@ -1,0 +1,138 @@
+{
+  "sampleId": "Mchck",
+  "layerCount": 8,
+  "flatten": {
+    "mchck-B_Cu.pho": {
+      "islandCount": 290,
+      "contourCount": 429,
+      "pointCount": 15023,
+      "bounds": {
+        "minX": 1.525,
+        "minY": -2.375,
+        "maxX": 2.975,
+        "maxY": -1.625
+      }
+    },
+    "mchck-B_Mask.pho": {
+      "islandCount": 98,
+      "contourCount": 98,
+      "pointCount": 1864,
+      "bounds": {
+        "minX": 1.525,
+        "minY": -2.375,
+        "maxX": 2.975,
+        "maxY": -1.625
+      }
+    },
+    "mchck-B_SilkS.pho": {
+      "islandCount": 102,
+      "contourCount": 156,
+      "pointCount": 3924,
+      "bounds": {
+        "minX": 1.525,
+        "minY": -2.375,
+        "maxX": 2.975,
+        "maxY": -1.625
+      }
+    },
+    "mchck-Edge_Cuts.pho": {
+      "islandCount": 8,
+      "contourCount": 8,
+      "pointCount": 16,
+      "bounds": {
+        "minX": 1.53,
+        "minY": -2.37,
+        "maxX": 2.97,
+        "maxY": -1.63
+      }
+    },
+    "mchck-F_Cu.pho": {
+      "islandCount": 414,
+      "contourCount": 522,
+      "pointCount": 15708,
+      "bounds": {
+        "minX": 1.525,
+        "minY": -2.375,
+        "maxX": 2.975,
+        "maxY": -1.625
+      }
+    },
+    "mchck-F_Mask.pho": {
+      "islandCount": 85,
+      "contourCount": 85,
+      "pointCount": 2106,
+      "bounds": {
+        "minX": 1.525,
+        "minY": -2.375,
+        "maxX": 2.975,
+        "maxY": -1.625
+      }
+    },
+    "mchck-F_SilkS.pho": {
+      "islandCount": 198,
+      "contourCount": 262,
+      "pointCount": 6565,
+      "bounds": {
+        "minX": 1.525,
+        "minY": -2.375,
+        "maxX": 2.975,
+        "maxY": -1.625
+      }
+    },
+    "mchck.drl": {
+      "islandCount": 73,
+      "contourCount": 73,
+      "pointCount": 5344,
+      "bounds": {
+        "minX": 40.122,
+        "minY": -59.055,
+        "maxX": 74.168,
+        "maxY": -42.545
+      }
+    }
+  },
+  "plans": [
+    {
+      "kind": "exposure",
+      "layerId": "mchck-F_Cu.pho",
+      "engraveLineCount": 3630,
+      "chainCount": 949,
+      "ringCount": 523,
+      "bounds": {
+        "minX": -0.005,
+        "minY": -0.005,
+        "maxX": 1.445,
+        "maxY": 0.745
+      },
+      "gcodeSha256": "80eec01d797ae50eae713ef44d8847edac463556f4b01d5353933953b34236f1"
+    },
+    {
+      "kind": "drill",
+      "layerId": "mchck.drl",
+      "engraveLineCount": 73,
+      "chainCount": 73,
+      "ringCount": 73,
+      "bounds": {
+        "minX": 38.592,
+        "minY": -56.685,
+        "maxX": 72.638,
+        "maxY": -40.175
+      },
+      "gcodeSha256": "1e7ca844d7358beb30c0ed501742bd7ccd9e0abff91f4005897482a809a1849f"
+    },
+    {
+      "kind": "outline",
+      "layerId": "mchck-Edge_Cuts.pho",
+      "engraveLineCount": 17,
+      "chainCount": 1,
+      "ringCount": 1,
+      "bounds": {
+        "minX": 0,
+        "minY": 0,
+        "maxX": 2.2498,
+        "maxY": 1.55
+      },
+      "gcodeSha256": "39e71479bba6c38849ab1fc2d6e3fd50c07728a1ee42f5da90d5786f1b144c96"
+    }
+  ]
+}

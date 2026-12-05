@@ -8,16 +8,22 @@
     "build:clipper": "wasm-pack build clipper-wasm --target web --release --out-dir pkg",
     "dev": "npm run build:clipper && vite",
     "build": "npm run build:clipper && tsc && vite build",
+    "build:app": "tauri build --bundles app",
+    "build:dmg": "npm run build:app && bash scripts/make-dmg.sh",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test:golden": "npm run build:clipper && tsx scripts/golden-cam.ts",
+    "test:golden:update": "npm run build:clipper && tsx scripts/golden-cam.ts --update"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.7.1",
     "@tauri-apps/plugin-fs": "^2.5.1",
     "@tauri-apps/plugin-opener": "^2",
+    "lucide-react": "^1.88.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
