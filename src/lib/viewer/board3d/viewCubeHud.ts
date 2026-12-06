@@ -20,21 +20,34 @@ type HitData = {
   viewCube: true;
   pose: Pose;
   key: string;
+  /** Restored after hover tint. */
+  baseColor: number;
 };
 
+const FACE_KEYS = new Set(["top", "bottom", "front", "back", "left", "right"]);
+
+function partKind(key: string): "face" | "edge" | "corner" {
+  if (FACE_KEYS.has(key)) {
+    return "face";
+  }
+  return key.split("-").length >= 3 ? "corner" : "edge";
+}
+
 const HUD_CSS = 152;
-/** Room above the cube for the HTML home button. */
-const HUD_MARGIN_TOP = 40;
+const HUD_MARGIN_TOP = 10;
 const HUD_MARGIN_RIGHT = 12;
 const CUBE = 1;
-const EDGE = 0.18;
+/** Slimmer edges so corner beads read as separate hit targets. */
+const EDGE = 0.13;
+const CORNER = 0.22;
 const FACE = CUBE - EDGE * 2;
 const HALF = CUBE / 2;
 
 /** Z-up look-from poses (camera offset direction from target). */
 const POSES: Record<string, Pose> = {
   top: { position: [0, 0, 1], up: [0, 1, 0] },
-  bottom: { position: [0, 0, -1], up: [0, -1, 0] },
+  // Same screen-up as top (+Y). Using -Y here flipped the cube upside-down.
+  bottom: { position: [0, 0, -1], up: [0, 1, 0] },
   front: { position: [0, -1, 0], up: [0, 0, 1] },
   back: { position: [0, 1, 0], up: [0, 0, 1] },
   right: { position: [1, 0, 0], up: [0, 0, 1] },
@@ -61,18 +74,78 @@ const POSES: Record<string, Pose> = {
   "bottom-back-left": { position: [-1, 1, -1], up: [0, 0, 1] },
 };
 
-function makeLabelTexture(text: string): THREE.CanvasTexture {
+type CubePalette = {
+  face: string;
+  faceStroke: string;
+  faceText: string;
+  shell: number;
+  edge: number;
+  corner: number;
+  outline: number;
+};
+
+function parseCssColor(raw: string): { r: number; g: number; b: number } | null {
+  const v = raw.trim();
+  if (v.startsWith("#") && (v.length === 4 || v.length === 7)) {
+    const hex =
+      v.length === 4
+        ? `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`
+        : v;
+    const n = Number.parseInt(hex.slice(1), 16);
+    if (!Number.isFinite(n)) {
+      return null;
+    }
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  const m = v.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  if (m) {
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]) };
+  }
+  return null;
+}
+
+/** Light viewer backgrounds need a brighter cube so it doesn't melt into the bed. */
+function readCubePalette(): CubePalette {
+  const bg =
+    getComputedStyle(document.documentElement).getPropertyValue("--bg-viewer").trim() ||
+    "#050605";
+  const rgb = parseCssColor(bg);
+  const lum = rgb ? (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255 : 0.1;
+  // Light bg: dark corner beads. Dark bg: light corner beads (near-black melts into viewer).
+  if (lum > 0.55) {
+    return {
+      face: "#ffffff",
+      faceStroke: "rgba(15, 23, 42, 0.55)",
+      faceText: "#0f172a",
+      shell: 0xf1f5f9,
+      edge: 0x94a3b8,
+      corner: 0x1e293b,
+      outline: 0x0f172a,
+    };
+  }
+  return {
+    face: "#f3f4f6",
+    faceStroke: "rgba(0,0,0,0.35)",
+    faceText: "#111827",
+    shell: 0xd1d5db,
+    edge: 0x64748b,
+    corner: 0xe2e8f0,
+    outline: 0xf8fafc,
+  };
+}
+
+function makeLabelTexture(text: string, palette: CubePalette): THREE.CanvasTexture {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#e8eaed";
+  ctx.fillStyle = palette.face;
   ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = "rgba(0,0,0,0.14)";
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = palette.faceStroke;
+  ctx.lineWidth = 4;
   ctx.strokeRect(2, 2, size - 4, size - 4);
-  ctx.fillStyle = "#202124";
+  ctx.fillStyle = palette.faceText;
   ctx.font = "700 26px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -119,6 +192,12 @@ export class ViewCubeHud {
   private lastX = 0;
   private lastY = 0;
   private labels: ViewCubeLabels;
+  private palette: CubePalette = readCubePalette();
+  private themeKey = "";
+  private shellMat: THREE.MeshBasicMaterial | null = null;
+  private outlineMat: THREE.LineBasicMaterial | null = null;
+  private edgeMats: THREE.MeshBasicMaterial[] = [];
+  private cornerMats: THREE.MeshBasicMaterial[] = [];
   private onPose: (view: CanonicalView) => void;
   private onDrag: (dx: number, dy: number) => void;
   private onCapture: (active: boolean) => void;
@@ -127,6 +206,7 @@ export class ViewCubeHud {
   private readonly boundDown: (e: PointerEvent) => void;
   private readonly boundUp: (e: PointerEvent) => void;
   private readonly boundLeave: () => void;
+  private readonly themeObserver: MutationObserver;
 
   constructor(
     dom: HTMLElement,
@@ -143,6 +223,8 @@ export class ViewCubeHud {
     this.camera.position.set(0, 0, 4.2);
     this.camera.lookAt(0, 0, 0);
     this.scene.add(this.root);
+    this.themeKey = document.documentElement.dataset.theme ?? "";
+    this.palette = readCubePalette();
     this.buildCube();
 
     this.boundMove = (e) => this.onPointerMove(e);
@@ -153,6 +235,12 @@ export class ViewCubeHud {
     dom.addEventListener("pointerdown", this.boundDown, true);
     window.addEventListener("pointerup", this.boundUp, true);
     dom.addEventListener("pointerleave", this.boundLeave);
+
+    this.themeObserver = new MutationObserver(() => this.syncTheme());
+    this.themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
   }
 
   setLabels(labels: ViewCubeLabels): void {
@@ -251,11 +339,9 @@ export class ViewCubeHud {
       const mat = mesh.material as THREE.MeshBasicMaterial;
       const data = mesh.userData as HitData;
       if (key && data.key === key) {
-        mat.color.setHex(0x5b9bd5);
-      } else if (mat.map) {
-        mat.color.setHex(0xffffff);
+        mat.color.setHex(0x3b82f6);
       } else {
-        mat.color.setHex(data.key.includes("corner") ? 0xaeb4bc : 0xc5cad1);
+        mat.color.setHex(data.baseColor);
       }
     }
   }
@@ -329,31 +415,71 @@ export class ViewCubeHud {
     return obj;
   }
 
-  private addHit(mesh: THREE.Mesh, key: string, pose: Pose): void {
-    mesh.userData = { viewCube: true, pose, key } satisfies HitData;
+  private addHit(mesh: THREE.Mesh, key: string, pose: Pose, baseColor: number): void {
+    mesh.userData = { viewCube: true, pose, key, baseColor } satisfies HitData;
     this.root.add(mesh);
     this.pickables.push(mesh);
   }
 
+  private syncTheme(): void {
+    const key = document.documentElement.dataset.theme ?? "";
+    if (key === this.themeKey) {
+      return;
+    }
+    this.themeKey = key;
+    this.palette = readCubePalette();
+    if (this.shellMat) {
+      this.shellMat.color.setHex(this.palette.shell);
+    }
+    if (this.outlineMat) {
+      this.outlineMat.color.setHex(this.palette.outline);
+    }
+    for (const mat of this.edgeMats) {
+      mat.color.setHex(this.palette.edge);
+    }
+    for (const mat of this.cornerMats) {
+      mat.color.setHex(this.palette.corner);
+    }
+    for (const obj of this.pickables) {
+      const data = obj.userData as HitData;
+      const kind = partKind(data.key);
+      data.baseColor =
+        kind === "face" ? 0xffffff : kind === "corner" ? this.palette.corner : this.palette.edge;
+      if (data.key !== this.hoverKey) {
+        const mat = (obj as THREE.Mesh).material as THREE.MeshBasicMaterial;
+        if (mat?.isMeshBasicMaterial) {
+          mat.color.setHex(data.baseColor);
+        }
+      }
+    }
+    this.rebuildFaces();
+  }
+
   private buildCube(): void {
-    const shellMat = this.track(solidMat(0xd0d4d8));
+    this.shellMat = this.track(solidMat(this.palette.shell));
     const shell = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(CUBE * 0.96, CUBE * 0.96, CUBE * 0.96)),
-      shellMat,
+      this.shellMat,
     );
     this.root.add(shell);
 
-    const lineMat = this.track(new THREE.LineBasicMaterial({ color: 0x6b7280, toneMapped: false }));
+    this.outlineMat = this.track(
+      new THREE.LineBasicMaterial({ color: this.palette.outline, toneMapped: false }),
+    );
     const outline = new THREE.LineSegments(
       this.track(new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE, CUBE, CUBE))),
-      lineMat,
+      this.outlineMat,
     );
     this.root.add(outline);
 
     this.rebuildFaces();
 
     const e = HALF;
-    const edgeMat = () => this.track(solidMat(0xc5cad1));
+    const edgeMat = () => {
+      const mat = this.track(solidMat(this.palette.edge));
+      this.edgeMats.push(mat);
+      return mat;
+    };
     const edgeX = this.track(new THREE.BoxGeometry(FACE, EDGE, EDGE));
     const edgeZ = this.track(new THREE.BoxGeometry(EDGE, EDGE, FACE));
     const edgeY = this.track(new THREE.BoxGeometry(EDGE, FACE, EDGE));
@@ -362,7 +488,7 @@ export class ViewCubeHud {
     const put = (geo: THREE.BufferGeometry, key: string, pos: [number, number, number]) => {
       const m = new THREE.Mesh(geo, edgeMat());
       m.position.set(...pos);
-      this.addHit(m, key, POSES[key]);
+      this.addHit(m, key, POSES[key], this.palette.edge);
     };
 
     put(edgeX, "top-front", [0, e, e]);
@@ -378,11 +504,13 @@ export class ViewCubeHud {
     put(edgeY, "back-right", [e, 0, -e]);
     put(edgeY, "back-left", [-e, 0, -e]);
 
-    const cGeo = this.track(new THREE.BoxGeometry(EDGE, EDGE, EDGE));
+    const cGeo = this.track(new THREE.BoxGeometry(CORNER, CORNER, CORNER));
     const corner = (key: string, pos: [number, number, number]) => {
-      const m = new THREE.Mesh(cGeo, this.track(solidMat(0xaeb4bc)));
+      const mat = this.track(solidMat(this.palette.corner));
+      this.cornerMats.push(mat);
+      const m = new THREE.Mesh(cGeo, mat);
       m.position.set(...pos);
-      this.addHit(m, key, POSES[key]);
+      this.addHit(m, key, POSES[key], this.palette.corner);
     };
     corner("top-front-right", [e, e, e]);
     corner("top-front-left", [-e, e, e]);
@@ -422,12 +550,13 @@ export class ViewCubeHud {
       { key: "back", label: L.back, pos: [0, 0, -HALF], rot: [0, Math.PI, 0] },
       { key: "right", label: L.right, pos: [HALF, 0, 0], rot: [0, Math.PI / 2, 0] },
       { key: "left", label: L.left, pos: [-HALF, 0, 0], rot: [0, -Math.PI / 2, 0] },
-      { key: "top", label: L.top, pos: [0, HALF, 0], rot: [-Math.PI / 2, 0, Math.PI] },
-      { key: "bottom", label: L.bottom, pos: [0, -HALF, 0], rot: [Math.PI / 2, 0, Math.PI] },
+      // No extra π twist — that made TOP/BOTTOM read upside-down + mirrored when viewed head-on.
+      { key: "top", label: L.top, pos: [0, HALF, 0], rot: [-Math.PI / 2, 0, 0] },
+      { key: "bottom", label: L.bottom, pos: [0, -HALF, 0], rot: [Math.PI / 2, 0, 0] },
     ];
 
     for (const f of faces) {
-      const tex = makeLabelTexture(f.label);
+      const tex = makeLabelTexture(f.label, this.palette);
       this.textures.push(tex);
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(FACE, FACE),
@@ -435,11 +564,12 @@ export class ViewCubeHud {
       );
       mesh.position.set(...f.pos);
       mesh.rotation.set(...f.rot);
-      this.addHit(mesh, f.key, POSES[f.key]);
+      this.addHit(mesh, f.key, POSES[f.key], 0xffffff);
     }
   }
 
   dispose(): void {
+    this.themeObserver.disconnect();
     this.dom.removeEventListener("pointermove", this.boundMove, true);
     this.dom.removeEventListener("pointerdown", this.boundDown, true);
     window.removeEventListener("pointerup", this.boundUp, true);
@@ -452,5 +582,7 @@ export class ViewCubeHud {
       tex.dispose();
     }
     this.pickables.length = 0;
+    this.edgeMats.length = 0;
+    this.cornerMats.length = 0;
   }
 }

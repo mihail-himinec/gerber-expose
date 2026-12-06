@@ -2,10 +2,13 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import type { EngraveChain } from "../../cam/serpentine";
+import type { SourceUnits } from "../../gerber/sourceUnits";
 import type { BoardScene } from "../boardScene";
 import { createBoardMeshGroup, disposeObject3D } from "./createBoardMesh";
 import { createCamLinesRig, type CamLinesRig } from "./createCamLines";
 import { createMachineRig, type MachineRig } from "./createMachineRig";
+import { createSceneScale, type SceneScale } from "./layerHeights";
+import { viewBoxToPlotAabb } from "./plotBounds";
 import { ViewCubeHud, type ViewCubeLabels } from "./viewCubeHud";
 
 export type BoardScene3DOptions = {
@@ -14,6 +17,7 @@ export type BoardScene3DOptions = {
   workArea: [number, number, number, number] | null;
   flipHorizontal: boolean;
   viewModeBottom: boolean;
+  sourceUnits?: SourceUnits;
   viewCubeLabels?: ViewCubeLabels;
 };
 
@@ -44,16 +48,26 @@ export class BoardScene3D {
   private boardGroup: THREE.Group | null = null;
   private readonly machine: MachineRig;
   private readonly cam: CamLinesRig;
+  private scale: SceneScale;
+  private lastBoardScene: BoardScene | null = null;
   private raf = 0;
   private running = false;
   private disposed = false;
   private lastW = 0;
   private lastH = 0;
   private viewAnim: ViewAnim | null = null;
+  private flipHorizontal = false;
+  private viewModeBottom = false;
+  /** +1 / -1 — same XOR as 2D bottom/flip (physical board flip about Y). */
+  private boardMirror = 1;
+  private mirrorCenterX = 0;
+  /** Stable board centre X in plot space (from viewBox AABB). */
+  private boardPlotCenterX = 0;
   private readonly viewCube: ViewCubeHud;
   private readonly _tmpUp = new THREE.Vector3();
   private readonly _viewDir = new THREE.Vector3();
   private readonly _viewUp = new THREE.Vector3();
+  private readonly _boardCenter = new THREE.Vector3();
 
   constructor(opts: BoardScene3DOptions) {
     this.renderer = new THREE.WebGLRenderer({
@@ -97,20 +111,22 @@ export class BoardScene3D {
       event.preventDefault();
     });
 
+    this.scale = createSceneScale(opts.sourceUnits ?? "mm");
+
     const ambient = new THREE.AmbientLight(0xffffff, 0.55);
     const key = new THREE.DirectionalLight(0xffffff, 0.85);
-    key.position.set(80, -40, 120);
+    key.position.set(this.scale.mm(80), -this.scale.mm(40), this.scale.mm(120));
     const fill = new THREE.DirectionalLight(0xaaccff, 0.25);
-    fill.position.set(-60, 40, 40);
+    fill.position.set(-this.scale.mm(60), this.scale.mm(40), this.scale.mm(40));
     this.scene.add(ambient, key, fill, this.root);
 
     this.grid = new THREE.GridHelper(200, 20, 0x444444, 0x2a2a2a);
     this.grid.rotation.x = Math.PI / 2;
-    this.grid.position.z = -0.7;
+    this.grid.position.z = -this.scale.deckHeight - this.scale.mm(0.2);
     this.root.add(this.grid);
 
-    this.machine = createMachineRig(opts.workArea);
-    this.cam = createCamLinesRig();
+    this.machine = createMachineRig(opts.workArea, this.scale);
+    this.cam = createCamLinesRig(this.scale);
     this.root.add(this.machine.group, this.cam.group);
 
     const labels = opts.viewCubeLabels ?? {
@@ -131,8 +147,10 @@ export class BoardScene3D {
       },
     );
 
+    this.flipHorizontal = opts.flipHorizontal;
+    this.viewModeBottom = opts.viewModeBottom;
     this.setBoardScene(opts.boardScene);
-    this.setFlip(opts.flipHorizontal, opts.viewModeBottom);
+    this.applyBoardMirror();
     this.fit();
   }
 
@@ -154,7 +172,20 @@ export class BoardScene3D {
     }
   }
 
+  setSourceUnits(units: SourceUnits): void {
+    if (units === this.scale.units) {
+      return;
+    }
+    this.scale = createSceneScale(units, this.scale.boardSpan);
+    this.machine.setScale(this.scale);
+    this.cam.setScale(this.scale);
+    if (this.lastBoardScene) {
+      this.setBoardScene(this.lastBoardScene);
+    }
+  }
+
   setBoardScene(boardScene: BoardScene | null): void {
+    this.lastBoardScene = boardScene;
     if (this.boardGroup) {
       this.root.remove(this.boardGroup);
       disposeObject3D(this.boardGroup);
@@ -164,17 +195,37 @@ export class BoardScene3D {
       this.machine.setBoardBounds(null);
       return;
     }
-    this.boardGroup = createBoardMeshGroup(boardScene);
+    // Drive bottom-mirror from the scene itself — don't wait on a later setFlip
+    // effect (that race left the bottom side unmirrored after rebuild).
+    this.viewModeBottom = boardScene.viewMode === "bottom";
+
+    // viewBox is SVG Y-down; copper islands are plot Y-up — convert before placing.
+    const plotAabb = viewBoxToPlotAabb(boardScene.viewBox);
+    this.boardPlotCenterX = (plotAabb[0] + plotAabb[2]) / 2;
+    const span = Math.max(plotAabb[2] - plotAabb[0], plotAabb[3] - plotAabb[1]);
+    // Size FR4 + laser head from this board before meshing.
+    this.scale = createSceneScale(this.scale.units, span);
+    this.machine.setScale(this.scale);
+    this.cam.setScale(this.scale);
+    this.grid.position.z = -this.scale.deckHeight - this.scale.mm(0.2);
+
+    this.boardGroup = createBoardMeshGroup(boardScene, this.scale);
     this.root.add(this.boardGroup);
-    // viewBox is [minX, minY, width, height] in plot Y-up — machine bed wants AABB.
-    const [vbX, vbY, vbW, vbH] = boardScene.viewBox;
-    this.machine.setBoardBounds([vbX, vbY, vbX + vbW, vbY + vbH]);
+    this.machine.setBoardBounds(plotAabb);
+    // Mirror bottom artwork in place (same as 2D flip-over).
+    this.applyBoardMirror();
+  }
+
+  /** New project / viewBox only — not on top↔bottom. */
+  clearStickyMachineBed(): void {
+    this.machine.clearStickyBed();
   }
 
   setWorkArea(area: [number, number, number, number] | null): void {
     // Work-area overlay arrives in display XY (`y = -yPlot`), same as camChains.
     // Convert to plot Y-up and pin the bed to work-zero + size (sticky inside the rig).
     if (!area) {
+      // Keep last sticky bed — null overlay on side/CAM flicker must not resize the table.
       this.machine.setMachineBed(null);
       return;
     }
@@ -208,34 +259,53 @@ export class BoardScene3D {
       return;
     }
     this.machine.head.visible = true;
-    this.machine.setHeadXY(x, y);
+    // CAM paths live in mirrored board space; head rides on the unmirrored machine.
+    this.machine.setHeadXY(this.toMachineX(x), y);
   }
 
   headAtProgress(traveledMm: number): [number, number] | null {
     return this.cam.headAtProgress(traveledMm);
   }
 
-  setFlip(flipHorizontal: boolean, _viewModeBottom: boolean): void {
-    // Top/bottom only swaps which layers are meshed — do NOT yaw the scene.
-    // (Previously bottom added a 180° root spin and the orbit looked like it jumped.)
-    // Horizontal flip stays a user opt-in, mirrored about the board center in X.
-    this.root.rotation.z = 0;
-    const mirror = flipHorizontal ? -1 : 1;
-    if (this.root.scale.x === mirror) {
-      return;
+  /**
+   * Bottom side = flip the board in place about its centre X (like turning it
+   * bottom-up on the table) — same XOR as 2D. Camera and machine bed stay put
+   * so it does not feel like the whole table turns.
+   */
+  setFlip(flipHorizontal: boolean, viewModeBottom: boolean): void {
+    this.flipHorizontal = flipHorizontal;
+    this.viewModeBottom = viewModeBottom;
+    this.applyBoardMirror();
+  }
+
+  private desiredBoardMirror(): 1 | -1 {
+    return this.flipHorizontal !== this.viewModeBottom ? -1 : 1;
+  }
+
+  private toMachineX(plotX: number): number {
+    if (this.boardMirror === 1) {
+      return plotX;
     }
-    const center = new THREE.Vector3();
+    return 2 * this.mirrorCenterX - plotX;
+  }
+
+  private applyBoardMirror(): void {
+    const mirror = this.desiredBoardMirror();
+    const centerX = this.boardPlotCenterX;
+    this.boardMirror = mirror;
+    this.mirrorCenterX = centerX;
+    // scale.x = -1 about centre: worldX = 2*c - localX
+    const posX = centerX - mirror * centerX;
     if (this.boardGroup) {
-      new THREE.Box3().setFromObject(this.boardGroup).getCenter(center);
-    } else {
-      center.copy(this.controls.target);
+      this.boardGroup.scale.x = mirror;
+      this.boardGroup.position.x = posX;
+      this.boardGroup.position.y = 0;
+      this.boardGroup.position.z = 0;
     }
-    this.root.scale.x = mirror;
-    this.root.position.x = center.x - mirror * center.x;
-    // Keep the camera on the same side of the board features.
-    this.camera.position.x = 2 * center.x - this.camera.position.x;
-    this.controls.target.x = 2 * center.x - this.controls.target.x;
-    this.controls.update();
+    this.cam.group.scale.x = mirror;
+    this.cam.group.position.x = posX;
+    this.cam.group.position.y = 0;
+    this.cam.group.position.z = 0;
   }
 
   /** Fit camera to the board (not the full machine table). */

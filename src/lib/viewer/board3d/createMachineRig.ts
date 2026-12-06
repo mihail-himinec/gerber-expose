@@ -1,8 +1,6 @@
 import * as THREE from "three";
 
-import { HEAD_CLEARANCE_Z } from "./layerHeights";
-
-const DECK_H = 0.6;
+import type { SceneScale } from "./layerHeights";
 
 export type MachineBedSpec = {
   /** Work zero (machine 0,0) in plot Y-up coordinates. */
@@ -16,9 +14,12 @@ export type MachineRig = {
   group: THREE.Group;
   head: THREE.Group;
   setHeadXY: (x: number, y: number) => void;
+  setScale: (scale: SceneScale) => void;
   /** Stable machine table from work-zero + size (ignores CAM chain bounds). */
   setMachineBed: (bed: MachineBedSpec | null) => void;
   setBoardBounds: (bounds: [number, number, number, number] | null) => void;
+  /** Drop sticky bed — only for a new project / viewBox, not side toggles. */
+  clearStickyBed: () => void;
   dispose: () => void;
 };
 
@@ -106,8 +107,11 @@ function sameBounds(
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
 }
 
-/** Ghost work table + laser head. */
-export function createMachineRig(_initialArea: [number, number, number, number] | null): MachineRig {
+/** Ghost work table + laser head. All part sizes are mm, converted via SceneScale. */
+export function createMachineRig(
+  _initialArea: [number, number, number, number] | null,
+  initialScale: SceneScale,
+): MachineRig {
   const group = new THREE.Group();
   group.name = "machine";
 
@@ -133,7 +137,11 @@ export function createMachineRig(_initialArea: [number, number, number, number] 
     depthWrite: false,
   });
 
-  const deck = box(1, 1, DECK_H, deckMat, 0, 0, -DECK_H / 2);
+  let scale = initialScale;
+  let deckH = scale.deckHeight;
+
+  // Unit XY deck; layout() scales X/Y to the work area. Z = deck thickness in plot units.
+  const deck = box(1, 1, 1, deckMat, 0, 0, -0.5);
   deck.name = "bed";
   group.add(deck);
 
@@ -141,51 +149,79 @@ export function createMachineRig(_initialArea: [number, number, number, number] 
   head.name = "head";
   group.add(head);
 
-  const carriage = box(2.8, 2.4, 2.0, headMat, 0, 0, HEAD_CLEARANCE_Z + 0.15);
-  carriage.name = "carriage";
-  head.add(carriage);
+  const headParts = new THREE.Group();
+  headParts.name = "headParts";
+  head.add(headParts);
 
-  const module = box(1.8, 1.8, 3.2, bracketMat, 0, 0, HEAD_CLEARANCE_Z - 2.0);
-  module.name = "laserModule";
-  head.add(module);
+  function addZCyl(
+    rTop: number,
+    rBot: number,
+    height: number,
+    zCenter: number,
+    mat: THREE.Material,
+    name: string,
+    segments = 14,
+  ): THREE.Mesh {
+    // CylinderGeometry is Y-up; rotate to Z (pointing along board normal).
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, height, segments), mat);
+    mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(0, 0, zCenter);
+    mesh.name = name;
+    strokeMesh(mesh, 28);
+    headParts.add(mesh);
+    return mesh;
+  }
 
-  const heatsink = box(2.2, 0.35, 2.4, detailMat, 0, 1.1, HEAD_CLEARANCE_Z - 2.0);
-  heatsink.name = "heatsink";
-  head.add(heatsink);
+  function rebuildHeadParts() {
+    while (headParts.children.length > 0) {
+      const child = headParts.children[0];
+      headParts.remove(child);
+      const mesh = child as THREE.Mesh | THREE.Line;
+      if ("geometry" in mesh && mesh.geometry) {
+        mesh.geometry.dispose();
+      }
+    }
 
-  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 0.55, 10), headMat);
-  nozzle.rotation.x = Math.PI / 2;
-  nozzle.position.set(0, 0, HEAD_CLEARANCE_Z - 3.7);
-  nozzle.name = "nozzle";
-  strokeMesh(nozzle, 30);
-  head.add(nozzle);
+    // Slim stylus / pointer above the board — tip at headClearance, shaft up.
+    const tipZ = scale.headClearance;
+    const shaftLen = Math.max(scale.headSize * 1.35, scale.mm(18));
+    const tipLen = shaftLen * 0.22;
+    const gripLen = shaftLen * 0.16;
+    const shaftR = Math.max(scale.headSize * 0.045, scale.mm(0.7));
+    const tipR = shaftR * 0.35;
+    const gripR = shaftR * 1.55;
 
-  const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 10), lensMat);
-  lens.rotation.x = Math.PI / 2;
-  lens.position.set(0, 0, HEAD_CLEARANCE_Z - 4.0);
-  lens.name = "lens";
-  strokeMesh(lens, 30);
-  head.add(lens);
+    const tipCenter = tipZ + tipLen * 0.5;
+    const shaftCenter = tipZ + tipLen + (shaftLen - tipLen - gripLen) * 0.5;
+    const gripCenter = tipZ + shaftLen - gripLen * 0.5;
 
-  const beamTop = HEAD_CLEARANCE_Z - 4.05;
-  const beamBottom = 0.04;
-  const beamGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(0, 0, beamTop),
-    new THREE.Vector3(0, 0, beamBottom),
-  ]);
-  const beam = new THREE.Line(
-    beamGeo,
-    new THREE.LineBasicMaterial({
-      color: accentHex,
-      transparent: true,
-      opacity: 0.95,
-      depthTest: false,
-      depthWrite: false,
-    }),
-  );
-  beam.name = "beam";
-  beam.renderOrder = 6;
-  head.add(beam);
+    // After Rx(π/2), radiusBottom sits at lower Z (toward the board) — keep the tip skinny there.
+    addZCyl(shaftR * 0.85, tipR, tipLen, tipCenter, lensMat, "pointerTip", 12);
+    addZCyl(shaftR, shaftR, shaftLen - tipLen - gripLen, shaftCenter, headMat, "pointerShaft", 12);
+    addZCyl(gripR, gripR * 0.92, gripLen, gripCenter, bracketMat, "pointerGrip", 12);
+    // Small cap on top of the grip.
+    addZCyl(gripR * 0.7, gripR * 0.7, gripLen * 0.35, gripCenter + gripLen * 0.45, detailMat, "pointerCap", 10);
+
+    const beamGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, tipZ),
+      new THREE.Vector3(0, 0, scale.mm(0.35)),
+    ]);
+    const beam = new THREE.Line(
+      beamGeo,
+      new THREE.LineBasicMaterial({
+        color: accentHex,
+        transparent: true,
+        opacity: 0.95,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    beam.name = "beam";
+    beam.renderOrder = 6;
+    headParts.add(beam);
+  }
+
+  rebuildHeadParts();
 
   let machineBed: MachineBedSpec | null = null;
   /** Keep last machine bed so layer/CAM flicker does not snap table to the board. */
@@ -200,7 +236,8 @@ export function createMachineRig(_initialArea: [number, number, number, number] 
     padRatio = 0.1,
   ): [number, number, number, number] {
     const [minX, minY, maxX, maxY] = bounds;
-    const pad = Math.max(8, Math.max(maxX - minX, maxY - minY) * padRatio);
+    const span = Math.max(maxX - minX, maxY - minY);
+    const pad = Math.max(span * padRatio, scale.mm(5));
     return [minX - pad, minY - pad, maxX + pad, maxY + pad];
   }
 
@@ -220,22 +257,25 @@ export function createMachineRig(_initialArea: [number, number, number, number] 
     } else if (boardBounds) {
       [bMinX, bMinY, bMaxX, bMaxY] = withPad(boardBounds, 0.16);
     } else {
+      const fallback = scale.mm(100);
       bMinX = 0;
       bMinY = 0;
-      bMaxX = 100;
-      bMaxY = 100;
+      bMaxX = fallback;
+      bMaxY = fallback;
     }
 
-    const bw = Math.max(1, bMaxX - bMinX);
-    const bh = Math.max(1, bMaxY - bMinY);
+    const bw = Math.max(scale.mm(1), bMaxX - bMinX);
+    const bh = Math.max(scale.mm(1), bMaxY - bMinY);
     const bcx = (bMinX + bMaxX) / 2;
     const bcy = (bMinY + bMaxY) / 2;
 
-    deck.scale.set(bw, bh, 1);
-    deck.position.set(bcx, bcy, -DECK_H / 2);
+    deckH = scale.deckHeight;
+    deck.scale.set(bw, bh, deckH);
+    deck.position.set(bcx, bcy, -deckH / 2);
 
     if (!headPinned) {
       if (boardBounds) {
+        // boardBounds is AABB [minX,minY,maxX,maxY] — park over board centre.
         headX = (boardBounds[0] + boardBounds[2]) / 2;
         headY = (boardBounds[1] + boardBounds[3]) / 2;
       } else {
@@ -243,8 +283,7 @@ export function createMachineRig(_initialArea: [number, number, number, number] 
         headY = bcy;
       }
     }
-    head.position.x = headX;
-    head.position.y = headY;
+    head.position.set(headX, headY, 0);
   }
 
   layout();
@@ -256,8 +295,20 @@ export function createMachineRig(_initialArea: [number, number, number, number] 
       headPinned = true;
       headX = x;
       headY = y;
-      head.position.x = x;
-      head.position.y = y;
+      head.position.set(x, y, 0);
+    },
+    setScale(next) {
+      const same =
+        next.units === scale.units &&
+        next.headSize === scale.headSize &&
+        next.headClearance === scale.headClearance &&
+        next.deckHeight === scale.deckHeight;
+      if (same) {
+        return;
+      }
+      scale = next;
+      rebuildHeadParts();
+      layout();
     },
     setMachineBed(bed) {
       if (sameBed(machineBed, bed)) {
@@ -267,18 +318,21 @@ export function createMachineRig(_initialArea: [number, number, number, number] 
       if (bed) {
         stickyMachineBed = bed;
       }
+      // null = keep sticky so CAM/side flicker does not shrink the table to the board.
       layout();
     },
     setBoardBounds(bounds) {
       if (sameBounds(boardBounds, bounds)) {
         return;
       }
-      // New board viewBox → drop sticky machine bed from the previous project.
-      if (boardBounds && bounds) {
-        stickyMachineBed = null;
-        machineBed = null;
-      }
+      // Side/layer rebuilds share the same viewBox — never drop the machine bed here.
       boardBounds = bounds;
+      layout();
+    },
+    clearStickyBed() {
+      stickyMachineBed = null;
+      machineBed = null;
+      headPinned = false;
       layout();
     },
     dispose() {

@@ -544,8 +544,6 @@ export const ru = {
     sceneMode: "Режим сцены",
     scene2d: "2D",
     scene3d: "3D",
-    viewCube: "Кубик вида",
-    viewHome: "Домой",
     viewTop: "Верх",
     viewBottom: "Низ",
     viewFront: "Перед",

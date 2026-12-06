@@ -531,8 +531,6 @@ export interface Messages {
     sceneMode: string;
     scene2d: string;
     scene3d: string;
-    viewCube: string;
-    viewHome: string;
     viewTop: string;
     viewBottom: string;
     viewFront: string;

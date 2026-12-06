@@ -6,13 +6,14 @@ import {
   pointAtDistance,
   type EngravePathIndex,
 } from "../camEngravePath";
-import { CAM_BURN_Z, CAM_PATH_Z } from "./layerHeights";
+import type { SceneScale } from "./layerHeights";
 
 const PATH_COLOR = 0xff6b7d;
 const BURN_COLOR = 0xff2040;
 
 export type CamLinesRig = {
   group: THREE.Group;
+  setScale: (scale: SceneScale) => void;
   setChains: (chains: EngraveChain[], visible: boolean) => void;
   setBurnProgress: (traveledMm: number) => void;
   headAtProgress: (traveledMm: number) => [number, number] | null;
@@ -90,7 +91,7 @@ function setLinePositions(line: THREE.Line, positions: Float32Array): void {
   geometry.computeBoundingSphere();
 }
 
-export function createCamLinesRig(): CamLinesRig {
+export function createCamLinesRig(initialScale: SceneScale): CamLinesRig {
   const group = new THREE.Group();
   group.name = "cam-preview-layer";
   group.renderOrder = 10;
@@ -111,31 +112,44 @@ export function createCamLinesRig(): CamLinesRig {
   burnLine.visible = false;
   group.add(burnLine);
 
+  let scale = initialScale;
   let pathIndex: EngravePathIndex = { totalLength: 0, segments: [] };
   let lastBurnMm = -1;
+  let lastChains: EngraveChain[] = [];
+  let lastVisible = false;
+
+  function rebuildPath() {
+    const plotChains = displayChainsToPlot(lastChains);
+    pathIndex = buildEngravePathIndex(plotChains);
+    lastBurnMm = -1;
+    if (!lastVisible || plotChains.length === 0) {
+      pathLine.visible = false;
+      burnLine.visible = false;
+      group.visible = false;
+      return;
+    }
+    const positions = chainsToPositions(plotChains, scale.camPathZ);
+    if (positions.length < 6) {
+      pathLine.visible = false;
+      group.visible = false;
+      return;
+    }
+    setLinePositions(pathLine, positions);
+    pathLine.visible = true;
+    group.visible = true;
+    burnLine.visible = false;
+  }
 
   return {
     group,
+    setScale(next) {
+      scale = next;
+      rebuildPath();
+    },
     setChains(chains, visible) {
-      const plotChains = displayChainsToPlot(chains);
-      pathIndex = buildEngravePathIndex(plotChains);
-      lastBurnMm = -1;
-      if (!visible || plotChains.length === 0) {
-        pathLine.visible = false;
-        burnLine.visible = false;
-        group.visible = false;
-        return;
-      }
-      const positions = chainsToPositions(plotChains, CAM_PATH_Z);
-      if (positions.length < 6) {
-        pathLine.visible = false;
-        group.visible = false;
-        return;
-      }
-      setLinePositions(pathLine, positions);
-      pathLine.visible = true;
-      group.visible = true;
-      burnLine.visible = false;
+      lastChains = chains;
+      lastVisible = visible;
+      rebuildPath();
     },
     setBurnProgress(traveledMm) {
       const clamped = Math.max(0, traveledMm);
@@ -143,7 +157,7 @@ export function createCamLinesRig(): CamLinesRig {
         return;
       }
       lastBurnMm = clamped;
-      const positions = burnPositions(pathIndex, clamped, CAM_BURN_Z);
+      const positions = burnPositions(pathIndex, clamped, scale.camBurnZ);
       if (positions.length < 6) {
         burnLine.visible = false;
         return;

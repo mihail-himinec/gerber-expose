@@ -36,6 +36,7 @@ export function ViewerToolsIsland({
           </button>
         ))}
       </div>
+      <span className="viewer-island__sep" aria-hidden />
       <button
         type="button"
         className="viewer-island__icon-btn"

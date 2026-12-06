@@ -36,6 +36,7 @@ export function BoardViewer3D(props: BoardViewerProps) {
       workArea: propsRef.current.workAreaSource,
       flipHorizontal: propsRef.current.flipHorizontal,
       viewModeBottom: propsRef.current.viewMode === "bottom",
+      sourceUnits: propsRef.current.sourceUnits,
       viewCubeLabels: {
         top: t("viewer.viewTop"),
         bottom: t("viewer.viewBottom"),
@@ -76,10 +77,6 @@ export function BoardViewer3D(props: BoardViewerProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const onHome = useCallback(() => {
-    sceneRef.current?.setCanonicalView({ kind: "home" });
-  }, []);
-
   const onLabels = useCallback((labels: ViewCubeLabels) => {
     sceneRef.current?.setViewCubeLabels(labels);
   }, []);
@@ -98,9 +95,10 @@ export function BoardViewer3D(props: BoardViewerProps) {
     scene.setBoardScene(p.boardScene);
     const prev = viewBoxKeyRef.current;
     viewBoxKeyRef.current = viewBoxKey;
-    // Fit only for a new board (viewBox changed), not visibility/opacity tweaks.
+    // Fit + drop sticky table only for a new board, not top↔bottom / layer tweaks.
     if (viewBoxKey && viewBoxKey !== prev) {
       lastWorkAreaRef.current = null;
+      scene.clearStickyMachineBed();
       scene.fit();
     }
   }, [p.boardScene, viewBoxKey]);
@@ -113,9 +111,13 @@ export function BoardViewer3D(props: BoardViewerProps) {
   }, [p.workAreaSource]);
 
   useEffect(() => {
-    // Side (top/bottom) must not change the 3D orbit — only the flip button mirrors.
-    sceneRef.current?.setFlip(p.flipHorizontal, false);
-  }, [p.flipHorizontal]);
+    sceneRef.current?.setSourceUnits(p.sourceUnits);
+  }, [p.sourceUnits]);
+
+  useEffect(() => {
+    // Bottom = in-place board flip (X-mirror about centre), not “see-through” layers.
+    sceneRef.current?.setFlip(p.flipHorizontal, p.viewMode === "bottom");
+  }, [p.flipHorizontal, p.viewMode]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -276,7 +278,7 @@ export function BoardViewer3D(props: BoardViewerProps) {
     <section className="viewer-shell viewer-shell--3d">
       <div ref={shellRef} className="viewer-stage viewer-stage--3d">
         <canvas ref={canvasRef} className="viewer-stage-webgl" />
-        <ViewerViewCube onHome={onHome} onLabels={onLabels} />
+        <ViewerViewCube onLabels={onLabels} />
       </div>
     </section>
   );

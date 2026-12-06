@@ -544,8 +544,6 @@ export const en: Messages = {
     sceneMode: "Scene mode",
     scene2d: "2D",
     scene3d: "3D",
-    viewCube: "View cube",
-    viewHome: "Home view",
     viewTop: "Top",
     viewBottom: "Bottom",
     viewFront: "Front",
