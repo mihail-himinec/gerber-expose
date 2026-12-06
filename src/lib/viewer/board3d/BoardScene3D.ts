@@ -67,7 +67,6 @@ export class BoardScene3D {
   private readonly _tmpUp = new THREE.Vector3();
   private readonly _viewDir = new THREE.Vector3();
   private readonly _viewUp = new THREE.Vector3();
-  private readonly _boardCenter = new THREE.Vector3();
 
   constructor(opts: BoardScene3DOptions) {
     this.renderer = new THREE.WebGLRenderer({

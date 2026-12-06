@@ -46,20 +46,9 @@ function pointInRing(point: Point, ring: Point[]): boolean {
   return inside;
 }
 
-/** True hole/nest only when the child is clearly inside — not a shared vertex touch. */
+/** Nest probe — centroid is stabler than the first vertex on silk stroke rings. */
 function ringContainedIn(inner: Point[], outer: Point[]): boolean {
-  if (!pointInRing(ringCentroid(inner), outer)) {
-    return false;
-  }
-  const n = inner.length;
-  const samples = Math.min(8, n);
-  let inside = 0;
-  for (let i = 0; i < samples; i += 1) {
-    if (pointInRing(inner[Math.floor((i * n) / samples)], outer)) {
-      inside += 1;
-    }
-  }
-  return inside >= Math.ceil(samples * 0.75);
+  return pointInRing(ringCentroid(inner), outer);
 }
 
 /**
@@ -126,8 +115,8 @@ function nestContours(contours: Point[][]): Array<{ outer: Point[]; holes: Point
       if (nodes[j].absArea < MIN_AREA) {
         continue;
       }
-      // Child must be meaningfully smaller — equal-size neighbors are not holes.
-      if (nodes[j].absArea < nodes[i].absArea * 1.02) {
+      // Thin silk frames: outer/inner areas are almost equal — only require larger.
+      if (nodes[j].absArea <= nodes[i].absArea) {
         continue;
       }
       if (ringContainedIn(nodes[i].points, nodes[j].points) && nodes[j].absArea < parentArea) {
