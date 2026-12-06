@@ -5,6 +5,7 @@ export const THEME_FAMILY_IDS = [
   "slate",
   "ocean",
   "amber",
+  "sand",
   "nord",
   "rose",
   "graphite",
@@ -61,6 +62,14 @@ export const THEME_FAMILIES: readonly ThemeFamilyMeta[] = [
     swatches: {
       dark: ["#12100e", "#1c1814", "#f59e0b", "#fb7185"],
       light: ["#f7f1e8", "#fffdf8", "#d97706", "#e11d48"],
+    },
+  },
+  {
+    id: "sand",
+    labelKey: "sand",
+    swatches: {
+      dark: ["#1a1714", "#24201c", "#d4a574", "#e8a0a8"],
+      light: ["#f6f1ea", "#fcf9f4", "#c4a484", "#d4848c"],
     },
   },
   {

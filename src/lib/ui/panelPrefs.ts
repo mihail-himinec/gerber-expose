@@ -5,6 +5,9 @@ const STORAGE_KEY = "gerber-expose.panel-prefs";
 /** Workspace modes around a shared board viewer (replaces prepare/machine tabs). */
 export type WorkspaceMode = "board" | "path" | "run";
 
+/** Board stage render path: Canvas2D stack vs Three.js scene. */
+export type ViewerSceneMode = "2d" | "3d";
+
 export type PanelPrefs = {
   layersOpen: boolean;
   camToolOpen: boolean;
@@ -13,6 +16,7 @@ export type PanelPrefs = {
   rightPanelCollapsed: boolean;
   terminalCollapsed: boolean;
   workspaceMode: WorkspaceMode;
+  viewerSceneMode: ViewerSceneMode;
 };
 
 const DEFAULTS: PanelPrefs = {
@@ -23,6 +27,7 @@ const DEFAULTS: PanelPrefs = {
   rightPanelCollapsed: false,
   terminalCollapsed: true,
   workspaceMode: "path",
+  viewerSceneMode: "2d",
 };
 
 function coerceWorkspaceMode(value: unknown): WorkspaceMode {
@@ -37,6 +42,10 @@ function coerceWorkspaceMode(value: unknown): WorkspaceMode {
     return "path";
   }
   return DEFAULTS.workspaceMode;
+}
+
+function coerceViewerSceneMode(value: unknown): ViewerSceneMode {
+  return value === "3d" || value === "2d" ? value : DEFAULTS.viewerSceneMode;
 }
 
 let prefs: PanelPrefs = readStored();
@@ -70,6 +79,7 @@ function readStored(): PanelPrefs {
           ? parsed.terminalCollapsed
           : DEFAULTS.terminalCollapsed,
       workspaceMode: coerceWorkspaceMode(parsed.workspaceMode ?? parsed.appTab),
+      viewerSceneMode: coerceViewerSceneMode(parsed.viewerSceneMode),
     };
   } catch {
     return { ...DEFAULTS };

@@ -23,12 +23,14 @@
     "lucide-react": "^1.88.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "three": "^0.187.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.6.0",
     "tsx": "^4.22.4",
     "typescript": "~5.8.3",

@@ -1,15 +1,17 @@
 import { useEffect } from "react";
 
+import { usePanelPref } from "../lib/ui/panelPrefs";
 import { useCamPlayback, useLiveBurnHelpers } from "./viewer/useCamPlayback";
 import { useViewerCamera } from "./viewer/useViewerCamera";
 import { useViewerPaint } from "./viewer/useViewerPaint";
 import { useViewerRefs } from "./viewer/useViewerRefs";
+import { BoardViewer3D } from "./viewer/BoardViewer3D";
 import type { BoardViewerProps } from "./viewer/viewerTypes";
 import { CAM_BOARD_PAD_PX, resolveViewerProps } from "./viewer/viewerUtils";
 
 export type { ViewerActions } from "./viewer/viewerTypes";
 
-export function BoardViewer(props: BoardViewerProps) {
+function BoardViewer2D(props: BoardViewerProps) {
   const p = resolveViewerProps(props);
   const { widthPx, heightPx, viewBoxMm, stepMm, refs } = useViewerRefs(p);
 
@@ -76,4 +78,12 @@ export function BoardViewer(props: BoardViewerProps) {
       </div>
     </section>
   );
+}
+
+export function BoardViewer(props: BoardViewerProps) {
+  const [sceneMode] = usePanelPref("viewerSceneMode");
+  if (sceneMode === "3d") {
+    return <BoardViewer3D {...props} />;
+  }
+  return <BoardViewer2D {...props} />;
 }

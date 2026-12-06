@@ -1,4 +1,5 @@
 import { useI18n } from "../i18n";
+import { usePanelPref, type ViewerSceneMode } from "../lib/ui/panelPrefs";
 
 export type ViewerTool = "select" | "pan" | "measure-distance" | "measure-angle";
 
@@ -16,9 +17,25 @@ export function ViewerToolsIsland({
   onFlipHorizontalChange,
 }: ViewerToolsIslandProps) {
   const { t } = useI18n();
+  const [sceneMode, setSceneMode] = usePanelPref("viewerSceneMode");
 
   return (
     <div className="viewer-island viewer-island--tools" role="toolbar" aria-label={t("viewer.toolbar")}>
+      <div className="viewer-island__scene-modes" role="group" aria-label={t("viewer.sceneMode")}>
+        {(["2d", "3d"] as ViewerSceneMode[]).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className={`viewer-island__scene-btn${sceneMode === mode ? " active" : ""}`}
+            aria-pressed={sceneMode === mode}
+            title={t(mode === "2d" ? "viewer.scene2d" : "viewer.scene3d")}
+            aria-label={t(mode === "2d" ? "viewer.scene2d" : "viewer.scene3d")}
+            onClick={() => setSceneMode(mode)}
+          >
+            {t(mode === "2d" ? "viewer.scene2d" : "viewer.scene3d")}
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         className="viewer-island__icon-btn"

@@ -50,6 +50,7 @@ export interface Messages {
       slate: string;
       ocean: string;
       amber: string;
+      sand: string;
       nord: string;
       rose: string;
       graphite: string;
@@ -527,6 +528,17 @@ export interface Messages {
     fitView: string;
     resetView: string;
     flipHorizontal: string;
+    sceneMode: string;
+    scene2d: string;
+    scene3d: string;
+    viewCube: string;
+    viewHome: string;
+    viewTop: string;
+    viewBottom: string;
+    viewFront: string;
+    viewBack: string;
+    viewLeft: string;
+    viewRight: string;
     select: string;
     pan: string;
     measureDistance: string;

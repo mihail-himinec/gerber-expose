@@ -28,6 +28,7 @@ import { OPERATION_KINDS } from "./lib/machine/profile";
 import { getAssignedProfile } from "./lib/machine/profileStore";
 import { buildBoardScene } from "./lib/viewer/boardScene";
 import { jobMmToDisplay } from "./lib/viewer/jobDisplayMap";
+import { mmToSourceUnits } from "./lib/gerber/sourceUnits";
 import { syncNativeAppMenu } from "./lib/app/nativeMenu";
 import { inlineProjectName } from "./lib/project/recentProjects";
 import type { ProjectSource } from "./lib/project/types";
@@ -275,7 +276,9 @@ function App() {
     zero: [number, number] | null;
   }>(() => {
     const empty = { head: null, area: null, zero: null };
-    if (!job || displayChains.length === 0 || !project) {
+    // Do not require displayChains: layer toggles / CAM regen briefly clear them and
+    // used to null the bed → 3D table snapped to the board AABB.
+    if (!job || !project) {
       return empty;
     }
 
@@ -302,18 +305,16 @@ function App() {
 
     let area: [number, number, number, number] | null = null;
     const wa = machineStatus.workAreaMm;
-    if (wa) {
-      const bedOpts = { keepGcodeOrientation: true } as const;
-      const a0 = jobMmToDisplay(0, 0, overlayJob, displayChains, units, bedOpts);
-      const a1 = jobMmToDisplay(wa.width, wa.height, overlayJob, displayChains, units, bedOpts);
-      if (a0 && a1) {
-        area = [
-          Math.min(a0[0], a1[0]),
-          Math.min(a0[1], a1[1]),
-          Math.max(a0[0], a1[0]),
-          Math.max(a0[1], a1[1]),
-        ];
-      }
+    if (wa && wa.width > 0 && wa.height > 0) {
+      // Stable bed = work zero + machine size in source units (not chain AABB).
+      const w = mmToSourceUnits(wa.width, units);
+      const h = mmToSourceUnits(wa.height, units);
+      const bedZero =
+        jobMmToDisplay(0, 0, overlayJob, displayChains, units, {
+          keepGcodeOrientation: true,
+        }) ?? zero;
+      // Display Y is -plotY: machine +Y shrinks display Y.
+      area = [bedZero[0], bedZero[1] - h, bedZero[0] + w, bedZero[1]];
     }
 
     let head: [number, number] | null = null;

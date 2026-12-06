@@ -11,6 +11,25 @@
       rel="stylesheet"
     />
     <title>Gerber Expose</title>
+    <script>
+      (function () {
+        try {
+          var key = "gerber-expose.ui-theme";
+          var raw = localStorage.getItem(key);
+          if (!raw) return;
+          var legacy = {
+            forest: "forest-dark",
+            slate: "slate-dark",
+            ocean: "ocean-dark",
+            amber: "amber-dark",
+            nord: "nord-dark",
+            light: "forest-light",
+            contrast: "contrast-dark",
+          };
+          document.documentElement.dataset.theme = legacy[raw] || raw;
+        } catch (e) {}
+      })();
+    </script>
   </head>
 
   <body>
