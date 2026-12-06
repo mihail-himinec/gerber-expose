@@ -4,6 +4,12 @@ import {
   type PanelPrefs,
   type WorkspaceMode,
 } from "../../lib/ui/panelPrefs";
+import {
+  applyTheme,
+  readStoredTheme,
+  writeStoredTheme,
+  type ThemeId,
+} from "../../lib/ui/themes";
 import { resolveUpdater, type AppSliceCreator, type AppState, type Updater } from "./types";
 
 export type ToastTone = "info" | "success" | "warning" | "error";
@@ -38,6 +44,8 @@ export type UiSlice = {
   terminalCollapsed: boolean;
   terminalHeight: number;
   appSettingsOpen: boolean;
+  /** IDE-style UI color preset (`data-theme` on `<html>`). */
+  uiTheme: ThemeId;
   /** Last error string (call sites); UI shows via `toasts`. */
   error: string | null;
   /** Last flash string (call sites); UI shows via `toasts`. */
@@ -56,6 +64,7 @@ export type UiSlice = {
   setTerminalCollapsed: (collapsed: Updater<boolean>) => void;
   setTerminalHeight: (height: number) => void;
   setAppSettingsOpen: (open: boolean) => void;
+  setUiTheme: (theme: ThemeId) => void;
   setError: (message: string | null) => void;
   setFlashMessage: (message: string | null) => void;
   pushToast: (message: string, tone?: ToastTone) => void;
@@ -100,6 +109,7 @@ export const createUiSlice: AppSliceCreator<UiSlice> = (set, get) => {
     terminalCollapsed: getPanelPref("terminalCollapsed"),
     terminalHeight: 200,
     appSettingsOpen: false,
+    uiTheme: readStoredTheme(),
     error: null,
     flashMessage: null,
     toasts: [],
@@ -116,6 +126,11 @@ export const createUiSlice: AppSliceCreator<UiSlice> = (set, get) => {
     setTerminalCollapsed: setPanel("terminalCollapsed"),
     setTerminalHeight: (terminalHeight) => set({ terminalHeight }),
     setAppSettingsOpen: (appSettingsOpen) => set({ appSettingsOpen }),
+    setUiTheme: (theme) => {
+      writeStoredTheme(theme);
+      applyTheme(theme);
+      set({ uiTheme: theme });
+    },
     setError: (message) => {
       if (message) {
         set({ error: message });

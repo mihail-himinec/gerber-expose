@@ -81,9 +81,9 @@ def make_icon(size: int = 1024) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     plate = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     pd = ImageDraw.Draw(plate)
-    # Slight inset so the precomposed plate matches macOS icon margins.
-    inset = int(size * 0.02)
-    radius = int(size * 0.223)
+    # ~10% inset so Dock size matches other macOS app icons (was ~2% → looked oversized).
+    inset = int(size * 0.10)
+    radius = int(size * 0.185)
     pd.rounded_rectangle(
         (inset, inset, size - 1 - inset, size - 1 - inset),
         radius=radius,
@@ -92,7 +92,8 @@ def make_icon(size: int = 1024) -> Image.Image:
     img = Image.alpha_composite(img, plate)
     draw = ImageDraw.Draw(img, "RGBA")
 
-    mark_scale = size * 0.72 / VIEW
+    # Keep BrandMark inside the plate with comfortable padding.
+    mark_scale = size * 0.56 / VIEW
     mark_origin = (
         (size - VIEW * mark_scale) / 2,
         (size - VIEW * mark_scale) / 2,

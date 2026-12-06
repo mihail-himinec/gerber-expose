@@ -13,15 +13,49 @@ case "$ARCH" in
 esac
 
 OUT_DIR="$ROOT/dist-install"
-APP_SRC="$ROOT/src-tauri/target/release/bundle/macos/${APP_NAME}.app"
+APP_CANON="$ROOT/src-tauri/target/release/bundle/macos/${APP_NAME}.app"
 BG="$ROOT/installer/dmg-background.png"
 SETTINGS="$ROOT/installer/dmgbuild-settings.py"
 VENV_PY="$ROOT/.venv-dmg/bin/python"
 DMG_FINAL="$OUT_DIR/${APP_NAME}_${VERSION}_${ARCH_LABEL}.dmg"
 
-if [[ ! -d "$APP_SRC" ]]; then
-  echo "Missing $APP_SRC — run: npm run build:app" >&2
+# Tauri may write into CARGO_TARGET_DIR / Cursor sandbox cache instead of src-tauri/target.
+resolve_app() {
+  local candidates=(
+    "$APP_CANON"
+    "${CARGO_TARGET_DIR:-}/release/bundle/macos/${APP_NAME}.app"
+  )
+  # Newest matching .app under common Cursor sandbox cargo caches.
+  local found
+  found="$(find /var/folders -path '*/cargo-target/release/bundle/macos/Gerber Expose.app' 2>/dev/null \
+    | head -1 || true)"
+  if [[ -n "$found" ]]; then
+    candidates+=("$found")
+  fi
+  local newest="" newest_m=0
+  for c in "${candidates[@]}"; do
+    [[ -z "$c" || ! -d "$c" ]] && continue
+    local m
+    m="$(stat -f '%m' "$c" 2>/dev/null || echo 0)"
+    if (( m >= newest_m )); then
+      newest_m=$m
+      newest="$c"
+    fi
+  done
+  printf '%s' "$newest"
+}
+
+APP_SRC="$(resolve_app)"
+if [[ -z "$APP_SRC" || ! -d "$APP_SRC" ]]; then
+  echo "Missing ${APP_NAME}.app — run: npm run build:app" >&2
   exit 1
+fi
+# Keep canonical path in sync for dmgbuild-settings.py (cwd-relative).
+if [[ "$APP_SRC" != "$APP_CANON" ]]; then
+  mkdir -p "$(dirname "$APP_CANON")"
+  rm -rf "$APP_CANON"
+  cp -R "$APP_SRC" "$APP_CANON"
+  APP_SRC="$APP_CANON"
 fi
 if [[ ! -f "$BG" ]]; then
   echo "Missing $BG" >&2

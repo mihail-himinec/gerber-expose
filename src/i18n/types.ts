@@ -42,6 +42,19 @@ export interface Messages {
     title: string;
     save: string;
     cancel: string;
+    theme: string;
+    themeDark: string;
+    themeLight: string;
+    themes: {
+      forest: string;
+      slate: string;
+      ocean: string;
+      amber: string;
+      nord: string;
+      rose: string;
+      graphite: string;
+      contrast: string;
+    };
     storageTitle: string;
     storageHint: string;
     storagePath: string;
