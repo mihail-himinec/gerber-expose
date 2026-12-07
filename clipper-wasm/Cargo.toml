@@ -1,6 +1,6 @@
 [package]
 name = "clipper-wasm"
-version = "0.1.0"
+version = "0.2.0"
 description = "Clipper2 kernel for Gerber Expose CAM, compiled to WebAssembly"
 authors = ["Mihail Himinec"]
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"

@@ -10,7 +10,7 @@ Gerber viewer + photoresist exposure CAM + GRBL sender for laser/CNC controllers
 - **Three.js** — optional 3D board + machine bed / head
 - **serialport (Rust)** — USB GRBL; TCP for network GRBL; SD card / FluidNC config when supported
 
-## What works (0.1)
+## What works (0.2)
 
 - Open Gerber sets (drag & drop or samples); save / restore / recent projects
 - CAD ribbon: Laser / Mill process rail, **Board / Path / Run** workspace modes

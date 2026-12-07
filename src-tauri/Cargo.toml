@@ -1,6 +1,6 @@
 [package]
 name = "gerber-expose"
-version = "0.1.0"
+version = "0.2.0"
 description = "Gerber viewer and photoresist exposure CAM for laser/GRBL"
 authors = ["Mihail Himinec"]
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
