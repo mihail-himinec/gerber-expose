@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { BoardScene3D } from "../../lib/viewer/board3d/BoardScene3D";
 import type { ViewCubeLabels } from "../../lib/viewer/board3d/viewCubeHud";
 import { engravePathLength } from "../../lib/viewer/camEngravePath";
+import { usePanelPref } from "../../lib/ui/panelPrefs";
 import { useI18n } from "../../i18n";
 import type { BoardViewerProps } from "./viewerTypes";
 import { resolveViewerProps } from "./viewerUtils";
@@ -11,6 +12,7 @@ import { ViewerViewCube } from "./ViewerViewCube";
 export function BoardViewer3D(props: BoardViewerProps) {
   const p = resolveViewerProps(props);
   const { t } = useI18n();
+  const [explode] = usePanelPref("viewerExplode");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoardScene3D | null>(null);
@@ -95,6 +97,7 @@ export function BoardViewer3D(props: BoardViewerProps) {
       return;
     }
     scene.setBoardScene(p.boardScene);
+    scene.setExplode(explode);
     const prev = viewBoxKeyRef.current;
     viewBoxKeyRef.current = viewBoxKey;
     // Fit + drop sticky table only for a new board, not top↔bottom / layer tweaks.
@@ -103,7 +106,11 @@ export function BoardViewer3D(props: BoardViewerProps) {
       scene.clearStickyMachineBed();
       scene.fit();
     }
-  }, [p.boardScene, viewBoxKey]);
+  }, [p.boardScene, viewBoxKey, explode]);
+
+  useEffect(() => {
+    sceneRef.current?.setExplode(explode);
+  }, [explode]);
 
   useEffect(() => {
     if (p.workAreaSource) {

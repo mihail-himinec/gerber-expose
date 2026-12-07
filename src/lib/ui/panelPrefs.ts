@@ -17,6 +17,8 @@ export type PanelPrefs = {
   terminalCollapsed: boolean;
   workspaceMode: WorkspaceMode;
   viewerSceneMode: ViewerSceneMode;
+  /** 3D layer explode amount: 0 = assembled, 1 = fully spread. */
+  viewerExplode: number;
 };
 
 const DEFAULTS: PanelPrefs = {
@@ -28,6 +30,7 @@ const DEFAULTS: PanelPrefs = {
   terminalCollapsed: true,
   workspaceMode: "path",
   viewerSceneMode: "2d",
+  viewerExplode: 0,
 };
 
 function coerceWorkspaceMode(value: unknown): WorkspaceMode {
@@ -46,6 +49,13 @@ function coerceWorkspaceMode(value: unknown): WorkspaceMode {
 
 function coerceViewerSceneMode(value: unknown): ViewerSceneMode {
   return value === "3d" || value === "2d" ? value : DEFAULTS.viewerSceneMode;
+}
+
+function coerceViewerExplode(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return DEFAULTS.viewerExplode;
+  }
+  return Math.max(0, Math.min(1, value));
 }
 
 let prefs: PanelPrefs = readStored();
@@ -80,6 +90,7 @@ function readStored(): PanelPrefs {
           : DEFAULTS.terminalCollapsed,
       workspaceMode: coerceWorkspaceMode(parsed.workspaceMode ?? parsed.appTab),
       viewerSceneMode: coerceViewerSceneMode(parsed.viewerSceneMode),
+      viewerExplode: coerceViewerExplode(parsed.viewerExplode),
     };
   } catch {
     return { ...DEFAULTS };

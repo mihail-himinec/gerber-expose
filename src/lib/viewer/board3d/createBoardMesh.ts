@@ -9,9 +9,13 @@ const MAX_ISLANDS_TOTAL = 8000;
 const MAX_ISLANDS_PER_LAYER = 2500;
 const MAX_POINTS_PER_RING = 480;
 const MIN_AREA = 1e-8;
-/** Cap for copper/soldermask raster textures (matches 2D even-odd fills). */
-const MAX_LAYER_TEX_EDGE = 2048;
-const LAYER_TEX_PX_PER_MM = 40;
+/**
+ * Copper raster resolution. Prefer high px/mm; cap to a GPU-safe edge/pixel
+ * budget so large pours stay sharp under zoom without OOMing WKWebView.
+ */
+const MAX_LAYER_TEX_EDGE = 8192;
+const MAX_LAYER_TEX_PIXELS = 24_000_000;
+const LAYER_TEX_PX_PER_MM = 200;
 
 function ringArea(points: Point[]): number {
   let sum = 0;
@@ -423,6 +427,11 @@ function addRasterFilledLayer(
     texW = Math.max(1, Math.round(texW * s));
     texH = Math.max(1, Math.round(texH * s));
   }
+  if (texW * texH > MAX_LAYER_TEX_PIXELS) {
+    const s = Math.sqrt(MAX_LAYER_TEX_PIXELS / (texW * texH));
+    texW = Math.max(1, Math.round(texW * s));
+    texH = Math.max(1, Math.round(texH * s));
+  }
 
   const canvas = document.createElement("canvas");
   canvas.width = texW;
@@ -432,6 +441,8 @@ function addRasterFilledLayer(
     return false;
   }
 
+  // Crisp vector fills into the bitmap (avoid browser default smoothing mush).
+  ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, texW, texH);
   // Slightly richer than the 2D swatch — IBL + tone-mapping wash copper pale.
   ctx.fillStyle = richerCopperHex(
@@ -466,7 +477,10 @@ function addRasterFilledLayer(
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
 
   // Single plane — a thin BoxGeometry + DoubleSide showed the copper map on the
@@ -540,39 +554,71 @@ function addSubstrate(
   group.add(mesh);
 }
 
+/** Explode shelf rank by layer type (0 = stay with FR4). */
+export function explodeRankForType(type: string | null): number {
+  switch (type) {
+    case "outline":
+    case "board-outline":
+    case "drill":
+      return 0;
+    case "copper":
+      return 1;
+    case "soldermask":
+    case "soldermask-fill":
+      return 2;
+    case "silkscreen":
+      return 3;
+    case "paste":
+    case "solderpaste":
+      return 4;
+    default:
+      return 2;
+  }
+}
+
+export type ExplodeLayerUserData = {
+  explode: true;
+  stackSide: "top" | "bottom" | "inner" | "all" | null | undefined;
+  stackRank: number;
+};
+
+function paintOrder(type: string | null): number {
+  switch (type) {
+    case "outline":
+    case "board-outline":
+      return 0;
+    case "copper":
+      return 1;
+    case "soldermask":
+    case "soldermask-fill":
+      return 2;
+    case "silkscreen":
+      return 3;
+    case "paste":
+    case "solderpaste":
+      return 4;
+    case "drill":
+      return 5;
+    default:
+      return 6;
+  }
+}
+
 /**
  * Build extruded PCB meshes from BoardScene islands.
  * XY = board plane (Y-up plot coords), Z = layer stack in the same units (via SceneScale).
+ * Explodable artwork lives in `layer-*` subgroups; substrate + drill stay fixed.
  */
 export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THREE.Group {
   const group = new THREE.Group();
   group.name = "board";
 
-  addSubstrate(group, scene.viewBox, scale.boardThickness);
+  const substrateGroup = new THREE.Group();
+  substrateGroup.name = "substrate-root";
+  group.add(substrateGroup);
+  addSubstrate(substrateGroup, scene.viewBox, scale.boardThickness);
 
-  // Silk / mask after copper so small glyphs keep island budget when copper is huge.
-  const order = (type: string | null): number => {
-    switch (type) {
-      case "outline":
-      case "board-outline":
-        return 0;
-      case "copper":
-        return 1;
-      case "soldermask":
-      case "soldermask-fill":
-        return 2;
-      case "silkscreen":
-        return 3;
-      case "paste":
-      case "solderpaste":
-        return 4;
-      case "drill":
-        return 5;
-      default:
-        return 6;
-    }
-  };
-  const layers = [...scene.layers].sort((a, b) => order(a.type) - order(b.type));
+  const layers = [...scene.layers].sort((a, b) => paintOrder(a.type) - paintOrder(b.type));
 
   let islandCount = 0;
   for (const layer of layers) {
@@ -587,12 +633,26 @@ export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THRE
     const material = makeMaterial(layer);
     let layerCount = 0;
 
+    const isDrill = layer.type === "drill";
+    const rank = explodeRankForType(layer.type);
+    const parent = isDrill || rank === 0 ? substrateGroup : new THREE.Group();
+    if (parent !== substrateGroup) {
+      parent.name = `layer-${layer.id}`;
+      const userData: ExplodeLayerUserData = {
+        explode: true,
+        stackSide,
+        stackRank: rank,
+      };
+      parent.userData = userData;
+      group.add(parent);
+    }
+
     // Copper pours: raster texture — earcut cannot triangulate dense pours
     // (triangle voids). Soldermask stays extruded: its islands are openings.
     if (!layer.flattened.strokeOnly && layer.type === "copper") {
       if (
         addRasterFilledLayer(
-          group,
+          parent,
           layer,
           scene.viewBox,
           z,
@@ -616,7 +676,7 @@ export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THRE
             break;
           }
           const added = addStrokeRibbon(
-            group,
+            parent,
             contour,
             Math.max(width, scale.mm(0.05)),
             z,
@@ -660,7 +720,7 @@ export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THRE
           } else if (layer.type === "silkscreen") {
             mesh.renderOrder = 1;
           }
-          group.add(mesh);
+          parent.add(mesh);
           islandCount += 1;
           layerCount += 1;
         } catch {

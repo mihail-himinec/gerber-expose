@@ -5,7 +5,11 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import type { EngraveChain } from "../../cam/serpentine";
 import type { SourceUnits } from "../../gerber/sourceUnits";
 import type { BoardScene } from "../boardScene";
-import { createBoardMeshGroup, disposeObject3D } from "./createBoardMesh";
+import {
+  createBoardMeshGroup,
+  disposeObject3D,
+  type ExplodeLayerUserData,
+} from "./createBoardMesh";
 import { createCamLinesRig, type CamLinesRig } from "./createCamLines";
 import { createMachineRig, type MachineRig } from "./createMachineRig";
 import { createSceneScale, type SceneScale } from "./layerHeights";
@@ -76,6 +80,10 @@ export class BoardScene3D {
   };
   private pmrem: THREE.PMREMGenerator | null = null;
   private envMap: THREE.Texture | null = null;
+  /** Target explode 0…1 (ribbon slider). */
+  private explodeTarget = 0;
+  /** Smoothed explode applied to layer groups. */
+  private explodeCurrent = 0;
 
   constructor(opts: BoardScene3DOptions) {
     this.renderer = new THREE.WebGLRenderer({
@@ -228,6 +236,13 @@ export class BoardScene3D {
     this.machine.setBoardBounds(plotAabb);
     // Mirror bottom artwork in place (same as 2D flip-over).
     this.applyBoardMirror();
+    // Keep the current explode after rebuild (layer toggles / side flip).
+    this.applyExplode(this.explodeCurrent);
+  }
+
+  /** 0 = assembled stack, 1 = fully exploded shelves. */
+  setExplode(factor: number): void {
+    this.explodeTarget = Math.max(0, Math.min(1, factor));
   }
 
   /** New project / viewBox only — not on top↔bottom. */
@@ -267,6 +282,14 @@ export class BoardScene3D {
   }
 
   setHeadXY(x: number | null, y: number | null): void {
+    // Stylus looks wrong through exploded shelves — hide until assembled again.
+    if (this.explodeCurrent > 0.02 || this.explodeTarget > 0.02) {
+      this.machine.head.visible = false;
+      if (x != null && y != null && Number.isFinite(x) && Number.isFinite(y)) {
+        this.machine.setHeadXY(this.toMachineX(x), y);
+      }
+      return;
+    }
     // Keep the assembled head on the gantry when idle; only move it when driven.
     if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) {
       this.machine.head.visible = true;
@@ -349,6 +372,39 @@ export class BoardScene3D {
 
   private placeLights(): void {
     this.syncLightsToCamera();
+  }
+
+  private tickExplode(): void {
+    const delta = this.explodeTarget - this.explodeCurrent;
+    if (Math.abs(delta) < 1e-4) {
+      if (this.explodeCurrent !== this.explodeTarget) {
+        this.explodeCurrent = this.explodeTarget;
+        this.applyExplode(this.explodeCurrent);
+      }
+      return;
+    }
+    // ~12–15 Hz feel at 60fps.
+    this.explodeCurrent += delta * 0.18;
+    this.applyExplode(this.explodeCurrent);
+  }
+
+  private applyExplode(factor: number): void {
+    const board = this.boardGroup;
+    if (!board) {
+      return;
+    }
+    // Shelf spacing at factor=1 — wide enough to read each layer clearly.
+    const gap = Math.max(this.scale.mm(28), this.scale.boardSpan * 0.14);
+    for (const child of board.children) {
+      const data = child.userData as Partial<ExplodeLayerUserData>;
+      if (!data.explode || !(data.stackRank && data.stackRank > 0)) {
+        continue;
+      }
+      const sign = data.stackSide === "bottom" ? -1 : 1;
+      child.position.z = sign * data.stackRank * gap * factor;
+    }
+    // Pointer / laser stylus — hide while exploded so it doesn't spear the stack.
+    this.machine.head.visible = factor <= 0.02;
   }
 
   private desiredBoardMirror(): 1 | -1 {
@@ -501,6 +557,7 @@ export class BoardScene3D {
         return;
       }
       this.tickViewAnim(now);
+      this.tickExplode();
       this.controls.update();
       this.syncLightsToCamera();
       this.renderer.render(this.scene, this.camera);

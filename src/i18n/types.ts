@@ -41,6 +41,7 @@ export interface Messages {
     ribbonFlip: string;
     ribbonGridStep: string;
     ribbonGroupScene: string;
+    ribbonExplode: string;
     ribbonGroupView: string;
     ribbonGroupGrid: string;
     ribbonGroupUnits: string;
@@ -566,6 +567,7 @@ export interface Messages {
     sceneMode: string;
     scene2d: string;
     scene3d: string;
+    explode: string;
     viewTop: string;
     viewBottom: string;
     viewFront: string;
