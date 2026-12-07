@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Plug, Unplug } from "lucide-react";
 import {
   GRID_STEP_OPTIONS,
@@ -32,6 +33,37 @@ function isMacTitlebarOverlay(): boolean {
     return platform === "macOS";
   }
   return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+}
+
+let lastTitlebarZoomAt = 0;
+
+/** Overlay chrome: drag / dblclick-zoom (native titlebar is gone). */
+function handleTitlebarMouseDown(event: ReactMouseEvent) {
+  if (!isTauri() || event.button !== 0) {
+    return;
+  }
+  // Don't start a drag when the user is using a control.
+  const target = event.target as HTMLElement | null;
+  if (
+    target?.closest(
+      "button, a, input, select, textarea, [role='button'], [role='menuitem'], [role='option'], .ui-dropdown",
+    )
+  ) {
+    return;
+  }
+  // One handler only — stop bubbling so we don't toggleMaximize 2–3 times.
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.detail === 2) {
+    const now = Date.now();
+    if (now - lastTitlebarZoomAt < 500) {
+      return;
+    }
+    lastTitlebarZoomAt = now;
+    void getCurrentWindow().toggleMaximize();
+    return;
+  }
+  void getCurrentWindow().startDragging();
 }
 
 export type { WorkspaceMode };
@@ -75,6 +107,7 @@ interface AppToolbarProps {
   flipHorizontal?: boolean;
   onFlipHorizontalChange?: (flip: boolean) => void;
   pathVisible?: boolean;
+  simActive?: boolean;
   generating?: boolean;
   generateDisabled?: boolean;
   pathDisabled?: boolean;
@@ -128,6 +161,7 @@ export function AppToolbar({
   flipHorizontal = false,
   onFlipHorizontalChange,
   pathVisible = false,
+  simActive = false,
   generating = false,
   generateDisabled = false,
   pathDisabled = false,
@@ -182,22 +216,25 @@ export function AppToolbar({
         macTitlebarOverlay ? " app-toolbar--mac-overlay" : ""
       }`}
     >
-      <div className="toolbar-row toolbar-row--app">
-        {/* Drag only on this fill — buttons stay clickable above it. */}
-        {macTitlebarOverlay ? (
-          <div className="toolbar-titlebar-drag" data-tauri-drag-region aria-hidden />
-        ) : null}
+      <div
+        className="toolbar-row toolbar-row--app"
+        onMouseDown={macTitlebarOverlay ? handleTitlebarMouseDown : undefined}
+      >
+        {/* Hit target under controls; drag/zoom handled once on the row above. */}
+        {macTitlebarOverlay ? <div className="toolbar-titlebar-drag" aria-hidden /> : null}
         <div className="toolbar-left">
-          <button
-            type="button"
-            className="toolbar-brand"
-            onClick={onGoHome}
-            disabled={loading}
-            aria-label={t("toolbar.goHome")}
-          >
-            <BrandMark />
+          <div className="toolbar-brand">
+            <button
+              type="button"
+              className="toolbar-brand__home"
+              onClick={onGoHome}
+              disabled={loading}
+              aria-label={t("toolbar.goHome")}
+            >
+              <BrandMark />
+            </button>
             <span className="toolbar-brand__title">Gerber Expose</span>
-          </button>
+          </div>
 
           {!useNativeFileMenu ? (
             <div className="toolbar-left__actions">
@@ -555,9 +592,12 @@ export function AppToolbar({
                 </button>
                 <button
                   type="button"
-                  className="toolbar-ribbon-btn toolbar-ribbon-btn--labeled"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                    simActive ? " toolbar-ribbon-btn--active" : ""
+                  }`}
                   onClick={onStartSim}
                   disabled={loading || simDisabled || !onStartSim}
+                  aria-pressed={simActive}
                   title={t(simLabelKey)}
                   aria-label={t(simLabelKey)}
                 >

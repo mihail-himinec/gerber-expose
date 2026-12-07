@@ -33,9 +33,12 @@ export type PaintSurface = HTMLCanvasElement | OffscreenCanvas;
 type PaintContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 interface LayerPaths {
-  /** Fill subpaths grouped by fill rule (cannot mix in one Path2D). */
-  fillEvenOdd: Path2D;
-  fillNonZero: Path2D;
+  /**
+   * One Path2D per flattened island.
+   * Pads and traces stay separate islands — packing them into one Path2D makes
+   * overlapping winding cancel (looks like a boolean cutout on the pad).
+   */
+  fills: { path: Path2D; rule: CanvasFillRule }[];
   hasFill: boolean;
   /** Centerline strokes (board outline). */
   strokes: { width: number; path: Path2D }[];
@@ -112,10 +115,8 @@ function buildLayerPaths(
   flattened: FlattenedLayer,
   project: (x: number, y: number) => [number, number],
 ): LayerPaths {
-  const fillEvenOdd = new Path2D();
-  const fillNonZero = new Path2D();
+  const fills: { path: Path2D; rule: CanvasFillRule }[] = [];
   const strokes: { width: number; path: Path2D }[] = [];
-  let hasFill = false;
 
   if (flattened.strokeOnly) {
     for (const island of flattened.islands) {
@@ -125,18 +126,18 @@ function buildLayerPaths(
       }
       strokes.push({ width: island.strokeWidth ?? 0.01, path });
     }
-    return { fillEvenOdd, fillNonZero, hasFill: false, strokes };
+    return { fills, hasFill: false, strokes };
   }
 
   for (const island of flattened.islands) {
-    const target = island.evenOdd ? fillEvenOdd : fillNonZero;
+    const path = new Path2D();
     for (const contour of island.contours) {
-      appendContour(target, contour, project, true);
+      appendContour(path, contour, project, true);
     }
-    hasFill = true;
+    fills.push({ path, rule: island.evenOdd ? "evenodd" : "nonzero" });
   }
 
-  return { fillEvenOdd, fillNonZero, hasFill, strokes };
+  return { fills, hasFill: fills.length > 0, strokes };
 }
 
 function pathsFor(
@@ -238,8 +239,9 @@ function paintLayerRaster(
 
   if (paths.hasFill) {
     ctx.fillStyle = color;
-    ctx.fill(paths.fillNonZero, "nonzero");
-    ctx.fill(paths.fillEvenOdd, "evenodd");
+    for (const fill of paths.fills) {
+      ctx.fill(fill.path, fill.rule);
+    }
   }
 
   if (paths.strokes.length > 0) {
@@ -352,8 +354,9 @@ function soldermaskRaster(
       continue;
     }
     ctx.fillStyle = "#000";
-    ctx.fill(paths.fillNonZero, "nonzero");
-    ctx.fill(paths.fillEvenOdd, "evenodd");
+    for (const fill of paths.fills) {
+      ctx.fill(fill.path, fill.rule);
+    }
   }
   ctx.globalCompositeOperation = "source-over";
 

@@ -25,6 +25,32 @@ export function pxToMm(px: number): number {
   return px / PX_PER_MM;
 }
 
+/**
+ * Actual board-space CSS px per millimetre after `boardPixelSize` capping.
+ * Grid, cursor, and placement must use this — not `PX_PER_MM` — so they match
+ * the board bitmap and machine table overlay (`boardWidthPx / viewBoxMmWidth`).
+ */
+export function boardPxPerMm(
+  viewBoxMm: [number, number, number, number],
+  widthPx: number,
+  heightPx: number,
+): number {
+  const widthMm = viewBoxMm[2];
+  const heightMm = viewBoxMm[3];
+  if (widthMm > 0 && widthPx > 0) {
+    return widthPx / widthMm;
+  }
+  if (heightMm > 0 && heightPx > 0) {
+    return heightPx / heightMm;
+  }
+  return PX_PER_MM;
+}
+
+/** Convert board-space pixels to millimetres using the capped bitmap scale. */
+export function boardPxToMm(px: number, pxPerMm: number): number {
+  return pxPerMm > 0 ? px / pxPerMm : pxToMm(px);
+}
+
 /** Clamp board backing-store size — uncapped 100 px/mm would allocate GiB on big boards. */
 function capBoardPixelSize(
   widthPx: number,

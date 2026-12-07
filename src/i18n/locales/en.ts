@@ -158,7 +158,7 @@ export const en: Messages = {
   tabs: {
     board: "Board",
     path: "Path",
-    run: "Run",
+    run: "Execution",
     switcher: "Workspace mode",
   },
   viewMode: {

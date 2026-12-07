@@ -1,8 +1,12 @@
 //! Center macOS traffic lights inside our custom overlay toolbar.
 //!
 //! Tauri's `trafficLightPosition.y` only grows the titlebar container — it does
-//! not vertically move the buttons. We resize the container to the toolbar
-//! height and place the buttons on the vertical center.
+//! not vertically move the buttons. We keep the container's **top** edge, clamp
+//! its height to the toolbar, and place the buttons on the vertical center.
+//!
+//! Important: always pin to the current top edge. Computing `origin.y` from the
+//! superview height mid zoom-animation uses a half-updated frame and makes the
+//! lights appear to drop until the animation finishes.
 
 #![cfg(target_os = "macos")]
 
@@ -44,8 +48,10 @@ pub fn center_traffic_lights(ns_window: *mut std::ffi::c_void) {
   let space_between = mini_frame.origin.x - close_frame.origin.x;
 
   let mut title_bar_rect = title_bar_container.frame();
+  // Preserve the top edge AppKit is animating; only clamp height.
+  let top = title_bar_rect.origin.y + title_bar_rect.size.height;
   title_bar_rect.size.height = TOOLBAR_HEIGHT;
-  title_bar_rect.origin.y = window.frame().size.height - TOOLBAR_HEIGHT;
+  title_bar_rect.origin.y = top - TOOLBAR_HEIGHT;
   title_bar_container.setFrame(title_bar_rect);
 
   // AppKit titlebar coords: origin at bottom-left of the titlebar container.

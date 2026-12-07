@@ -1,4 +1,3 @@
-import { PX_PER_MM } from "./displayScale";
 import type { GridStyle } from "./gridStyle";
 
 const MIN_LINE_SPACING_PX = 3;
@@ -15,10 +14,21 @@ export function drawViewerGrid(
   stepMm: number,
   flipHorizontal: boolean,
   boardWidthPx: number,
-  _boardHeightPx: number,
+  boardHeightPx: number,
   style: GridStyle = "lines",
+  /**
+   * Optional uniform scale override. Prefer leaving unset so X/Y follow the
+   * capped board bitmap (`boardWidthPx/widthMm`, `boardHeightPx/heightMm`)
+   * exactly like the machine table overlay.
+   */
+  pxPerMm?: number,
 ): void {
-  if (cssWidth <= 0 || cssHeight <= 0) {
+  const widthMm = Math.max(viewBoxMm[2], 1e-9);
+  const heightMm = Math.max(viewBoxMm[3], 1e-9);
+  const pxPerMmX = pxPerMm ?? boardWidthPx / widthMm;
+  const pxPerMmY = pxPerMm ?? boardHeightPx / heightMm;
+
+  if (cssWidth <= 0 || cssHeight <= 0 || pxPerMmX <= 0 || pxPerMmY <= 0) {
     return;
   }
 
@@ -53,32 +63,40 @@ export function drawViewerGrid(
       stepMm,
       flipHorizontal,
       boardWidthPx,
+      pxPerMmX,
+      pxPerMmY,
     );
     return;
   }
 
   const [minX, minY] = viewBoxMm;
-  const stepPx = Math.max(stepMm * PX_PER_MM * totalScale, 1);
+  const stepPxX = Math.max(stepMm * pxPerMmX * totalScale, 1);
+  const stepPxY = Math.max(stepMm * pxPerMmY * totalScale, 1);
   const majorStepMm = stepMm * 5;
-  const majorStepPx = stepPx * 5;
+  const majorStepPxY = stepPxY * 5;
 
   const offsetMmY = mod(-minY, stepMm);
-  const originY = pan.y + offsetMmY * PX_PER_MM * totalScale;
+  const originY = pan.y + offsetMmY * pxPerMmY * totalScale;
 
-  if (stepPx >= MIN_LINE_SPACING_PX) {
-    strokeVerticalLines(
-      ctx,
-      cssWidth,
-      cssHeight,
-      minX,
-      stepMm,
-      pan,
-      totalScale,
-      flipHorizontal,
-      boardWidthPx,
-      "rgba(255, 255, 255, 0.07)",
-    );
-    strokeLines(ctx, cssWidth, cssHeight, mod(originY, stepPx), stepPx, "rgba(255, 255, 255, 0.07)", false);
+  if (stepPxX >= MIN_LINE_SPACING_PX || stepPxY >= MIN_LINE_SPACING_PX) {
+    if (stepPxX >= MIN_LINE_SPACING_PX) {
+      strokeVerticalLines(
+        ctx,
+        cssWidth,
+        cssHeight,
+        minX,
+        stepMm,
+        pan,
+        totalScale,
+        flipHorizontal,
+        boardWidthPx,
+        pxPerMmX,
+        "rgba(255, 255, 255, 0.07)",
+      );
+    }
+    if (stepPxY >= MIN_LINE_SPACING_PX) {
+      strokeLines(ctx, cssWidth, cssHeight, mod(originY, stepPxY), stepPxY, "rgba(255, 255, 255, 0.07)", false);
+    }
   }
 
   strokeVerticalLines(
@@ -91,14 +109,15 @@ export function drawViewerGrid(
     totalScale,
     flipHorizontal,
     boardWidthPx,
+    pxPerMmX,
     "rgba(255, 255, 255, 0.16)",
   );
   strokeLines(
     ctx,
     cssWidth,
     cssHeight,
-    mod(originY, majorStepPx),
-    majorStepPx,
+    mod(originY, majorStepPxY),
+    majorStepPxY,
     "rgba(255, 255, 255, 0.16)",
     false,
   );
@@ -114,9 +133,10 @@ function strokeVerticalLines(
   totalScale: number,
   flipHorizontal: boolean,
   boardWidthPx: number,
+  pxPerMm: number,
   color: string,
 ): void {
-  const stepPxScreen = stepMm * PX_PER_MM * totalScale;
+  const stepPxScreen = stepMm * pxPerMm * totalScale;
   if (stepPxScreen < MIN_LINE_SPACING_PX) {
     return;
   }
@@ -128,8 +148,8 @@ function strokeVerticalLines(
 
   const minBoardPx = Math.min(boardPxAtScreen(0), boardPxAtScreen(cssWidth));
   const maxBoardPx = Math.max(boardPxAtScreen(0), boardPxAtScreen(cssWidth));
-  const minMmX = minXMm + minBoardPx / PX_PER_MM;
-  const maxMmX = minXMm + maxBoardPx / PX_PER_MM;
+  const minMmX = minXMm + minBoardPx / pxPerMm;
+  const maxMmX = minXMm + maxBoardPx / pxPerMm;
 
   const startMmX = alignDown(minMmX, stepMm);
   const endMmX = maxMmX + stepMm;
@@ -139,7 +159,7 @@ function strokeVerticalLines(
   ctx.beginPath();
 
   for (let mmX = startMmX; mmX <= endMmX; mmX += stepMm) {
-    const boardPx = (mmX - minXMm) * PX_PER_MM;
+    const boardPx = (mmX - minXMm) * pxPerMm;
     const screenX =
       pan.x + totalScale * (flipHorizontal ? boardWidthPx - boardPx : boardPx);
 
@@ -209,8 +229,9 @@ function mmToScreenX(
   totalScale: number,
   flipHorizontal: boolean,
   boardWidthPx: number,
+  pxPerMm: number,
 ): number {
-  const boardPx = (mmX - minXMm) * PX_PER_MM;
+  const boardPx = (mmX - minXMm) * pxPerMm;
   return pan.x + totalScale * (flipHorizontal ? boardWidthPx - boardPx : boardPx);
 }
 
@@ -219,8 +240,9 @@ function mmToScreenY(
   minYMm: number,
   pan: { x: number; y: number },
   totalScale: number,
+  pxPerMmY: number,
 ): number {
-  const boardPy = (mmY - minYMm) * PX_PER_MM;
+  const boardPy = (mmY - minYMm) * pxPerMmY;
   return pan.y + totalScale * boardPy;
 }
 
@@ -231,6 +253,7 @@ function visibleMmRangeX(
   totalScale: number,
   flipHorizontal: boolean,
   boardWidthPx: number,
+  pxPerMm: number,
 ): [number, number] {
   const boardPxAtScreen = (screenX: number) =>
     flipHorizontal
@@ -239,7 +262,7 @@ function visibleMmRangeX(
 
   const minBoardPx = Math.min(boardPxAtScreen(0), boardPxAtScreen(cssWidth));
   const maxBoardPx = Math.max(boardPxAtScreen(0), boardPxAtScreen(cssWidth));
-  return [minXMm + minBoardPx / PX_PER_MM, minXMm + maxBoardPx / PX_PER_MM];
+  return [minXMm + minBoardPx / pxPerMm, minXMm + maxBoardPx / pxPerMm];
 }
 
 function visibleMmRangeY(
@@ -247,10 +270,11 @@ function visibleMmRangeY(
   minYMm: number,
   pan: { x: number; y: number },
   totalScale: number,
+  pxPerMmY: number,
 ): [number, number] {
   const minBoardPy = -pan.y / totalScale;
   const maxBoardPy = (cssHeight - pan.y) / totalScale;
-  return [minYMm + minBoardPy / PX_PER_MM, minYMm + maxBoardPy / PX_PER_MM];
+  return [minYMm + minBoardPy / pxPerMmY, minYMm + maxBoardPy / pxPerMmY];
 }
 
 function drawPlusAt(
@@ -288,9 +312,11 @@ function drawPlusGrid(
   stepMm: number,
   flipHorizontal: boolean,
   boardWidthPx: number,
+  pxPerMmX: number,
+  pxPerMmY: number,
 ): void {
   const [minXMm, minYMm] = viewBoxMm;
-  const stepPx = Math.max(stepMm * PX_PER_MM * totalScale, 1);
+  const stepPx = Math.max(stepMm * Math.min(pxPerMmX, pxPerMmY) * totalScale, 1);
   const majorStepMm = stepMm * 5;
   const majorStepPx = stepPx * 5;
 
@@ -301,8 +327,15 @@ function drawPlusGrid(
     totalScale,
     flipHorizontal,
     boardWidthPx,
+    pxPerMmX,
   );
-  const [minVisibleY, maxVisibleY] = visibleMmRangeY(cssHeight, minYMm, pan, totalScale);
+  const [minVisibleY, maxVisibleY] = visibleMmRangeY(
+    cssHeight,
+    minYMm,
+    pan,
+    totalScale,
+    pxPerMmY,
+  );
 
   const armMinor = Math.min(PLUS_ARM_PX, Math.max(2, stepPx * 0.28));
   const armMajor = Math.min(PLUS_ARM_PX + 2, Math.max(3, majorStepPx * 0.22));
@@ -314,12 +347,12 @@ function drawPlusGrid(
     const endY = maxVisibleY + stepMm;
 
     for (let mmY = startY; mmY <= endY; mmY += stepMm) {
-      const sy = mmToScreenY(mmY, minYMm, pan, totalScale);
+      const sy = mmToScreenY(mmY, minYMm, pan, totalScale, pxPerMmY);
       if (sy < -armMinor || sy > cssHeight + armMinor) {
         continue;
       }
       for (let mmX = startX; mmX <= endX; mmX += stepMm) {
-        const sx = mmToScreenX(mmX, minXMm, pan, totalScale, flipHorizontal, boardWidthPx);
+        const sx = mmToScreenX(mmX, minXMm, pan, totalScale, flipHorizontal, boardWidthPx, pxPerMmX);
         if (sx < -armMinor || sx > cssWidth + armMinor) {
           continue;
         }
@@ -339,12 +372,12 @@ function drawPlusGrid(
     const endY = maxVisibleY + majorStepMm;
 
     for (let mmY = startY; mmY <= endY; mmY += majorStepMm) {
-      const sy = mmToScreenY(mmY, minYMm, pan, totalScale);
+      const sy = mmToScreenY(mmY, minYMm, pan, totalScale, pxPerMmY);
       if (sy < -armMajor || sy > cssHeight + armMajor) {
         continue;
       }
       for (let mmX = startX; mmX <= endX; mmX += majorStepMm) {
-        const sx = mmToScreenX(mmX, minXMm, pan, totalScale, flipHorizontal, boardWidthPx);
+        const sx = mmToScreenX(mmX, minXMm, pan, totalScale, flipHorizontal, boardWidthPx, pxPerMmX);
         if (sx < -armMajor || sx > cssWidth + armMajor) {
           continue;
         }

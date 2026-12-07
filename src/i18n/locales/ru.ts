@@ -158,7 +158,7 @@ export const ru = {
   tabs: {
     board: "Плата",
     path: "Путь",
-    run: "Пуск",
+    run: "Выполнение",
     switcher: "Режим рабочей области",
   },
   viewMode: {

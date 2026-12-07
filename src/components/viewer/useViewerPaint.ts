@@ -90,18 +90,21 @@ export function useViewerPaint(
 
     const pan = panRef.current;
     const totalScale = fitScaleRef.current * zoomRef.current;
+    const viewBoxMm = viewBoxMmRef.current;
+    const widthPx = widthPxRef.current;
+    const heightPx = heightPxRef.current;
     drawViewerGrid(
       gridCanvas,
       stage.clientWidth,
       stage.clientHeight,
       pan,
       totalScale,
-      viewBoxMmRef.current,
+      viewBoxMm,
       stepMmRef.current,
       // Grid follows the bed (absolute machine mm), not the flipped board artwork.
       false,
-      widthPxRef.current,
-      heightPxRef.current,
+      widthPx,
+      heightPx,
       gridStyleRef.current,
     );
   }, [

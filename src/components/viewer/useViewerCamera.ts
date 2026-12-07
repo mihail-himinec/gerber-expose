@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 
-import { pxToMm, PX_PER_MM } from "../../lib/viewer/displayScale";
+import { boardPxPerMm, boardPxToMm } from "../../lib/viewer/displayScale";
 import type { BoardScene } from "../../lib/viewer/boardScene";
 import type { ViewerRefs } from "./useViewerRefs";
 import { clampZoom } from "./viewerUtils";
@@ -24,6 +24,7 @@ export function useViewerCamera(
     panRef,
     zoomRef,
     widthPxRef,
+    heightPxRef,
     viewBoxMmRef,
     viewModeRef,
     flipHorizontalRef,
@@ -328,16 +329,18 @@ export function useViewerCamera(
       const localY = (event.clientY - rect.top - panRef.current.y) / scale;
       const mirrors = contentMirrorsX();
       const boardX = mirrors ? widthPxRef.current - localX : localX;
-      const [, minYMm] = viewBoxMmRef.current;
+      const viewBoxMm = viewBoxMmRef.current;
+      const [, minYMm] = viewBoxMm;
+      const pxPerMm = boardPxPerMm(viewBoxMm, widthPxRef.current, heightPxRef.current);
 
       scheduleStatusUpdate({
-        x: viewBoxMmRef.current[0] + pxToMm(boardX),
-        y: minYMm + pxToMm(localY),
+        x: viewBoxMm[0] + boardPxToMm(boardX, pxPerMm),
+        y: minYMm + boardPxToMm(localY, pxPerMm),
       });
 
       if (placingRef.current) {
         const start = placeStartRef.current;
-        const mmPerPx = 1 / (scale * PX_PER_MM);
+        const mmPerPx = 1 / (scale * pxPerMm);
         // Keep screen-space drag direction when the board content is CSS-mirrored.
         const dPlaceX = (event.clientX - start.x) * mmPerPx * (mirrors ? -1 : 1);
         const dPlaceY = -(event.clientY - start.y) * mmPerPx;
@@ -373,6 +376,7 @@ export function useViewerCamera(
       zoomRef,
       panRef,
       widthPxRef,
+      heightPxRef,
       viewBoxMmRef,
       placeXRef,
       placeYRef,

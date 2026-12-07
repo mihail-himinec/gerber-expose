@@ -866,17 +866,33 @@ select:focus-visible {
   position: absolute;
   inset: 0;
   z-index: 0;
+  cursor: default;
 }
 
 .app-toolbar--mac-overlay .toolbar-left,
 .app-toolbar--mac-overlay .toolbar-right {
   position: relative;
   z-index: 1;
+  pointer-events: none;
+}
+
+.app-toolbar--mac-overlay .toolbar-left button,
+.app-toolbar--mac-overlay .toolbar-left a,
+.app-toolbar--mac-overlay .toolbar-left .ui-dropdown,
+.app-toolbar--mac-overlay .toolbar-left [role="button"],
+.app-toolbar--mac-overlay .toolbar-right button,
+.app-toolbar--mac-overlay .toolbar-right a,
+.app-toolbar--mac-overlay .toolbar-right .ui-dropdown,
+.app-toolbar--mac-overlay .toolbar-right [role="button"],
+.app-toolbar--mac-overlay .toolbar-brand__title {
+  pointer-events: auto;
 }
 
 .toolbar-ribbon {
   --ribbon-control-h: 2.55rem;
   --ribbon-group-label-h: 0.95rem;
+  /* Fits longest RU captions (Зеркало / Крестики) so all ribbon buttons share one width. */
+  --ribbon-btn-w: 3.35rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto;
@@ -1068,18 +1084,18 @@ select:focus-visible {
 
 .toolbar-ribbon-group--pickers .ui-dropdown.ui-dropdown--ribbon {
   display: inline-flex;
-  flex: 0 0 auto;
-  width: auto;
+  flex: 0 0 var(--ribbon-btn-w);
+  width: var(--ribbon-btn-w);
   align-self: stretch;
 }
 
 .toolbar-ribbon-group--pickers .ui-dropdown.ui-dropdown--ribbon .ui-dropdown__trigger {
   box-sizing: border-box;
-  width: auto;
+  width: 100%;
   height: auto;
   min-height: var(--ribbon-control-h);
-  min-width: 2.4rem;
-  padding: 0.16rem 0.28rem 0.12rem;
+  min-width: 0;
+  padding: 0.16rem 0.2rem 0.12rem;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -1150,13 +1166,14 @@ select:focus-visible {
 }
 
 .toolbar-ribbon-btn--labeled {
+  flex: 0 0 var(--ribbon-btn-w);
   flex-direction: column;
   gap: 0.12rem;
-  width: auto;
-  min-width: 2.4rem;
+  width: var(--ribbon-btn-w);
+  min-width: var(--ribbon-btn-w);
   height: var(--ribbon-control-h);
   min-height: var(--ribbon-control-h);
-  padding: 0.16rem 0.28rem 0.12rem;
+  padding: 0.16rem 0.2rem 0.12rem;
 }
 
 .toolbar-ribbon-btn__caption {
@@ -1183,24 +1200,31 @@ select:focus-visible {
   padding: 0;
 }
 
-.toolbar-ribbon-btn--active {
-  color: var(--accent-on);
-  background: var(--accent);
-}
-
-.toolbar-ribbon-btn--active:hover:not(:disabled) {
-  color: var(--accent-on);
-  background: var(--accent-hover);
-}
-
+/* Active / primary: accent the glyph only — no filled button chip. */
+.toolbar-ribbon-btn--active,
 .toolbar-ribbon-btn--primary {
-  color: var(--accent-on);
-  background: var(--accent);
+  color: var(--text-muted);
+  background: transparent;
 }
 
+.toolbar-ribbon-btn--active > svg,
+.toolbar-ribbon-btn--primary > svg,
+.toolbar-ribbon-btn--active > .toolbar-ribbon-spinner,
+.toolbar-ribbon-btn--primary > .toolbar-ribbon-spinner {
+  color: var(--accent);
+}
+
+.toolbar-ribbon-btn--active:hover:not(:disabled),
 .toolbar-ribbon-btn--primary:hover:not(:disabled) {
-  color: var(--accent-on);
-  background: var(--accent-hover);
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.toolbar-ribbon-btn--active:hover:not(:disabled) > svg,
+.toolbar-ribbon-btn--primary:hover:not(:disabled) > svg,
+.toolbar-ribbon-btn--active:hover:not(:disabled) > .toolbar-ribbon-spinner,
+.toolbar-ribbon-btn--primary:hover:not(:disabled) > .toolbar-ribbon-spinner {
+  color: var(--accent-hover);
 }
 
 .toolbar-ribbon-btn--primary:disabled {
@@ -1615,22 +1639,29 @@ select:focus-visible {
   align-items: center;
   gap: 0.5rem;
   margin-right: 0.5rem;
-  padding: 0;
-  border: none;
-  background: transparent;
   color: inherit;
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
+}
+
+.toolbar-brand__home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
   border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
   transition: opacity 0.15s ease;
 }
 
-.toolbar-brand:hover:not(:disabled) {
+.toolbar-brand__home:hover:not(:disabled) {
   opacity: 0.85;
 }
 
-.toolbar-brand:disabled {
+.toolbar-brand__home:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1647,6 +1678,12 @@ select:focus-visible {
   font-size: 1.05rem;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.app-toolbar--mac-overlay .toolbar-brand__title {
+  cursor: grab;
 }
 
 .toolbar-left__actions {

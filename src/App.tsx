@@ -457,6 +457,7 @@ function App() {
         flipHorizontal={flipHorizontal}
         onFlipHorizontalChange={setFlipHorizontal}
         pathVisible={showHatch}
+        simActive={camSimActive}
         generating={generatingExposure}
         generateDisabled={
           machineBusy ||

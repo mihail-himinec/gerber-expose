@@ -130,15 +130,22 @@ export function useCamSimControls({ viewerActionsRef }: CamSimControlsDeps) {
   }, [displayChains.length]);
 
   const handleSimPlayPause = useCallback(() => {
-    if (simProgress >= 1) {
+    const liveProgress = exposureSimRef.current?.getProgress() ?? simProgress;
+    if (liveProgress >= 1) {
       syncSimUi(0);
       gcodeMinimapRef.current?.reset();
       viewerActionsRef.current?.resetCamSim();
       setSimPlaying(true);
       return;
     }
-    setSimPlaying((prev) => !prev);
-  }, [simProgress, syncSimUi]);
+    if (simPlaying) {
+      // Commit RAF-driven progress before pausing — store often still has 0.
+      setSimProgress(liveProgress);
+      setSimPlaying(false);
+      return;
+    }
+    setSimPlaying(true);
+  }, [simPlaying, simProgress, syncSimUi]);
 
   const handleSimReset = useCallback(() => {
     setSimPlaying(false);
