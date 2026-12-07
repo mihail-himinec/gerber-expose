@@ -1176,6 +1176,97 @@ select:focus-visible {
   padding: 0.16rem 0.2rem 0.12rem;
 }
 
+/*
+ * Same vertical centering as .toolbar-ribbon-btn--labeled (inherits
+ * justify-content: center from .toolbar-ribbon-btn). flex-start packed the
+ * glyph+slider to the top and made both sit above the Scene buttons.
+ */
+.toolbar-ribbon-explode {
+  display: inline-flex;
+  flex: 0 0 4.1rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  box-sizing: border-box;
+  width: 4.1rem;
+  min-width: 4.1rem;
+  height: var(--ribbon-control-h);
+  min-height: var(--ribbon-control-h);
+  padding: 0.16rem 0.35rem 0.12rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.toolbar-ribbon-explode > svg {
+  display: block;
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+}
+
+.toolbar-ribbon-explode:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.toolbar-ribbon-explode:focus-within {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.toolbar-ribbon-explode__range {
+  -webkit-appearance: none;
+  appearance: none;
+  /* Same vertical budget as a ribbon caption line. */
+  width: 100%;
+  height: 0.58rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.toolbar-ribbon-explode__range::-webkit-slider-runnable-track {
+  height: 0.2rem;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 80%, transparent);
+}
+
+.toolbar-ribbon-explode__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0.62rem;
+  height: 0.62rem;
+  margin-top: -0.21rem;
+  border: 1.5px solid var(--accent-on, #fff);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.toolbar-ribbon-explode__range::-moz-range-track {
+  height: 0.22rem;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 80%, transparent);
+}
+
+.toolbar-ribbon-explode__range::-moz-range-thumb {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1.5px solid var(--accent-on, #fff);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .toolbar-ribbon-btn__caption {
   font-size: 0.58rem;
   font-weight: 600;

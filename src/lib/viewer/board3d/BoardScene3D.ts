@@ -1,10 +1,15 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { EngraveChain } from "../../cam/serpentine";
 import type { SourceUnits } from "../../gerber/sourceUnits";
 import type { BoardScene } from "../boardScene";
-import { createBoardMeshGroup, disposeObject3D } from "./createBoardMesh";
+import {
+  createBoardMeshGroup,
+  disposeObject3D,
+  type ExplodeLayerUserData,
+} from "./createBoardMesh";
 import { createCamLinesRig, type CamLinesRig } from "./createCamLines";
 import { createMachineRig, type MachineRig } from "./createMachineRig";
 import { createSceneScale, type SceneScale } from "./layerHeights";
@@ -67,6 +72,18 @@ export class BoardScene3D {
   private readonly _tmpUp = new THREE.Vector3();
   private readonly _viewDir = new THREE.Vector3();
   private readonly _viewUp = new THREE.Vector3();
+  private readonly lights = {
+    hemi: null as THREE.HemisphereLight | null,
+    key: null as THREE.DirectionalLight | null,
+    fill: null as THREE.DirectionalLight | null,
+    rim: null as THREE.DirectionalLight | null,
+  };
+  private pmrem: THREE.PMREMGenerator | null = null;
+  private envMap: THREE.Texture | null = null;
+  /** Target explode 0…1 (ribbon slider). */
+  private explodeTarget = 0;
+  /** Smoothed explode applied to layer groups. */
+  private explodeCurrent = 0;
 
   constructor(opts: BoardScene3DOptions) {
     this.renderer = new THREE.WebGLRenderer({
@@ -78,11 +95,21 @@ export class BoardScene3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Soft filmic response — copper metalness reads cleaner than linear.
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.2, 8000);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(40, -55, 45);
+
+    // Image-based lighting for even specular — keep intensity modest so copper
+    // albedo stays saturated (high env washes metal to pale beige).
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envMap = this.pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = this.envMap;
+    this.scene.environmentIntensity = 0.45;
 
     this.controls = new OrbitControls(this.camera, opts.canvas);
     this.controls.enableDamping = true;
@@ -111,13 +138,8 @@ export class BoardScene3D {
     });
 
     this.scale = createSceneScale(opts.sourceUnits ?? "mm");
-
-    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
-    const key = new THREE.DirectionalLight(0xffffff, 0.85);
-    key.position.set(this.scale.mm(80), -this.scale.mm(40), this.scale.mm(120));
-    const fill = new THREE.DirectionalLight(0xaaccff, 0.25);
-    fill.position.set(-this.scale.mm(60), this.scale.mm(40), this.scale.mm(40));
-    this.scene.add(ambient, key, fill, this.root);
+    this.installLights();
+    this.scene.add(this.root);
 
     this.grid = new THREE.GridHelper(200, 20, 0x444444, 0x2a2a2a);
     this.grid.rotation.x = Math.PI / 2;
@@ -206,6 +228,7 @@ export class BoardScene3D {
     this.scale = createSceneScale(this.scale.units, span);
     this.machine.setScale(this.scale);
     this.cam.setScale(this.scale);
+    this.placeLights();
     this.grid.position.z = -this.scale.deckHeight - this.scale.mm(0.2);
 
     this.boardGroup = createBoardMeshGroup(boardScene, this.scale);
@@ -213,6 +236,13 @@ export class BoardScene3D {
     this.machine.setBoardBounds(plotAabb);
     // Mirror bottom artwork in place (same as 2D flip-over).
     this.applyBoardMirror();
+    // Keep the current explode after rebuild (layer toggles / side flip).
+    this.applyExplode(this.explodeCurrent);
+  }
+
+  /** 0 = assembled stack, 1 = fully exploded shelves. */
+  setExplode(factor: number): void {
+    this.explodeTarget = Math.max(0, Math.min(1, factor));
   }
 
   /** New project / viewBox only — not on top↔bottom. */
@@ -252,6 +282,14 @@ export class BoardScene3D {
   }
 
   setHeadXY(x: number | null, y: number | null): void {
+    // Stylus looks wrong through exploded shelves — hide until assembled again.
+    if (this.explodeCurrent > 0.02 || this.explodeTarget > 0.02) {
+      this.machine.head.visible = false;
+      if (x != null && y != null && Number.isFinite(x) && Number.isFinite(y)) {
+        this.machine.setHeadXY(this.toMachineX(x), y);
+      }
+      return;
+    }
     // Keep the assembled head on the gantry when idle; only move it when driven.
     if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) {
       this.machine.head.visible = true;
@@ -275,6 +313,98 @@ export class BoardScene3D {
     this.flipHorizontal = flipHorizontal;
     this.viewModeBottom = viewModeBottom;
     this.applyBoardMirror();
+  }
+
+  /**
+   * Soft directional wrap on top of RoomEnvironment IBL — key/fill track the
+   * camera so the viewed face stays bright without hunting for specular.
+   */
+  private installLights(): void {
+    const hemi = new THREE.HemisphereLight(0xf2f5fa, 0x3a4048, 0.4);
+    const key = new THREE.DirectionalLight(0xfff4e8, 0.65);
+    const fill = new THREE.DirectionalLight(0xd0dcf0, 0.35);
+    const rim = new THREE.DirectionalLight(0xe8eef8, 0.22);
+    this.lights.hemi = hemi;
+    this.lights.key = key;
+    this.lights.fill = fill;
+    this.lights.rim = rim;
+    this.scene.add(hemi, key, fill, rim);
+    this.syncLightsToCamera();
+  }
+
+  /** Keep key/fill/rim relative to the camera — orbit doesn't black out the board. */
+  private syncLightsToCamera(): void {
+    const cam = this.camera.position;
+    const target = this.controls.target;
+    this._viewDir.copy(cam).sub(target);
+    if (this._viewDir.lengthSq() < 1e-8) {
+      this._viewDir.set(0, -1, 1);
+    }
+    this._viewDir.normalize();
+    this._viewUp.copy(this.camera.up).normalize();
+    // Right vector in view plane.
+    const right = this._tmpUp.copy(this._viewDir).cross(this._viewUp);
+    if (right.lengthSq() < 1e-8) {
+      right.set(1, 0, 0);
+    } else {
+      right.normalize();
+    }
+    const up = this._viewUp.copy(right).cross(this._viewDir).normalize();
+    const dist = this.scale.mm(180);
+    // Key: over the right shoulder of the camera.
+    this.lights.key?.position
+      .copy(target)
+      .addScaledVector(this._viewDir, dist * 0.55)
+      .addScaledVector(right, dist * 0.35)
+      .addScaledVector(up, dist * 0.75);
+    // Fill: opposite side, softer / lower.
+    this.lights.fill?.position
+      .copy(target)
+      .addScaledVector(this._viewDir, dist * 0.4)
+      .addScaledVector(right, -dist * 0.55)
+      .addScaledVector(up, dist * 0.35);
+    // Rim: behind the board relative to the camera for edge separation.
+    this.lights.rim?.position
+      .copy(target)
+      .addScaledVector(this._viewDir, -dist * 0.65)
+      .addScaledVector(up, dist * 0.4);
+  }
+
+  private placeLights(): void {
+    this.syncLightsToCamera();
+  }
+
+  private tickExplode(): void {
+    const delta = this.explodeTarget - this.explodeCurrent;
+    if (Math.abs(delta) < 1e-4) {
+      if (this.explodeCurrent !== this.explodeTarget) {
+        this.explodeCurrent = this.explodeTarget;
+        this.applyExplode(this.explodeCurrent);
+      }
+      return;
+    }
+    // ~12–15 Hz feel at 60fps.
+    this.explodeCurrent += delta * 0.18;
+    this.applyExplode(this.explodeCurrent);
+  }
+
+  private applyExplode(factor: number): void {
+    const board = this.boardGroup;
+    if (!board) {
+      return;
+    }
+    // Shelf spacing at factor=1 — wide enough to read each layer clearly.
+    const gap = Math.max(this.scale.mm(28), this.scale.boardSpan * 0.14);
+    for (const child of board.children) {
+      const data = child.userData as Partial<ExplodeLayerUserData>;
+      if (!data.explode || !(data.stackRank && data.stackRank > 0)) {
+        continue;
+      }
+      const sign = data.stackSide === "bottom" ? -1 : 1;
+      child.position.z = sign * data.stackRank * gap * factor;
+    }
+    // Pointer / laser stylus — hide while exploded so it doesn't spear the stack.
+    this.machine.head.visible = factor <= 0.02;
   }
 
   private desiredBoardMirror(): 1 | -1 {
@@ -427,7 +557,9 @@ export class BoardScene3D {
         return;
       }
       this.tickViewAnim(now);
+      this.tickExplode();
       this.controls.update();
+      this.syncLightsToCamera();
       this.renderer.render(this.scene, this.camera);
       this.viewCube.sync(this.camera);
       this.viewCube.render(this.renderer);
@@ -451,6 +583,11 @@ export class BoardScene3D {
     this.disposed = true;
     this.stop();
     this.controls.dispose();
+    this.scene.environment = null;
+    this.envMap?.dispose();
+    this.envMap = null;
+    this.pmrem?.dispose();
+    this.pmrem = null;
     if (this.boardGroup) {
       disposeObject3D(this.boardGroup);
       this.boardGroup = null;

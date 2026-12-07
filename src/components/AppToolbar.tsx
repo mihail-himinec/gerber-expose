@@ -190,10 +190,12 @@ export function AppToolbar({
 }: AppToolbarProps) {
   const { t, locale, setLocale } = useI18n();
   const [sceneMode, setSceneMode] = usePanelPref("viewerSceneMode");
+  const [explode, setExplode] = usePanelPref("viewerExplode");
   const unitSuffix = unitLabel(displayUnit);
   const showRibbon = hasProject && Boolean(onActiveOpChange);
   // Process rail always; grid only in 2D; CAM on Path; machine link on Run.
   const showGridTools = showRibbon && sceneMode !== "3d";
+  const showExplode = showRibbon && sceneMode === "3d";
   const showProcessMenu = showRibbon;
   const showPathTools = showRibbon && workspaceMode === "path";
   const showRunTools = showRibbon && workspaceMode === "run";
@@ -446,6 +448,30 @@ export function AppToolbar({
             </div>
             <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupScene")}</span>
           </div>
+
+          {showExplode ? (
+            <div className="toolbar-ribbon-group" role="group" aria-label={t("viewer.explode")}>
+              <div className="toolbar-ribbon-group__tools">
+                <label className="toolbar-ribbon-explode" title={t("viewer.explode")}>
+                  <IconExplodeLayers />
+                  <input
+                    type="range"
+                    className="toolbar-ribbon-explode__range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={explode}
+                    onChange={(event) => setExplode(Number(event.target.value))}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(explode * 100)}
+                    aria-label={t("viewer.explode")}
+                  />
+                </label>
+              </div>
+              <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonExplode")}</span>
+            </div>
+          ) : null}
 
           <div className="toolbar-ribbon-group" role="group" aria-label={t("viewer.toolbar")}>
             <div className="toolbar-ribbon-group__tools">
@@ -748,6 +774,17 @@ function IconScene3d() {
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
       <path d="M12 3 21 8v8l-9 5-9-5V8l9-5z" />
       <path d="M12 13v8M12 13 3 8M12 13l9-5" opacity="0.7" />
+    </svg>
+  );
+}
+
+/** Stacked shelves — explode layers along Z. */
+function IconExplodeLayers() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+      <rect x="5" y="4.5" width="14" height="3.5" rx="0.7" />
+      <rect x="5" y="10.25" width="14" height="3.5" rx="0.7" opacity="0.85" />
+      <rect x="5" y="16" width="14" height="3.5" rx="0.7" opacity="0.65" />
     </svg>
   );
 }
