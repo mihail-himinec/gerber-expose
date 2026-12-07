@@ -8,9 +8,10 @@ import { plotAabbCenter, viewBoxToPlotAabb } from "./plotBounds";
 const MAX_ISLANDS_TOTAL = 8000;
 const MAX_ISLANDS_PER_LAYER = 2500;
 const MAX_POINTS_PER_RING = 480;
-/** Copper pour outlines keep more verts so isolation channels survive RDP. */
-const MAX_POINTS_COPPER_RING = 6000;
 const MIN_AREA = 1e-8;
+/** Cap for copper/soldermask raster textures (matches 2D even-odd fills). */
+const MAX_LAYER_TEX_EDGE = 2048;
+const LAYER_TEX_PX_PER_MM = 40;
 
 function ringArea(points: Point[]): number {
   let sum = 0;
@@ -301,6 +302,19 @@ function parseHexColor(hex: string): number {
   return 0xc9a227;
 }
 
+/** Push copper albedo toward saturated bronze so IBL doesn't bleach it. */
+function richerCopperHex(hex: string): string {
+  const n = parseHexColor(hex);
+  let r = (n >> 16) & 0xff;
+  let g = (n >> 8) & 0xff;
+  let b = n & 0xff;
+  // Boost red/orange, pull blue — keep mid luminance.
+  r = Math.min(255, Math.round(r * 1.08 + 12));
+  g = Math.min(255, Math.round(g * 0.95 + 4));
+  b = Math.min(255, Math.round(b * 0.72));
+  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
+}
+
 function makeMaterial(
   layer: BoardLayerScene,
 ): THREE.MeshStandardMaterial {
@@ -312,8 +326,9 @@ function makeMaterial(
   // each other and the soldermask at grazing angles.
   return new THREE.MeshStandardMaterial({
     color,
-    metalness: isCopper ? 0.55 : 0.05,
-    roughness: isCopper ? 0.35 : isSilk ? 0.85 : isDrill ? 0.95 : 0.7,
+    metalness: isCopper ? 0.5 : 0.05,
+    roughness: isCopper ? 0.42 : isSilk ? 0.85 : isDrill ? 0.95 : 0.7,
+    envMapIntensity: isCopper ? 0.55 : 0.25,
     transparent: !isDrill && !isSilk && layer.opacity < 0.99,
     opacity: isDrill || isSilk
       ? 1
@@ -377,6 +392,118 @@ function addStrokeRibbon(
     }
   }
   return added;
+}
+
+/**
+ * Copper / soldermask pours are too complex for ExtrudeGeometry+earcut (triangle
+ * voids, chorded isolation). Paint the same Path2D evenodd/nonzero rules as the
+ * 2D viewer onto a texture so 3D matches the board preview exactly.
+ */
+function addRasterFilledLayer(
+  group: THREE.Group,
+  layer: BoardLayerScene,
+  viewBox: [number, number, number, number],
+  z: number,
+  height: number,
+  /** True when the copper sits on the underside of the FR4 stack. */
+  faceDown: boolean,
+): boolean {
+  const [minX, minY, maxX, maxY] = viewBoxToPlotAabb(viewBox);
+  const wMm = maxX - minX;
+  const hMm = maxY - minY;
+  if (!(wMm > 0) || !(hMm > 0) || layer.flattened.islands.length === 0) {
+    return false;
+  }
+
+  let texW = Math.max(1, Math.round(wMm * LAYER_TEX_PX_PER_MM));
+  let texH = Math.max(1, Math.round(hMm * LAYER_TEX_PX_PER_MM));
+  const maxEdge = Math.max(texW, texH);
+  if (maxEdge > MAX_LAYER_TEX_EDGE) {
+    const s = MAX_LAYER_TEX_EDGE / maxEdge;
+    texW = Math.max(1, Math.round(texW * s));
+    texH = Math.max(1, Math.round(texH * s));
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = texW;
+  canvas.height = texH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    return false;
+  }
+
+  ctx.clearRect(0, 0, texW, texH);
+  // Slightly richer than the 2D swatch — IBL + tone-mapping wash copper pale.
+  ctx.fillStyle = richerCopperHex(
+    layer.color.startsWith("#") ? layer.color : `#${layer.color}`,
+  );
+
+  const toCanvas = (x: number, y: number): [number, number] => [
+    ((x - minX) / wMm) * texW,
+    // Plot Y-up → canvas Y-down
+    ((maxY - y) / hMm) * texH,
+  ];
+
+  for (const island of layer.flattened.islands) {
+    if (island.contours.length === 0) {
+      continue;
+    }
+    const path = new Path2D();
+    for (const contour of island.contours) {
+      if (contour.length < 2) {
+        continue;
+      }
+      const [sx, sy] = toCanvas(contour[0][0], contour[0][1]);
+      path.moveTo(sx, sy);
+      for (let i = 1; i < contour.length; i += 1) {
+        const [px, py] = toCanvas(contour[i][0], contour[i][1]);
+        path.lineTo(px, py);
+      }
+      path.closePath();
+    }
+    ctx.fill(path, island.evenOdd ? "evenodd" : "nonzero");
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+
+  // Single plane — a thin BoxGeometry + DoubleSide showed the copper map on the
+  // underside too (mirrored “second layer” through alpha holes).
+  const geo = new THREE.PlaneGeometry(wMm, hMm);
+  const [cx, cy] = plotAabbCenter([minX, minY, maxX, maxY]);
+  // PlaneGeometry faces +Z; flip for underside copper so the normal points out.
+  if (faceDown) {
+    geo.rotateX(Math.PI);
+  }
+  geo.translate(cx, cy, faceDown ? z : z + Math.max(height, 1e-4));
+
+  const isCopper = layer.type === "copper";
+  const mat = new THREE.MeshStandardMaterial({
+    map: texture,
+    metalness: isCopper ? 0.5 : 0.05,
+    roughness: isCopper ? 0.42 : 0.7,
+    envMapIntensity: isCopper ? 0.6 : 0.25,
+    // Warm multiply keeps the albedo from bleaching under IBL.
+    color: isCopper ? 0xffd2a0 : 0xffffff,
+    transparent: true,
+    opacity: Math.max(0.2, Math.min(1, layer.opacity)),
+    alphaTest: 0.08,
+    depthWrite: true,
+    side: THREE.FrontSide,
+    polygonOffset: true,
+    polygonOffsetFactor: isCopper ? -1 : 0,
+    polygonOffsetUnits: isCopper ? -1 : 0,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = `raster-${layer.id}`;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.renderOrder = isCopper ? 0 : 1;
+  group.add(mesh);
+  return true;
 }
 
 function addSubstrate(
@@ -460,6 +587,24 @@ export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THRE
     const material = makeMaterial(layer);
     let layerCount = 0;
 
+    // Copper pours: raster texture — earcut cannot triangulate dense pours
+    // (triangle voids). Soldermask stays extruded: its islands are openings.
+    if (!layer.flattened.strokeOnly && layer.type === "copper") {
+      if (
+        addRasterFilledLayer(
+          group,
+          layer,
+          scene.viewBox,
+          z,
+          height,
+          stackSide === "bottom",
+        )
+      ) {
+        islandCount += 1;
+      }
+      continue;
+    }
+
     if (layer.flattened.strokeOnly) {
       for (const island of layer.flattened.islands) {
         if (islandCount >= MAX_ISLANDS_TOTAL || layerCount >= MAX_ISLANDS_PER_LAYER) {
@@ -490,15 +635,11 @@ export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THRE
       if (islandCount >= MAX_ISLANDS_TOTAL || layerCount >= MAX_ISLANDS_PER_LAYER) {
         break;
       }
-      // Silk: every vertex. Copper: RDP with a high budget — uniform stride
-      // used to chord isolation channels into solid triangles across the pour.
-      const maxPts =
-        layer.type === "silkscreen"
-          ? 0
-          : layer.type === "copper"
-            ? MAX_POINTS_COPPER_RING
-            : MAX_POINTS_PER_RING;
-      const shapes = toShapes(island.contours, maxPts);
+      // Silk: keep every vertex — uniform decimation chords sharp corners.
+      const shapes = toShapes(
+        island.contours,
+        layer.type === "silkscreen" ? 0 : MAX_POINTS_PER_RING,
+      );
       for (const shape of shapes) {
         if (islandCount >= MAX_ISLANDS_TOTAL || layerCount >= MAX_ISLANDS_PER_LAYER) {
           break;
@@ -532,6 +673,13 @@ export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THRE
   return group;
 }
 
+function disposeMaterial(mat: THREE.Material): void {
+  const std = mat as THREE.MeshStandardMaterial;
+  std.map?.dispose();
+  std.alphaMap?.dispose();
+  mat.dispose();
+}
+
 export function disposeObject3D(root: THREE.Object3D): void {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -540,10 +688,10 @@ export function disposeObject3D(root: THREE.Object3D): void {
       const mat = mesh.material;
       if (Array.isArray(mat)) {
         for (const m of mat) {
-          m.dispose();
+          disposeMaterial(m);
         }
-      } else {
-        mat?.dispose();
+      } else if (mat) {
+        disposeMaterial(mat);
       }
     }
   });

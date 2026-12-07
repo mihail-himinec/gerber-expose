@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 import type { EngraveChain } from "../../cam/serpentine";
 import type { SourceUnits } from "../../gerber/sourceUnits";
@@ -67,6 +68,14 @@ export class BoardScene3D {
   private readonly _tmpUp = new THREE.Vector3();
   private readonly _viewDir = new THREE.Vector3();
   private readonly _viewUp = new THREE.Vector3();
+  private readonly lights = {
+    hemi: null as THREE.HemisphereLight | null,
+    key: null as THREE.DirectionalLight | null,
+    fill: null as THREE.DirectionalLight | null,
+    rim: null as THREE.DirectionalLight | null,
+  };
+  private pmrem: THREE.PMREMGenerator | null = null;
+  private envMap: THREE.Texture | null = null;
 
   constructor(opts: BoardScene3DOptions) {
     this.renderer = new THREE.WebGLRenderer({
@@ -78,11 +87,21 @@ export class BoardScene3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Soft filmic response — copper metalness reads cleaner than linear.
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.2, 8000);
     this.camera.up.set(0, 0, 1);
     this.camera.position.set(40, -55, 45);
+
+    // Image-based lighting for even specular — keep intensity modest so copper
+    // albedo stays saturated (high env washes metal to pale beige).
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envMap = this.pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = this.envMap;
+    this.scene.environmentIntensity = 0.45;
 
     this.controls = new OrbitControls(this.camera, opts.canvas);
     this.controls.enableDamping = true;
@@ -111,13 +130,8 @@ export class BoardScene3D {
     });
 
     this.scale = createSceneScale(opts.sourceUnits ?? "mm");
-
-    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
-    const key = new THREE.DirectionalLight(0xffffff, 0.85);
-    key.position.set(this.scale.mm(80), -this.scale.mm(40), this.scale.mm(120));
-    const fill = new THREE.DirectionalLight(0xaaccff, 0.25);
-    fill.position.set(-this.scale.mm(60), this.scale.mm(40), this.scale.mm(40));
-    this.scene.add(ambient, key, fill, this.root);
+    this.installLights();
+    this.scene.add(this.root);
 
     this.grid = new THREE.GridHelper(200, 20, 0x444444, 0x2a2a2a);
     this.grid.rotation.x = Math.PI / 2;
@@ -206,6 +220,7 @@ export class BoardScene3D {
     this.scale = createSceneScale(this.scale.units, span);
     this.machine.setScale(this.scale);
     this.cam.setScale(this.scale);
+    this.placeLights();
     this.grid.position.z = -this.scale.deckHeight - this.scale.mm(0.2);
 
     this.boardGroup = createBoardMeshGroup(boardScene, this.scale);
@@ -275,6 +290,65 @@ export class BoardScene3D {
     this.flipHorizontal = flipHorizontal;
     this.viewModeBottom = viewModeBottom;
     this.applyBoardMirror();
+  }
+
+  /**
+   * Soft directional wrap on top of RoomEnvironment IBL — key/fill track the
+   * camera so the viewed face stays bright without hunting for specular.
+   */
+  private installLights(): void {
+    const hemi = new THREE.HemisphereLight(0xf2f5fa, 0x3a4048, 0.4);
+    const key = new THREE.DirectionalLight(0xfff4e8, 0.65);
+    const fill = new THREE.DirectionalLight(0xd0dcf0, 0.35);
+    const rim = new THREE.DirectionalLight(0xe8eef8, 0.22);
+    this.lights.hemi = hemi;
+    this.lights.key = key;
+    this.lights.fill = fill;
+    this.lights.rim = rim;
+    this.scene.add(hemi, key, fill, rim);
+    this.syncLightsToCamera();
+  }
+
+  /** Keep key/fill/rim relative to the camera — orbit doesn't black out the board. */
+  private syncLightsToCamera(): void {
+    const cam = this.camera.position;
+    const target = this.controls.target;
+    this._viewDir.copy(cam).sub(target);
+    if (this._viewDir.lengthSq() < 1e-8) {
+      this._viewDir.set(0, -1, 1);
+    }
+    this._viewDir.normalize();
+    this._viewUp.copy(this.camera.up).normalize();
+    // Right vector in view plane.
+    const right = this._tmpUp.copy(this._viewDir).cross(this._viewUp);
+    if (right.lengthSq() < 1e-8) {
+      right.set(1, 0, 0);
+    } else {
+      right.normalize();
+    }
+    const up = this._viewUp.copy(right).cross(this._viewDir).normalize();
+    const dist = this.scale.mm(180);
+    // Key: over the right shoulder of the camera.
+    this.lights.key?.position
+      .copy(target)
+      .addScaledVector(this._viewDir, dist * 0.55)
+      .addScaledVector(right, dist * 0.35)
+      .addScaledVector(up, dist * 0.75);
+    // Fill: opposite side, softer / lower.
+    this.lights.fill?.position
+      .copy(target)
+      .addScaledVector(this._viewDir, dist * 0.4)
+      .addScaledVector(right, -dist * 0.55)
+      .addScaledVector(up, dist * 0.35);
+    // Rim: behind the board relative to the camera for edge separation.
+    this.lights.rim?.position
+      .copy(target)
+      .addScaledVector(this._viewDir, -dist * 0.65)
+      .addScaledVector(up, dist * 0.4);
+  }
+
+  private placeLights(): void {
+    this.syncLightsToCamera();
   }
 
   private desiredBoardMirror(): 1 | -1 {
@@ -428,6 +502,7 @@ export class BoardScene3D {
       }
       this.tickViewAnim(now);
       this.controls.update();
+      this.syncLightsToCamera();
       this.renderer.render(this.scene, this.camera);
       this.viewCube.sync(this.camera);
       this.viewCube.render(this.renderer);
@@ -451,6 +526,11 @@ export class BoardScene3D {
     this.disposed = true;
     this.stop();
     this.controls.dispose();
+    this.scene.environment = null;
+    this.envMap?.dispose();
+    this.envMap = null;
+    this.pmrem?.dispose();
+    this.pmrem = null;
     if (this.boardGroup) {
       disposeObject3D(this.boardGroup);
       this.boardGroup = null;
