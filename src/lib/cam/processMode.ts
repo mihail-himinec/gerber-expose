@@ -15,7 +15,3 @@ export const PROCESS_MODE_I18N_KEY: Record<ProcessMode, string> = {
   isolation: "exposure.processIsolation",
   clear: "exposure.processClear",
 };
-
-export function isProcessMode(value: string): value is ProcessMode {
-  return PROCESS_MODES.includes(value as ProcessMode);
-}

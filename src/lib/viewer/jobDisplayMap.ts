@@ -26,29 +26,52 @@ function displayChainBounds(displayChains: EngraveChain[]): {
   return { minX: dMinX, minY: dMinY, maxX: dMaxX, maxY: dMaxY };
 }
 
+interface JobMmToDisplayOptions {
+  /**
+   * Keep G-code orientation (mirrored for bottom-side jobs). Use for the machine
+   * bed overlay. Board preview / CAM head need the default (file orientation).
+   */
+  keepGcodeOrientation?: boolean;
+}
+
+/** Reflect X about the viewBox center — involution (same as bottom-side G-code mirror). */
+function mirrorXValue(x: number, viewBox: [number, number, number, number]): number {
+  return viewBox[0] * 2 + viewBox[2] - x;
+}
+
 /**
  * Map a G-code work XY point (mm) onto display (source) coordinates used by CAM chains.
  *
  * When the job records an origin anchor (board outline BL → machine place), mapping is
  * exact so work zero lands on the physical board corner. Otherwise fall back to
  * stretching job.bounds onto the display-chain bbox.
+ *
+ * Bottom-side jobs emit mirrored G-code but keep preview chains in file orientation —
+ * by default this un-mirrors X so the head/zero sit on the copper, not its reflection.
  */
 export function jobMmToDisplay(
   xMm: number,
   yMm: number,
-  job: Pick<GcodeJob, "bounds" | "originAnchorMm">,
+  job: Pick<GcodeJob, "bounds" | "originAnchorMm" | "mirrorX" | "mirrorViewBox">,
   displayChains: EngraveChain[],
   sourceUnits: SourceUnits = "mm",
+  options?: JobMmToDisplayOptions,
 ): [number, number] | null {
+  const unmirror =
+    !options?.keepGcodeOrientation && Boolean(job.mirrorX) && job.mirrorViewBox != null;
+  const viewBox = job.mirrorViewBox;
+
   const anchor = job.originAnchorMm;
   if (anchor) {
     // machine = plotMm + (place - anchor)  ⇒  plotMm = machine - place + anchor
     const plotXMm = xMm - anchor.placeX + anchor.x;
     const plotYMm = yMm - anchor.placeY + anchor.y;
-    return [
-      mmToSourceUnits(plotXMm, sourceUnits),
-      -mmToSourceUnits(plotYMm, sourceUnits),
-    ];
+    let x = mmToSourceUnits(plotXMm, sourceUnits);
+    const y = -mmToSourceUnits(plotYMm, sourceUnits);
+    if (unmirror && viewBox) {
+      x = mirrorXValue(x, viewBox);
+    }
+    return [x, y];
   }
 
   const { minX, minY, maxX, maxY } = job.bounds;
@@ -63,10 +86,12 @@ export function jobMmToDisplay(
     return null;
   }
 
-  return [
-    d.minX + ((xMm - minX) / w) * (d.maxX - d.minX),
-    d.maxY - ((yMm - minY) / h) * (d.maxY - d.minY),
-  ];
+  let x = d.minX + ((xMm - minX) / w) * (d.maxX - d.minX);
+  const y = d.maxY - ((yMm - minY) / h) * (d.maxY - d.minY);
+  if (unmirror && viewBox) {
+    x = mirrorXValue(x, viewBox);
+  }
+  return [x, y];
 }
 
 /** Total G1 XY cut distance in the motion model (mm). */
@@ -75,7 +100,7 @@ export function gcodeSimCutLengthMm(motion: { keyframes: { cutDistMm: number }[]
   return last?.cutDistMm ?? 0;
 }
 
-export interface LoopPassProgress {
+interface LoopPassProgress {
   /** Fully finished XY laps (0-based count). */
   completedPasses: number;
   /** Distance along the display path within the current lap. */

@@ -14,6 +14,7 @@ import {
   removeProfile,
   upsertProfile,
 } from "../lib/machine/profileStore";
+import { useAppStore } from "../app/store";
 import { useI18n } from "../i18n";
 import type { MachineConsoleHandle } from "./MachineConsole";
 import type { MachineJobBinding, MachineSdBinding } from "./MachineFilesPanel";
@@ -204,7 +205,7 @@ export function MachinePanel({
     stopJob,
   } = conn;
 
-  const [connectError, setConnectError] = useState<string | null>(null);
+  const pushToast = useAppStore((s) => s.pushToast);
   const [connecting, setConnecting] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -312,17 +313,18 @@ export function MachinePanel({
 
   async function handleConnectClick() {
     if (connected) {
-      setConnectError(null);
       await handleDisconnect();
       return;
     }
 
     setConnecting(true);
-    setConnectError(null);
     try {
       await handleConnect();
     } catch (err) {
-      setConnectError(err instanceof Error ? err.message : t("machine.connectError"));
+      pushToast(
+        err instanceof Error ? err.message : t("machine.connectError"),
+        "warning",
+      );
     } finally {
       setConnecting(false);
     }
@@ -461,6 +463,13 @@ export function MachinePanel({
       stopDisabled: !connected || !streaming || !driver.capabilities.abortStream,
       canEmergencyStop: driver.capabilities.emergencyStop,
       emergencyStopDisabled: !connected || !driver.capabilities.emergencyStop,
+      connected,
+      connecting,
+      connectDisabled: streaming || commandBusy || connecting,
+      profileName: activeProfile.name,
+      onConnectToggle: () => {
+        void handleConnectClick();
+      },
       runJob: (nextJob) => jobActionsRef.current.runJob(nextJob),
       onPauseResume: () => jobActionsRef.current.pauseResume(),
       onStop: () => jobActionsRef.current.stop(),
@@ -475,8 +484,10 @@ export function MachinePanel({
     streaming,
     paused,
     connected,
+    connecting,
     commandBusy,
     canStream,
+    activeProfile.name,
     driver.capabilities.pauseResume,
     driver.capabilities.abortStream,
     driver.capabilities.emergencyStop,
@@ -558,14 +569,6 @@ export function MachinePanel({
 
       <div className="panel-pane__body">
         <div className="machine-stage__column">
-          {connectError ? (
-            <p className="machine-notice machine-notice--warning" role="alert">
-              {connectError}
-            </p>
-          ) : null}
-
-          {connecting ? <p className="machine-notice">{t("machine.connecting")}</p> : null}
-
           <div className="machine-actions">
           <div className={`machine-position${connected ? "" : " machine-position--offline"}`}>
             <div className="machine-position__row">
@@ -691,5 +694,7 @@ export function MachinePanel({
           onClose={() => setProfileEditOpen(false)}
         />
       ) : null}
-    </div>  );
+
+    </div>
+  );
 }

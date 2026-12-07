@@ -1,10 +1,10 @@
-import type { PlotResult } from "@tracespace/core";
+import type { PlotResult } from "../gerber/types";
 
 import type { Layer } from "../gerber/types";
 import type { SourceUnits } from "../gerber/sourceUnits";
 import { mmToSourceUnits, sourceUnitsToMm } from "../gerber/sourceUnits";
 
-import { offsetCenterlinePass } from "./clipperGeom";
+import { offsetCenterlines } from "./boardPlan";
 import type { ExposurePlan } from "./exposure";
 import { jobOriginBoundsMm } from "./exposure";
 import type { ExposureGcodeSettings } from "./gcode";
@@ -12,7 +12,7 @@ import { extractOutlineLoops } from "./outlineExtract";
 import { buildMillOutlineGcodeFromChains } from "./millOutlineGcode";
 import type { EngraveChain } from "./serpentine";
 
-export interface OutlinePlanSettings extends ExposureGcodeSettings {
+interface OutlinePlanSettings extends ExposureGcodeSettings {
   safeZMm?: number;
   cutDepthMm?: number;
   peckDepthMm?: number;
@@ -59,7 +59,7 @@ export function planOutlineFromLayer(
   const toolRadiusSource = mmToSourceUnits(toolDiameterMm, sourceUnits) / 2;
   const marginSource = mmToSourceUnits(settings.margin ?? 0, sourceUnits);
 
-  const plotChains: EngraveChain[] = [];
+  const jobs: { centerline: Point[]; delta: number }[] = [];
   for (const loop of loops) {
     const joinTol = Math.max(loop.strokeWidth * 0.75, 0.05);
     const [fx, fy] = loop.centerline[0];
@@ -67,8 +67,21 @@ export function planOutlineFromLayer(
     if (Math.hypot(fx - lx, fy - ly) > joinTol) {
       continue;
     }
-    const delta = loop.strokeWidth / 2 + toolRadiusSource + marginSource;
-    const offsetPath = offsetCenterlinePass(loop.centerline, delta, true);
+    jobs.push({
+      centerline: loop.centerline,
+      delta: loop.strokeWidth / 2 + toolRadiusSource + marginSource,
+    });
+  }
+
+  // Kernel only — without wasm outline stays empty (no JS offsetCenterlinePass).
+  const kernelPaths =
+    offsetCenterlines(
+      jobs.map((job) => job.centerline),
+      jobs.map((job) => job.delta),
+      true,
+    ) ?? [];
+  const plotChains: EngraveChain[] = [];
+  for (const offsetPath of kernelPaths) {
     if (offsetPath.length < 2) {
       continue;
     }

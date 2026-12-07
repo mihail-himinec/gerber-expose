@@ -1,5 +1,5 @@
-import type { GerberTree } from "@tracespace/parser";
-import type { ImageTree } from "@tracespace/plotter";
+import type { GerberTree } from "../gerber/own/parseTypes";
+import type { ImageTree } from "../gerber/own/plotTypes";
 
 import type { ExposureElement } from "../cam/exposureElements";
 import type { Point } from "../cam/extractGeometry";
@@ -7,7 +7,10 @@ import type { Point } from "../cam/extractGeometry";
 /** Gerber LPD/LPC state for pour layers (EasyEDA, KiCad). */
 export interface LayerPolarity {
   usesClear: boolean;
-  /** Union(LPD regions) − union(LPC regions); plot coords, Y-up. */
+  /**
+   * Precomputed union(LPD) − union(LPC), plot coords, Y-up.
+   * Null asks flatten to compose the pour in the kernel.
+   */
   composedPour: Point[][] | null;
 }
 

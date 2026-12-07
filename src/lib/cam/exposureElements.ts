@@ -6,10 +6,9 @@ import {
   RECTANGLE,
   type ImageGraphic,
   type ImageTree,
-} from "@tracespace/plotter";
+} from "../gerber/own/plotTypes";
 
 import type { Point } from "./extractGeometry";
-import { polygonArea } from "./clipperGeom";
 import {
   pathIsClosed,
   pathSubchainsFromSegments,
@@ -20,7 +19,7 @@ import {
 } from "./extractGeometry";
 import { isComplexFillRegion } from "./polygonTopology";
 
-export type ExposureElementKind = "trace" | "pad" | "pour";
+type ExposureElementKind = "trace" | "pad" | "pour";
 
 /** Gerber stroke from plot-tree: centerline path + aperture width. */
 export interface TraceElement {
@@ -31,17 +30,17 @@ export interface TraceElement {
 }
 
 /** Native pad geometry from Gerber flash — not tessellated SVG paths. */
-export type PadShape =
+type PadShape =
   | { type: "circle"; cx: number; cy: number; r: number }
   | { type: "rect"; x: number; y: number; xSize: number; ySize: number; r?: number }
   | { type: "polygon"; points: Point[] };
 
-export interface PadElement {
+interface PadElement {
   kind: "pad";
   shape: PadShape;
 }
 
-export interface PourElement {
+interface PourElement {
   kind: "pour";
   /** One closed contour per pen-up subchain; multiple contours → even-odd holes. */
   contours: Point[][];
@@ -161,19 +160,6 @@ export function padShapeToPolygon(shape: PadShape): Point[] {
     case "polygon":
       return shape.points;
   }
-}
-
-/** Largest contour — used by offset pour fill when a single polygon is required. */
-export function pourPrimaryContour(element: PourElement): Point[] {
-  if (element.contours.length === 0) {
-    return [];
-  }
-  if (element.contours.length === 1) {
-    return element.contours[0];
-  }
-  return element.contours.reduce((best, contour) =>
-    polygonArea(contour) > polygonArea(best) ? contour : best,
-  );
 }
 
 export function countElementsByKind(elements: ExposureElement[]): Record<ExposureElementKind, number> {

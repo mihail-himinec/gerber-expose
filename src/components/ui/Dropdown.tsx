@@ -62,7 +62,12 @@ export function Dropdown({
     const spaceAbove = rect.top - gap - viewportPad;
     const openUp = spaceBelow < 140 && spaceAbove > spaceBelow;
     const maxHeight = Math.max(120, Math.min(preferredMax, openUp ? spaceAbove : spaceBelow));
-    const width = Math.min(rect.width, window.innerWidth - viewportPad * 2);
+    // Picker triggers can be icon-sized; menu must still fit option labels.
+    const minWidth = variant === "picker" ? 120 : rect.width;
+    const width = Math.min(
+      Math.max(rect.width, minWidth),
+      window.innerWidth - viewportPad * 2,
+    );
     const left = Math.min(
       Math.max(viewportPad, rect.left),
       Math.max(viewportPad, window.innerWidth - width - viewportPad),

@@ -1,5 +1,5 @@
-import type { PlotResult } from "@tracespace/core";
-import type { ImageTree } from "@tracespace/plotter";
+import type { PlotResult } from "../gerber/types";
+import type { ImageTree } from "../gerber/own/plotTypes";
 
 import type { Layer } from "../gerber/types";
 import type { SourceUnits } from "../gerber/sourceUnits";
@@ -7,6 +7,7 @@ import { mmToSourceUnits, sourceUnitsToMm } from "../gerber/sourceUnits";
 
 import type { MachineTool } from "../machine/types";
 
+import { drillVisitOrder } from "./boardPlan";
 import type { DrillFitInfo, ExposurePlan } from "./exposure";
 import { jobOriginBoundsMm } from "./exposure";
 import { extractDrillHits, extractDrillHitsFromTrees, drillHitCenter, isDrillSlot, type DrillHit } from "./drillExtract";
@@ -16,7 +17,7 @@ import type { ExposureGcodeSettings } from "./gcode";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
 
-export interface DrillPlanSettings extends ExposureGcodeSettings {
+interface DrillPlanSettings extends ExposureGcodeSettings {
   /** Head that performs the drill pass — decides the postprocessor. */
   tool: MachineTool;
   drillDwellMs: number;
@@ -52,6 +53,39 @@ function flipYChains(chains: EngraveChain[]): EngraveChain[] {
   }));
 }
 
+function travelForOrder(hits: DrillHit[], order: ArrayLike<number>): {
+  hits: DrillHit[];
+  travelSegments: HatchSegment[];
+} {
+  const ordered: DrillHit[] = [];
+  const travelSegments: HatchSegment[] = [];
+  for (let i = 0; i < order.length; i += 1) {
+    const next = hits[order[i]];
+    if (!next) {
+      continue;
+    }
+    if (ordered.length > 0) {
+      const lastC = drillHitCenter(ordered[ordered.length - 1]);
+      const nextC = drillHitCenter(next);
+      if (Math.hypot(nextC.x - lastC.x, nextC.y - lastC.y) >= 1e-6) {
+        travelSegments.push({
+          x1: lastC.x,
+          y1: lastC.y,
+          x2: nextC.x,
+          y2: nextC.y,
+        });
+      }
+    }
+    ordered.push(next);
+  }
+  return { hits: ordered, travelSegments };
+}
+
+function identityHitOrder(hits: DrillHit[]): number[] {
+  return hits.map((_, index) => index);
+}
+
+/** Nearest-neighbor visit order through the board kernel; input order without wasm. */
 function orderHitsNearestNeighbor(hits: DrillHit[]): {
   hits: DrillHit[];
   travelSegments: HatchSegment[];
@@ -59,41 +93,7 @@ function orderHitsNearestNeighbor(hits: DrillHit[]): {
   if (hits.length <= 1) {
     return { hits: [...hits], travelSegments: [] };
   }
-
-  const remaining = [...hits];
-  const ordered: DrillHit[] = [remaining.shift()!];
-  const travelSegments: HatchSegment[] = [];
-
-  while (remaining.length > 0) {
-    const last = ordered[ordered.length - 1];
-    const lastC = drillHitCenter(last);
-    let bestIndex = 0;
-    let bestDistance = Infinity;
-
-    for (let i = 0; i < remaining.length; i += 1) {
-      const hit = remaining[i];
-      const c = drillHitCenter(hit);
-      const distance = Math.hypot(c.x - lastC.x, c.y - lastC.y);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = i;
-      }
-    }
-
-    const next = remaining.splice(bestIndex, 1)[0];
-    const nextC = drillHitCenter(next);
-    if (Math.hypot(nextC.x - lastC.x, nextC.y - lastC.y) >= 1e-6) {
-      travelSegments.push({
-        x1: lastC.x,
-        y1: lastC.y,
-        x2: nextC.x,
-        y2: nextC.y,
-      });
-    }
-    ordered.push(next);
-  }
-
-  return { hits: ordered, travelSegments };
+  return travelForOrder(hits, drillVisitOrder(hits) ?? identityHitOrder(hits));
 }
 
 /** Laser drill preview: a burned disc at each hole (kind=bore). */

@@ -1,0 +1,426 @@
+import { useCallback, useEffect, useRef } from "react";
+
+import { boardPxPerMm, boardPxToMm } from "../../lib/viewer/displayScale";
+import type { BoardScene } from "../../lib/viewer/boardScene";
+import type { ViewerRefs } from "./useViewerRefs";
+import { clampZoom } from "./viewerUtils";
+
+interface UseViewerCameraOptions {
+  boardScene: BoardScene | null;
+  widthPx: number;
+  heightPx: number;
+  isLiveBurnActive: () => boolean;
+}
+
+/** Pan / zoom / fit, content CSS transform, pointer handlers and the status cursor. */
+export function useViewerCamera(
+  refs: ViewerRefs,
+  { boardScene, widthPx, heightPx, isLiveBurnActive }: UseViewerCameraOptions,
+) {
+  const {
+    stageRef,
+    contentRef,
+    fitScaleRef,
+    panRef,
+    zoomRef,
+    widthPxRef,
+    heightPxRef,
+    viewBoxMmRef,
+    viewModeRef,
+    flipHorizontalRef,
+    placementActiveRef,
+    placeXRef,
+    placeYRef,
+    onPlacementChangeRef,
+    onPlacementCommitRef,
+    onStatusChangeRef,
+    camDrillModeRef,
+    camSimActiveRef,
+    applyFullViewRef,
+    applyPanViewRef,
+    redrawHeadLayerRef,
+    redrawCamLayerRef,
+  } = refs;
+
+  const draggingRef = useRef(false);
+  const placingRef = useRef(false);
+  const dragStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
+  const placeStartRef = useRef({ x: 0, y: 0, placeX: 0, placeY: 0 });
+
+  const viewRafRef = useRef<number | null>(null);
+  const statusRafRef = useRef<number | null>(null);
+  const pendingCursorRef = useRef<{ x: number; y: number } | null>(null);
+  const viewPassRef = useRef<"pan" | "full">("pan");
+
+  const contentMirrorsX = useCallback((): boolean => {
+    return (viewModeRef.current === "bottom") !== flipHorizontalRef.current;
+  }, [viewModeRef, flipHorizontalRef]);
+
+  const syncContentTransform = useCallback(() => {
+    const content = contentRef.current;
+    if (!content) {
+      return;
+    }
+    const pan = panRef.current;
+    const totalScale = fitScaleRef.current * zoomRef.current;
+    // Mirror about the board's left edge in board pixels (origin is 0,0), then
+    // pan/zoom. Flip and bottom view share this CSS plane — board and CAM stay
+    // painted in the top orientation and are not restroked.
+    if (contentMirrorsX()) {
+      const boardW = widthPxRef.current;
+      content.style.transform =
+        `translate(${pan.x}px, ${pan.y}px) scale(${totalScale}) translate(${boardW}px, 0) scale(-1, 1)`;
+    } else {
+      content.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${totalScale})`;
+    }
+  }, [contentMirrorsX, contentRef, panRef, fitScaleRef, zoomRef, widthPxRef]);
+
+  const scheduleViewUpdate = useCallback((fullRedraw = false) => {
+    if (fullRedraw) {
+      viewPassRef.current = "full";
+    }
+    if (viewRafRef.current != null) {
+      return;
+    }
+    viewRafRef.current = requestAnimationFrame(() => {
+      viewRafRef.current = null;
+      const pass = viewPassRef.current;
+      viewPassRef.current = "pan";
+      try {
+        if (pass === "full") {
+          applyFullViewRef.current?.();
+        } else {
+          applyPanViewRef.current?.();
+        }
+      } catch (err) {
+        console.error("BoardViewer view update failed:", err);
+      }
+    });
+  }, [applyFullViewRef, applyPanViewRef]);
+
+  const scheduleStatusUpdate = useCallback((cursor: { x: number; y: number } | null) => {
+    pendingCursorRef.current = cursor;
+    if (statusRafRef.current != null) {
+      return;
+    }
+    statusRafRef.current = requestAnimationFrame(() => {
+      statusRafRef.current = null;
+      onStatusChangeRef.current?.({
+        cursor: pendingCursorRef.current,
+        // Relative to fit (100% = fitted). Wheel zoom changes this; pan does not.
+        zoom: zoomRef.current * 100,
+      });
+    });
+  }, [onStatusChangeRef, zoomRef]);
+
+  const applyFit = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+
+    const padding = 48;
+    const nextFit = Math.max(
+      Math.min(
+        (stage.clientWidth - padding) / widthPx,
+        (stage.clientHeight - padding) / heightPx,
+      ),
+      0.01,
+    );
+
+    fitScaleRef.current = nextFit;
+    zoomRef.current = 1;
+    panRef.current = {
+      x: (stage.clientWidth - widthPx * nextFit) / 2,
+      y: (stage.clientHeight - heightPx * nextFit) / 2,
+    };
+
+    applyFullViewRef.current?.();
+    scheduleStatusUpdate(pendingCursorRef.current);
+  }, [widthPx, heightPx, scheduleStatusUpdate, stageRef, fitScaleRef, zoomRef, panRef, applyFullViewRef]);
+
+  const applyFitRef = useRef(applyFit);
+  applyFitRef.current = applyFit;
+
+  useEffect(() => {
+    applyFitRef.current();
+  }, [widthPx, heightPx]);
+
+  // Fit only when a board first appears — later scene refreshes (opacity, hatch
+  // dimming, placement edits) must not reset the user's pan/zoom.
+  const hadBoardSceneRef = useRef(false);
+  useEffect(() => {
+    if (!boardScene) {
+      hadBoardSceneRef.current = false;
+      return;
+    }
+    if (!hadBoardSceneRef.current) {
+      hadBoardSceneRef.current = true;
+      applyFitRef.current();
+    }
+  }, [boardScene]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+
+    // Redraw directly (like the "fit" button) instead of via scheduleViewUpdate:
+    // that path shares viewRafRef, which can get stuck non-null if a pending RAF
+    // is dropped (tab hidden / window blurred), leaving resize a no-op until the
+    // user clicks "fit". A dedicated local RAF is always reset, so resize is reliable.
+    let resizeRaf: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (resizeRaf != null) {
+        return;
+      }
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        applyFullViewRef.current?.();
+      });
+    });
+    observer.observe(stage);
+    return () => {
+      if (resizeRaf != null) {
+        cancelAnimationFrame(resizeRaf);
+      }
+      observer.disconnect();
+    };
+  }, [stageRef, applyFullViewRef]);
+
+  const endDrag = useCallback(() => {
+    const wasPlacing = placingRef.current;
+    draggingRef.current = false;
+    placingRef.current = false;
+    stageRef.current?.classList.remove("dragging");
+    stageRef.current?.classList.remove("placing");
+    if (wasPlacing) {
+      onPlacementCommitRef.current?.();
+    }
+  }, [stageRef, onPlacementCommitRef]);
+
+  const zoomAtScreenPoint = useCallback(
+    (clientX: number, clientY: number, deltaY: number) => {
+      const stage = stageRef.current;
+      if (!stage) {
+        return;
+      }
+
+      const factor = deltaY < 0 ? 1.12 : 1 / 1.12;
+      const rect = stage.getBoundingClientRect();
+      const localX = clientX - rect.left;
+      const localY = clientY - rect.top;
+      const fit = fitScaleRef.current;
+      const prevZoom = zoomRef.current;
+      const nextZoom = clampZoom(prevZoom * factor);
+      const prevTotal = fit * prevZoom;
+      const nextTotal = fit * nextZoom;
+      const pan = panRef.current;
+
+      zoomRef.current = nextZoom;
+      panRef.current = {
+        x: localX - ((localX - pan.x) * nextTotal) / prevTotal,
+        y: localY - ((localY - pan.y) * nextTotal) / prevTotal,
+      };
+
+      syncContentTransform();
+      // The board bitmap and the toolpath paths stay as they are. Zoom is the CSS
+      // scale on the stage content, same as pan. Grid and the machine head live
+      // in screen space, so they are redrawn. Drill rings are a screen-pixel
+      // stroke on the retained paths; a hatch stroke is already in board pixels.
+      redrawHeadLayerRef.current?.();
+      if (camDrillModeRef.current && !camSimActiveRef.current && !isLiveBurnActive()) {
+        redrawCamLayerRef.current?.();
+      }
+      scheduleViewUpdate();
+      scheduleStatusUpdate(pendingCursorRef.current);
+    },
+    [
+      isLiveBurnActive,
+      scheduleViewUpdate,
+      scheduleStatusUpdate,
+      syncContentTransform,
+      stageRef,
+      fitScaleRef,
+      zoomRef,
+      panRef,
+      camDrillModeRef,
+      camSimActiveRef,
+      redrawHeadLayerRef,
+      redrawCamLayerRef,
+    ],
+  );
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) {
+      return;
+    }
+
+    function onWheel(event: WheelEvent) {
+      event.preventDefault();
+      event.stopPropagation();
+      zoomAtScreenPoint(event.clientX, event.clientY, event.deltaY);
+    }
+
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [zoomAtScreenPoint, stageRef]);
+
+  useEffect(() => {
+    return () => {
+      // Must null refs after cancel — otherwise scheduleStatusUpdate /
+      // scheduleViewUpdate see a stale id and permanently no-op (Strict Mode
+      // remount and tab blur are common ways a pending RAF never runs its body).
+      if (viewRafRef.current != null) {
+        cancelAnimationFrame(viewRafRef.current);
+        viewRafRef.current = null;
+      }
+      if (statusRafRef.current != null) {
+        cancelAnimationFrame(statusRafRef.current);
+        statusRafRef.current = null;
+      }
+    };
+  }, []);
+
+  const handlePointerDown = useCallback((event: React.PointerEvent) => {
+    if (event.button !== 0 && event.button !== 1) {
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    const placeWithAlt = event.button === 0 && event.altKey && placementActiveRef.current;
+    if (placeWithAlt) {
+      placingRef.current = true;
+      draggingRef.current = false;
+      stageRef.current?.classList.add("placing");
+      placeStartRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        placeX: placeXRef.current,
+        placeY: placeYRef.current,
+      };
+      return;
+    }
+
+    placingRef.current = false;
+    draggingRef.current = true;
+    stageRef.current?.classList.add("dragging");
+    dragStartRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      panX: panRef.current.x,
+      panY: panRef.current.y,
+    };
+  }, [placementActiveRef, placeXRef, placeYRef, stageRef, panRef]);
+
+  const handlePointerMove = useCallback(
+    (event: React.PointerEvent) => {
+      const stage = stageRef.current;
+      if (!stage) {
+        return;
+      }
+
+      const scale = fitScaleRef.current * zoomRef.current;
+      const rect = stage.getBoundingClientRect();
+      const localX = (event.clientX - rect.left - panRef.current.x) / scale;
+      const localY = (event.clientY - rect.top - panRef.current.y) / scale;
+      const mirrors = contentMirrorsX();
+      const boardX = mirrors ? widthPxRef.current - localX : localX;
+      const viewBoxMm = viewBoxMmRef.current;
+      const [, minYMm] = viewBoxMm;
+      const pxPerMm = boardPxPerMm(viewBoxMm, widthPxRef.current, heightPxRef.current);
+
+      scheduleStatusUpdate({
+        x: viewBoxMm[0] + boardPxToMm(boardX, pxPerMm),
+        y: minYMm + boardPxToMm(localY, pxPerMm),
+      });
+
+      if (placingRef.current) {
+        const start = placeStartRef.current;
+        const mmPerPx = 1 / (scale * pxPerMm);
+        // Keep screen-space drag direction when the board content is CSS-mirrored.
+        const dPlaceX = (event.clientX - start.x) * mmPerPx * (mirrors ? -1 : 1);
+        const dPlaceY = -(event.clientY - start.y) * mmPerPx;
+        const nextX = Math.round((start.placeX + dPlaceX) * 10) / 10;
+        const nextY = Math.round((start.placeY + dPlaceY) * 10) / 10;
+        if (nextX !== placeXRef.current || nextY !== placeYRef.current) {
+          onPlacementChangeRef.current?.(nextX, nextY);
+        }
+        return;
+      }
+
+      if (!draggingRef.current) {
+        return;
+      }
+
+      const start = dragStartRef.current;
+      panRef.current = {
+        x: start.panX + (event.clientX - start.x),
+        y: start.panY + (event.clientY - start.y),
+      };
+      syncContentTransform();
+      // Redraw bed/zero immediately so they track pan without waiting for the next frame.
+      redrawHeadLayerRef.current?.();
+      scheduleViewUpdate();
+    },
+    [
+      contentMirrorsX,
+      scheduleViewUpdate,
+      scheduleStatusUpdate,
+      syncContentTransform,
+      stageRef,
+      fitScaleRef,
+      zoomRef,
+      panRef,
+      widthPxRef,
+      heightPxRef,
+      viewBoxMmRef,
+      placeXRef,
+      placeYRef,
+      onPlacementChangeRef,
+      redrawHeadLayerRef,
+    ],
+  );
+
+  const handlePointerUp = useCallback(
+    (event: React.PointerEvent) => {
+      if (draggingRef.current || placingRef.current) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      endDrag();
+    },
+    [endDrag],
+  );
+
+  const handlePointerCancel = useCallback(
+    (event: React.PointerEvent) => {
+      if (draggingRef.current || placingRef.current) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      endDrag();
+    },
+    [endDrag],
+  );
+
+  const handlePointerLeave = useCallback(() => {
+    scheduleStatusUpdate(null);
+  }, [scheduleStatusUpdate]);
+
+  return {
+    applyFitRef,
+    contentMirrorsX,
+    syncContentTransform,
+    scheduleViewUpdate,
+    scheduleStatusUpdate,
+    pointerHandlers: {
+      onPointerDown: handlePointerDown,
+      onPointerMove: handlePointerMove,
+      onPointerUp: handlePointerUp,
+      onPointerCancel: handlePointerCancel,
+      onPointerLeave: handlePointerLeave,
+    },
+  };
+}

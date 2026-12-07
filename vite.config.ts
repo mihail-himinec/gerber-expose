@@ -11,6 +11,11 @@ export default defineConfig(async () => ({
   // Relative asset URLs for static hosting (subdir / odd publish roots).
   base: "./",
 
+  // Module workers (CAM) + dynamic wasm imports need ES format, not IIFE.
+  worker: {
+    format: "es",
+  },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
@@ -29,7 +34,7 @@ export default defineConfig(async () => ({
       : undefined,
     watch: {
       // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      ignored: ["**/src-tauri/**", "**/clipper-wasm/target/**"],
     },
   },
 }));

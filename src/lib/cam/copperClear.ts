@@ -1,18 +1,13 @@
-import type { ImageTree } from "@tracespace/plotter";
+import type { ImageTree } from "../gerber/own/plotTypes";
 
+import { differenceBoardPolygons, isolationRings, resolveFootprint } from "./boardPlan";
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
-import {
-  differencePolygons,
-  offsetPolygons,
-  unionPolygons,
-  unionPolygonsEvenOdd,
-} from "./clipperGeom";
 import { countElementsByKind, extractExposureElements } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
 import { buildHatchFromFillRegions } from "./exposureFillHatch";
 import type { Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
-import type { RenderFillRegion } from "./extractRenderGeometry";
+import type { RenderFillRegion } from "./fillRegion";
 import type { EngraveChain } from "./serpentine";
 import type { FlattenedLayer } from "../layer";
 
@@ -20,24 +15,21 @@ import type { FlattenedLayer } from "../layer";
  * True copper area as polygons-with-holes. Each island is resolved with its own
  * fill rule (even-odd keeps letter counters / annular voids). Islands are NOT
  * re-unioned with NonZero — that would fill holes back in and break clear mode.
+ * Runs through the board kernel only; without wasm, returns no copper.
  */
-export function copperFootprint(flattened: FlattenedLayer): Point[][] {
-  const islandPolys: Point[][] = [];
-  for (const island of flattened.islands) {
-    const contours = island.contours.filter((contour) => contour.length >= 3);
-    if (contours.length === 0) {
-      continue;
-    }
-    const resolved = island.evenOdd
-      ? unionPolygonsEvenOdd(contours)
-      : unionPolygons(contours);
-    islandPolys.push(...resolved);
-  }
-  return islandPolys;
+function copperFootprint(flattened: FlattenedLayer): Point[][] {
+  return (
+    resolveFootprint(
+      flattened.islands.map((island) => ({
+        contours: island.contours,
+        evenOdd: island.evenOdd,
+      })),
+    ) ?? []
+  );
 }
 
 /** Axis-aligned board rectangle from copper bounds, expanded by a border (source units). */
-export function boardRectFromBounds(
+function boardRectFromBounds(
   bounds: FlattenedLayer["bounds"],
   border: number,
 ): Point[] {
@@ -57,7 +49,10 @@ function emptyCounts(): Record<"trace" | "pad" | "pour", number> {
   return { trace: 0, pad: 0, pour: 0 };
 }
 
-/** Negative copper-clear: hatch the area between the board outline and the copper. */
+/**
+ * Negative copper-clear: hatch the area between the board outline and the copper.
+ * Board − copper runs through the board kernel only; without wasm, returns an empty plan.
+ */
 export function buildClearFill(
   flattened: FlattenedLayer,
   plotTree: ImageTree,
@@ -72,7 +67,7 @@ export function buildClearFill(
       ? options.boardOutline
       : [boardRectFromBounds(flattened.bounds, border)];
 
-  const negative = differencePolygons(board, copper);
+  const negative = differenceBoardPolygons(board, copper) ?? [];
   if (negative.length === 0) {
     return {
       segments: [],
@@ -99,22 +94,11 @@ export function buildClearFill(
   };
 }
 
-function closeRing(ring: Point[]): Point[] {
-  if (ring.length < 2) {
-    return ring;
-  }
-  const [fx, fy] = ring[0];
-  const [lx, ly] = ring[ring.length - 1];
-  if (Math.hypot(fx - lx, fy - ly) > 1e-6) {
-    return [...ring, [fx, fy]];
-  }
-  return ring;
-}
-
 /**
  * Isolation routing: concentric outward offsets of the copper outline. The first
  * pass sits one spot-radius outside the copper edge so the laser kerf starts at
  * the boundary; further passes widen the cleared channel.
+ * Runs through the board kernel only; without wasm, returns an empty plan.
  */
 export function buildIsolationFill(
   flattened: FlattenedLayer,
@@ -125,16 +109,14 @@ export function buildIsolationFill(
   const copper = copperFootprint(flattened);
   const passCount = Math.max(1, Math.round(passes));
   const groups: EngraveChain[][] = [];
+  // Kernel only — without wasm isolation stays empty (no JS offsetPolygons).
+  const kernelRings = isolationRings(copper, params.spotRadius, params.rowStep, passCount) ?? [];
 
-  for (let i = 0; i < passCount; i += 1) {
-    const delta = params.spotRadius + i * params.rowStep;
-    const rings = offsetPolygons(copper, delta);
-    for (const ring of rings) {
-      if (ring.length < 3) {
-        continue;
-      }
-      groups.push([{ points: closeRing(ring) as [number, number][], kind: "trace" }]);
+  for (const ring of kernelRings) {
+    if (ring.length < 3) {
+      continue;
     }
+    groups.push([{ points: ring as [number, number][], kind: "trace" }]);
   }
 
   if (groups.length === 0) {

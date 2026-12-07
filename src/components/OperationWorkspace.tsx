@@ -2,16 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   exposureGeometryFingerprint,
-  planExposureFromLayer,
   type DrillFitInfo,
   type ExposurePlanSettings,
 } from "../lib/cam/exposure";
-import { planDrillFromLayer } from "../lib/cam/drill";
-import { planOutlineFromLayer } from "../lib/cam/outline";
 import { DEFAULT_EXPOSURE_SETTINGS } from "../lib/cam/defaultSettings";
 import { buildGcodeSimMotion, type GcodeSimMotion } from "../lib/cam/gcodeSimTiming";
 import type { EngraveChain } from "../lib/cam/serpentine";
+import type { CamMesh } from "../lib/cam/boardPlan";
 import { type GcodeJob } from "../lib/cam/gcode";
+import { cancelPlanCamJob, nextPlanCamRequestId, planCamJob } from "../lib/cam/planCamJob";
+import type { PlanCamKind } from "../lib/cam/planCamTypes";
 import { detectSourceUnits, mmToSourceUnits, sourceUnitsToMm } from "../lib/gerber/sourceUnits";
 import {
   exposableLayers,
@@ -32,49 +32,23 @@ import { engravePathLength } from "../lib/viewer/camSimulation";
 import type { OperationKind } from "../lib/machine";
 import type { MachineTool } from "../lib/machine/types";
 import { translateError, useI18n } from "../i18n";
+import { useAppStore } from "../app/store";
+import type { OperationInitialState, OperationPreviewSnapshot } from "../app/store/types";
 import { ExposurePanel } from "./ExposurePanel";
 
 export { DEFAULT_EXPOSURE_SETTINGS };
 
-export interface OperationPreviewSnapshot {
-  op: OperationKind;
-  job: GcodeJob | null;
-  displayChains: EngraveChain[];
-  showHatch: boolean;
-  drillMode: boolean;
-  spotDiameterSource: number | undefined;
-  toolDiameterSource: number | undefined;
-  engraveLengthMm: number;
-  /** Estimated real job duration (sec) from G-code motion model. */
-  simDurationSec: number;
-  simMotion: GcodeSimMotion | null;
-  feedRate: number;
-  previewStale: boolean;
-  generating: boolean;
-  /** Serializable slice for autosave / project files. */
-  settings: ExposurePlanSettings;
-  layerId: string | null;
-  engraveLineCount: number;
-  chainCount: number;
-  ringCount: number;
-  geometryFingerprint: string | null;
-}
-
-export interface OperationInitialState {
-  settings?: ExposurePlanSettings;
-  layerId?: string | null;
-  showHatch?: boolean;
-  job?: GcodeJob | null;
-  displayChains?: EngraveChain[];
-  engraveLineCount?: number;
-  chainCount?: number;
-  ringCount?: number;
-  geometryFingerprint?: string | null;
-}
+export type { OperationInitialState, OperationPreviewSnapshot };
 
 export interface PlacementHandlers {
   setPlace: (placeX: number, placeY: number) => void;
   commit: () => void;
+}
+
+/** Ribbon / toolbar hooks into the active CAM workspace. */
+export interface CamRibbonHandlers {
+  generate: () => void;
+  toggleHatch: () => void;
 }
 
 interface OperationWorkspaceProps {
@@ -85,12 +59,9 @@ interface OperationWorkspaceProps {
   /** Head assigned to this operation — decides drill postprocessor (laser vs mill). */
   tool: MachineTool;
   active: boolean;
-  simOpen: boolean;
   camDisabled?: boolean;
   /** Layer highlighted in the layers panel — sync into the CAM select when compatible. */
   panelLayerId?: string | null;
-  onStartSim: () => void;
-  onStopSim?: () => void;
   onGoToMachine?: () => void;
   onSendToSd?: (andRun: boolean) => void;
   onSendAndRun?: () => void;
@@ -101,6 +72,8 @@ interface OperationWorkspaceProps {
   initial?: OperationInitialState;
   /** Active op registers placeX/Y handlers for the shared BoardViewer Alt-drag. */
   onRegisterPlacement?: (handlers: PlacementHandlers | null) => void;
+  /** Active op registers generate / path toggle for the CAD ribbon. */
+  onRegisterCamRibbon?: (handlers: CamRibbonHandlers | null) => void;
 }
 
 export function OperationWorkspace({
@@ -110,11 +83,8 @@ export function OperationWorkspace({
   onRequestViewMode,
   tool,
   active,
-  simOpen,
   camDisabled = false,
   panelLayerId = null,
-  onStartSim,
-  onStopSim,
   onGoToMachine,
   onSendToSd,
   onSendAndRun,
@@ -124,6 +94,7 @@ export function OperationWorkspace({
   onError,
   initial,
   onRegisterPlacement,
+  onRegisterCamRibbon,
 }: OperationWorkspaceProps) {
   const { t } = useI18n();
   const isMillOp = kind === "mill";
@@ -158,12 +129,14 @@ export function OperationWorkspace({
   const [displayChains, setDisplayChains] = useState<EngraveChain[]>(
     initial?.displayChains ?? [],
   );
+  const [displayMesh, setDisplayMesh] = useState<CamMesh | null>(null);
   const [showHatch, setShowHatch] = useState(initial?.showHatch ?? false);
   const [generating, setGenerating] = useState(false);
-  const [flashMessage, setFlashMessage] = useState<string | null>(null);
+  const setFlashMessage = useAppStore((s) => s.setFlashMessage);
 
   const lastFingerprintRef = useRef<string | null>(initial?.geometryFingerprint ?? null);
   const generateRequestRef = useRef(0);
+  const planCamRequestRef = useRef<number | null>(null);
   const prevLayerIdRef = useRef<string | null>(layerId);
 
   const selectedLayer = useMemo(
@@ -273,8 +246,8 @@ export function OperationWorkspace({
     setRingCount(0);
     setDrillFit(null);
     setDisplayChains([]);
+    setDisplayMesh(null);
     setShowHatch(false);
-    setFlashMessage(null);
     lastFingerprintRef.current = null;
   }, []);
 
@@ -329,8 +302,11 @@ export function OperationWorkspace({
 
     const requestId = generateRequestRef.current + 1;
     generateRequestRef.current = requestId;
+    if (planCamRequestRef.current != null) {
+      cancelPlanCamJob(planCamRequestRef.current);
+      planCamRequestRef.current = null;
+    }
     setGenerating(true);
-    setFlashMessage(null);
     onError(null);
 
     await new Promise<void>((resolve) => {
@@ -346,47 +322,32 @@ export function OperationWorkspace({
         project.readResult,
         project.viewBox,
       );
-      // Yield once more so the generating spinner can paint before Clipper/hatch work.
-      const plan = await new Promise<ReturnType<typeof planExposureFromLayer>>((resolve, reject) => {
-        window.setTimeout(() => {
-          try {
-            resolve(
-              isOutlineLayer(layer)
-                ? planOutlineFromLayer(
-                    project.plotResult,
-                    layerId,
-                    project.readResult.layers,
-                    sourceUnits,
-                    settings,
-                  )
-                : isDrillLayer(layer)
-                  ? planDrillFromLayer(
-                      project.plotResult,
-                      layerId,
-                      project.readResult.layers,
-                      sourceUnits,
-                      { ...settings, tool: camTool },
-                    )
-                  : planExposureFromLayer(
-                      project.plotResult,
-                      project.renderLayersResult,
-                      layerId,
-                      project.viewBox,
-                      sourceUnits,
-                      settings,
-                      project.readResult.layers,
-                      project.readResult,
-                      viewMode === "bottom",
-                    ),
-            );
-          } catch (err) {
-            reject(err);
-          }
-        }, 0);
-      });
+      const kind: PlanCamKind = isOutlineLayer(layer)
+        ? "outline"
+        : isDrillLayer(layer)
+          ? "drill"
+          : "exposure";
+      const planRequestId = nextPlanCamRequestId();
+      planCamRequestRef.current = planRequestId;
+      const plan = await planCamJob(
+        {
+          kind,
+          layerId,
+          viewBox: project.viewBox,
+          sourceUnits,
+          settings: kind === "drill" ? { ...settings, tool: camTool } : settings,
+          layers: project.readResult.layers,
+          plotResult: project.plotResult,
+          readResult: kind === "exposure" ? project.readResult : undefined,
+          mirrorX: kind === "exposure" ? viewMode === "bottom" : false,
+        },
+        planRequestId,
+      );
       if (generateRequestRef.current !== requestId) {
+        cancelPlanCamJob(planRequestId);
         return;
       }
+      planCamRequestRef.current = null;
 
       setJob(plan.job);
       setEngraveLineCount(plan.engraveLineCount);
@@ -394,14 +355,20 @@ export function OperationWorkspace({
       setRingCount(plan.debug.ringCount);
       setDrillFit(plan.drillFit ?? null);
       setDisplayChains(plan.displayChains);
+      setDisplayMesh(plan.displayMesh ?? null);
       setShowHatch(true);
       lastFingerprintRef.current = fingerprintFor(layerId, settings);
     } catch (err) {
       if (generateRequestRef.current !== requestId) {
         return;
       }
+      const message = err instanceof Error ? err.message : String(err);
+      if (message === "CAM plan cancelled") {
+        return;
+      }
+      planCamRequestRef.current = null;
       resetResult();
-      onError(err instanceof Error ? translateError(err.message, t) : t("errors.generateGcode"));
+      onError(translateError(message, t));
     } finally {
       if (generateRequestRef.current === requestId) {
         setGenerating(false);
@@ -418,124 +385,6 @@ export function OperationWorkspace({
     onError,
     resetResult,
     t,
-  ]);
-
-  // After restore: rebuild overlay chains without regenerating the saved G-code.
-  // Chains aren't persisted; doing this sync during open blocked (and could OOM) large jobs.
-  const restoredOverlayDoneRef = useRef(false);
-  useEffect(() => {
-    if (restoredOverlayDoneRef.current) {
-      return;
-    }
-    if (camDisabled || !layerId || !job || displayChains.length > 0) {
-      if (!job || displayChains.length > 0) {
-        restoredOverlayDoneRef.current = true;
-      }
-      return;
-    }
-    // Wait until the toolpath overlay is shown — G-code itself remains usable.
-    if (!showHatch) {
-      return;
-    }
-    // Offset fill on dense boards (e.g. mchck B_Cu) is too heavy for a silent
-    // restore rebuild in WKWebView — skip overlay; user can Generate again.
-    if (settings.fillAlgorithm === "offset") {
-      restoredOverlayDoneRef.current = true;
-      return;
-    }
-
-    const layer = project.readResult.layers.find((item) => item.id === layerId);
-    if (!layer || !isGcodeLayer(layer)) {
-      restoredOverlayDoneRef.current = true;
-      return;
-    }
-
-    restoredOverlayDoneRef.current = true;
-    let cancelled = false;
-    const requestId = generateRequestRef.current;
-
-    void (async () => {
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      });
-      if (cancelled || generateRequestRef.current !== requestId) {
-        return;
-      }
-
-      try {
-        const sourceUnits = detectSourceUnits(
-          project.plotResult,
-          project.readResult,
-          project.viewBox,
-        );
-        const plan = await new Promise<ReturnType<typeof planExposureFromLayer>>((resolve, reject) => {
-          window.setTimeout(() => {
-            try {
-              resolve(
-                isOutlineLayer(layer)
-                  ? planOutlineFromLayer(
-                      project.plotResult,
-                      layerId,
-                      project.readResult.layers,
-                      sourceUnits,
-                      settings,
-                      false,
-                    )
-                  : isDrillLayer(layer)
-                    ? planDrillFromLayer(
-                        project.plotResult,
-                        layerId,
-                        project.readResult.layers,
-                        sourceUnits,
-                        { ...settings, tool: camTool },
-                        false,
-                      )
-                    : planExposureFromLayer(
-                        project.plotResult,
-                        project.renderLayersResult,
-                        layerId,
-                        project.viewBox,
-                        sourceUnits,
-                        settings,
-                        project.readResult.layers,
-                        project.readResult,
-                        viewMode === "bottom",
-                        false,
-                      ),
-              );
-            } catch (err) {
-              reject(err);
-            }
-          }, 0);
-        });
-        if (cancelled || generateRequestRef.current !== requestId) {
-          return;
-        }
-        setDisplayChains(plan.displayChains);
-        setEngraveLineCount((n) => n || plan.engraveLineCount);
-        setChainCount((n) => n || plan.job.chainCount);
-        setRingCount((n) => n || plan.debug.ringCount);
-        if (plan.drillFit) {
-          setDrillFit(plan.drillFit);
-        }
-      } catch {
-        // Keep saved G-code; overlay stays empty until the user regenerates.
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    camDisabled,
-    layerId,
-    job,
-    displayChains.length,
-    showHatch,
-    project,
-    settings,
-    camTool,
-    viewMode,
   ]);
 
   // Auto-regenerate the preview after a settings change (debounced).
@@ -580,6 +429,21 @@ export function OperationWorkspace({
     return () => onRegisterPlacement(null);
   }, [active, onRegisterPlacement, generate]);
 
+  useEffect(() => {
+    if (!active || !onRegisterCamRibbon) {
+      return;
+    }
+    onRegisterCamRibbon({
+      generate: () => {
+        void generate();
+      },
+      toggleHatch: () => {
+        setShowHatch((prev) => !prev);
+      },
+    });
+    return () => onRegisterCamRibbon(null);
+  }, [active, onRegisterCamRibbon, generate]);
+
   const handleLayerChange = useCallback(
     (id: string) => {
       setLayerId(id);
@@ -607,16 +471,13 @@ export function OperationWorkspace({
     }
   }, [job, project, layerId, kind, t, onError]);
 
-  const handleShowHatch = useCallback(() => {
-    setShowHatch((prev) => !prev);
-  }, []);
-
   // Report the preview snapshot upward so the shared viewer can render this op.
   useEffect(() => {
     onPreview({
       op: kind,
       job,
       displayChains,
+      displayMesh,
       showHatch,
       drillMode: isMillOp,
       spotDiameterSource,
@@ -639,6 +500,7 @@ export function OperationWorkspace({
     isMillOp,
     job,
     displayChains,
+    displayMesh,
     showHatch,
     spotDiameterSource,
     toolDiameterSource,
@@ -669,22 +531,15 @@ export function OperationWorkspace({
         exposureLayerId={layerId}
         onExposureLayerChange={handleLayerChange}
         onChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
-        onGenerate={() => void generate()}
         onDownload={() => void handleDownload()}
         onGoToMachine={onGoToMachine}
         onSendToSd={onSendToSd}
         onSendAndRun={onSendAndRun}
         machineConnected={machineConnected}
         sendStatus={sendStatus}
-        onShowHatch={handleShowHatch}
-        onStartSim={onStartSim}
-        onStopSim={onStopSim}
-        showHatch={showHatch}
-        simOpen={active && simOpen}
         exposureLayerMismatch={layerMismatch}
         previewStale={previewStale}
         generating={generating}
-        flashMessage={flashMessage}
         disabled={camDisabled}
       />
     </div>

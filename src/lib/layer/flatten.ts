@@ -1,14 +1,11 @@
-import type { GerberTree } from "@tracespace/parser";
 import {
   IMAGE_PATH,
   IMAGE_REGION,
   IMAGE_SHAPE,
-  type ImageGraphic,
-  type ImagePath,
   type ImageTree,
-} from "@tracespace/plotter";
+} from "../gerber/own/plotTypes";
 
-import { bufferStrokePolyline } from "../cam/clipperGeom";
+import { flattenBoardLayer, type LayerFlattenItem } from "../cam/boardPlan";
 import {
   boundingBox,
   pathIsClosed,
@@ -19,9 +16,8 @@ import {
   type Point,
 } from "../cam/extractGeometry";
 import { isComplexFillRegion } from "../cam/polygonTopology";
-import type { LayerModel } from "./types";
-import { flattenPolarityPour, parseTreeUsesClearPolarity } from "./polarity";
-import type { FlattenedIsland, FlattenedLayer } from "./types";
+import { polarityRegionGroups } from "./polarity";
+import type { FlattenedIsland, FlattenedLayer, LayerModel } from "./types";
 
 function classifyShapePolygon(polygon: Point[], pitch: number): "pour" | "pad" {
   if (isComplexFillRegion(polygon, pitch)) {
@@ -33,101 +29,136 @@ function classifyShapePolygon(polygon: Point[], pitch: number): "pour" | "pad" {
   return "pad";
 }
 
-function graphicToIslands(graphic: ImageGraphic, pitch: number): FlattenedIsland[] {
-  switch (graphic.type) {
-    case IMAGE_REGION: {
-      const contours = regionContoursFromSegments(graphic.segments).filter(
+const SOURCE_BY_CODE = ["trace", "pour", "pad"] as const;
+
+function shapeSource(polygon: Point[], pitch: number): 1 | 2 {
+  return classifyShapePolygon(polygon, pitch) === "pour" ? 1 : 2;
+}
+
+function appendPlotItems(
+  items: LayerFlattenItem[],
+  plotTree: ImageTree,
+  pitch: number,
+  skipRegions: boolean,
+): void {
+  for (const child of plotTree.children) {
+    if (skipRegions && child.type === IMAGE_REGION) {
+      continue;
+    }
+    if (child.type === IMAGE_REGION) {
+      const contours = regionContoursFromSegments(child.segments).filter(
         (contour) => contour.length >= 3,
       );
       if (contours.length === 0) {
-        return [];
+        continue;
       }
-      return [
-        {
-          contours,
-          evenOdd: contours.length > 1,
-          source: "pour",
-        },
-      ];
-    }
-
-    case IMAGE_PATH:
-      return pathGraphicToIslands(graphic);
-
-    case IMAGE_SHAPE: {
-      const polygon = shapeToPolygon(graphic.shape);
-      if (!polygon || polygon.length < 3) {
-        return [];
-      }
-      const source = classifyShapePolygon(polygon, pitch);
-      return [
-        {
-          contours: [polygon],
-          evenOdd: false,
-          source: source === "pour" ? "pour" : "pad",
-        },
-      ];
-    }
-
-    default:
-      return [];
-  }
-}
-
-/** One plot graphic → islands; closed stroke chains stay grouped for even-odd (O, e, 8). */
-function pathGraphicToIslands(path: ImagePath): FlattenedIsland[] {
-  const width = Math.max(path.width, 0.01);
-  const half = width / 2;
-  const subchains = pathSubchainsFromSegments(path.segments);
-  const closedLoops: Point[][] = [];
-  const islands: FlattenedIsland[] = [];
-
-  for (const chain of subchains) {
-    if (chain.length < 2) {
-      continue;
-    }
-
-    const loops = bufferStrokePolyline(chain, half, false).filter(
-      (loop) => loop.length >= 3,
-    );
-    if (loops.length === 0) {
-      continue;
-    }
-
-    if (pathIsClosed(chain, width)) {
-      closedLoops.push(...loops);
-      continue;
-    }
-
-    // A single stroke whose buffer produced more than one contour has self-overlapped
-    // into a ring (outer boundary + inner hole) — e.g. a silk circle or the bowl of an
-    // open-drawn "e". Keep the contours grouped as one even-odd island so the interior
-    // stays open in CAM hatching, matching the viewer's nonzero compositing.
-    if (loops.length > 1) {
-      islands.push({
-        contours: loops,
-        evenOdd: true,
-        source: "trace",
+      items.push({
+        kind: 1,
+        chains: contours,
+        radius: 0,
+        closed: [],
+        evenOdd: contours.length > 1,
+        source: 1,
       });
       continue;
     }
+    if (child.type === IMAGE_PATH) {
+      const width = Math.max(child.width, 0.01);
+      const subchains = pathSubchainsFromSegments(child.segments).filter((chain) => chain.length >= 2);
+      if (subchains.length === 0) {
+        continue;
+      }
+      items.push({
+        kind: 0,
+        chains: subchains,
+        radius: width / 2,
+        closed: subchains.map((chain) => pathIsClosed(chain, width)),
+        evenOdd: false,
+        source: 0,
+      });
+      continue;
+    }
+    if (child.type === IMAGE_SHAPE) {
+      const polygon = shapeToPolygon(child.shape);
+      if (!polygon || polygon.length < 3) {
+        continue;
+      }
+      items.push({
+        kind: 1,
+        chains: [polygon],
+        radius: 0,
+        closed: [],
+        evenOdd: false,
+        source: shapeSource(polygon, pitch),
+      });
+    }
+  }
+}
 
-    islands.push({
-      contours: loops,
-      evenOdd: false,
-      source: "trace",
-    });
+function islandsFromKernel(items: LayerFlattenItem[]): FlattenedIsland[] | null {
+  const batched = flattenBoardLayer(items);
+  if (!batched) {
+    return null;
+  }
+  return batched.map((island) => ({
+    contours: island.contours,
+    evenOdd: island.evenOdd,
+    source: SOURCE_BY_CODE[island.source],
+  }));
+}
+
+/** Plot order. A clear-polarity pour is first; its regions are not repeated as fills. */
+export function layerFlattenItems(model: LayerModel, pitch: number): LayerFlattenItem[] {
+  const items: LayerFlattenItem[] = [];
+  const { plotTree, polarity } = model;
+
+  if (polarity.usesClear && polarity.composedPour && polarity.composedPour.length > 0) {
+    const valid = polarity.composedPour.filter((contour) => contour.length >= 3);
+    if (valid.length > 0) {
+      items.push({
+        kind: 1,
+        chains: valid,
+        radius: 0,
+        closed: [],
+        evenOdd: valid.length > 1,
+        source: 1,
+      });
+    }
+  } else if (polarity.usesClear) {
+    const groups = polarityRegionGroups(model.parseTree, plotTree);
+    if (groups) {
+      items.push({
+        kind: 2,
+        chains: groups.dark,
+        radius: 0,
+        closed: [],
+        evenOdd: false,
+        source: 1,
+      });
+      if (groups.clear.length > 0) {
+        items.push({
+          kind: 3,
+          chains: groups.clear,
+          radius: 0,
+          closed: [],
+          evenOdd: false,
+          source: 1,
+        });
+      }
+    }
   }
 
-  if (closedLoops.length > 0) {
-    islands.unshift({
-      contours: closedLoops,
-      evenOdd: closedLoops.length > 1,
-      source: "trace",
-    });
-  }
+  appendPlotItems(items, plotTree, pitch, polarity.usesClear);
+  return items;
+}
 
-  return islands;
+function layerFromIslands(islands: FlattenedIsland[]): FlattenedLayer {
+  const allContours = islands.flatMap((island) => island.contours);
+  const bounds =
+    allContours.length > 0
+      ? boundingBox(allContours)
+      : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  return { islands, bounds };
 }
 
 /** Board outline — centerline strokes, no buffered fill polygons. */
@@ -164,76 +195,10 @@ export function flattenOutlineLayer(plotTree: ImageTree): FlattenedLayer {
 }
 
 /**
- * LayerModel → filled islands (strokes buffered, pour boolean applied).
+ * LayerModel → filled islands through the board kernel only.
+ * Returns an empty layer when wasm is not loaded (no JS buffer fallback).
  */
 export function flattenLayerModel(model: LayerModel, pitch: number): FlattenedLayer {
-  const islands: FlattenedIsland[] = [];
-  const { plotTree, polarity } = model;
-
-  if (polarity.usesClear && polarity.composedPour && polarity.composedPour.length > 0) {
-    const valid = polarity.composedPour.filter((poly) => poly.length >= 3);
-    if (valid.length > 0) {
-      islands.push({
-        contours: valid,
-        evenOdd: valid.length > 1,
-        source: "pour",
-      });
-    }
-  }
-
-  for (const child of plotTree.children) {
-    if (polarity.usesClear && child.type === IMAGE_REGION) {
-      continue;
-    }
-    islands.push(...graphicToIslands(child, pitch));
-  }
-
-  const allContours = islands.flatMap((island) => island.contours);
-  const bounds =
-    allContours.length > 0
-      ? boundingBox(allContours)
-      : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-
-  return { islands, bounds };
-}
-
-/**
- * Gerber plot tree → filled islands (vector CAM source of truth).
- * Prefer flattenLayerModel when a LayerModel is already built.
- */
-export function flattenLayer(
-  plotTree: ImageTree,
-  parseTree: GerberTree | undefined,
-  pitch: number,
-): FlattenedLayer {
-  if (parseTree) {
-    return flattenLayerModel(
-      {
-        layerId: "",
-        parseTree,
-        plotTree,
-        elements: [],
-        polarity: {
-          usesClear: parseTreeUsesClearPolarity(parseTree),
-          composedPour: parseTreeUsesClearPolarity(parseTree)
-            ? flattenPolarityPour(parseTree, plotTree)
-            : null,
-        },
-      },
-      pitch,
-    );
-  }
-
-  const islands: FlattenedIsland[] = [];
-  for (const child of plotTree.children) {
-    islands.push(...graphicToIslands(child, pitch));
-  }
-
-  const allContours = islands.flatMap((island) => island.contours);
-  const bounds =
-    allContours.length > 0
-      ? boundingBox(allContours)
-      : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-
-  return { islands, bounds };
+  const kernelIslands = islandsFromKernel(layerFlattenItems(model, pitch));
+  return layerFromIslands(kernelIslands ?? []);
 }

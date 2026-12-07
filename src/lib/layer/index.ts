@@ -1,11 +1,4 @@
 export { buildLayerModel } from "./model";
-export { flattenLayer, flattenLayerModel, flattenOutlineLayer } from "./flatten";
-export { flattenPolarityPour, parseTreeUsesClearPolarity } from "./polarity";
+export { flattenLayerModel, flattenOutlineLayer, layerFlattenItems } from "./flatten";
 export { canonicalRegionsFromFlattened } from "./canonical";
-export { renderFlattenedLayerSvg } from "./render";
-export type {
-  FlattenedIsland,
-  FlattenedLayer,
-  LayerModel,
-  LayerPolarity,
-} from "./types";
+export type { FlattenedLayer, LayerModel } from "./types";

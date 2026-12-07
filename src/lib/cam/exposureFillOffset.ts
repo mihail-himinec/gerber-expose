@@ -1,32 +1,35 @@
 import type { FlattenedLayer, LayerModel } from "../layer";
+import {
+  bufferCorridors,
+  connectFootprints,
+  fillOffsetFeatures,
+  hatchSerpentineIslands,
+  mergeTraceCenterlines,
+  planOffsetRings,
+  preparePourFills,
+  type OffsetFeatureJob,
+  type OffsetRingIsland,
+  type PreparedPour,
+  type SerpentineHatchIsland,
+} from "./boardPlan";
 import { orderComponentGroupsNearestNeighbor } from "./chainOrdering";
-import { generateConcentricFill } from "./concentric";
-import { connectedFootprintComponents } from "./copperComponents";
 import {
   countElementsByKind,
   padShapeToPolygon,
   type ExposureElement,
-  type PadElement,
   type TraceElement,
 } from "./exposureElements";
 import type { ExposureFillResult } from "./exposureFill";
-import { boundingBox, polygonMinDimension, type Point } from "./extractGeometry";
-import { generateIslandConcentric } from "./islandConcentric";
-import { generateCircleConcentricFill, generateRectConcentricFill } from "./padFill";
+import type { Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
-import { generateHatch, type HatchSegment } from "./hatch";
-import { differencePolygons, offsetPolygons, unionPolygonsEvenOdd } from "./clipperGeom";
-import { clipChainsToPolygon, hasConcaveVertices } from "./polygonTopology";
-import { simplifyRdp } from "./simplifyPolygon";
-import { buildSerpentineChains, type EngraveChain } from "./serpentine";
-import { mergeConnectedTraces } from "./traceMerge";
+import type { HatchSegment } from "./hatch";
+import type { EngraveChain } from "./serpentine";
 import {
-  buildTraceCorridorContours,
-  generateTraceFill,
+  inflateTraceCorridors,
   junctionToleranceFromPitch,
+  longestTraceCorridor,
+  traceClipMargin,
 } from "./traceFill";
-import type { TraceOffsetStrategy } from "./traceOffsetStrategy";
-
 function prepareExposureElements(elements: ExposureElement[], junctionTolerance: number): ExposureElement[] {
   const traces: TraceElement[] = [];
   const rest: ExposureElement[] = [];
@@ -39,87 +42,12 @@ function prepareExposureElements(elements: ExposureElement[], junctionTolerance:
     }
   }
 
-  return [...mergeConnectedTraces(traces, junctionTolerance), ...rest];
-}
-
-function expectedRingCount(minDim: number, pitch: number, spotRadius: number): number {
-  const usable = Math.max(0, minDim - spotRadius * 2);
-  return Math.max(1, Math.floor(usable / (pitch * 2)) + 1);
-}
-
-function prepareRegionPolygon(region: Point[], pitch: number): Point[] {
-  if (hasConcaveVertices(region)) {
-    return region;
-  }
-  const epsilon = Math.max(pitch * 0.08, 1e-6);
-  const simplified = simplifyRdp(region, epsilon, true);
-  return simplified.length >= 3 ? simplified : region;
-}
-
-function fillPadPolygonConcentric(
-  region: Point[],
-  params: ExposureCamParams,
-  margin: number,
-): {
-  chains: EngraveChain[];
-  ringCount: number;
-} {
-  const prepared = prepareRegionPolygon(region, params.rowStep);
-  const minDim = polygonMinDimension(prepared);
-  const expected = expectedRingCount(minDim, params.rowStep, params.spotRadius);
-
-  let { ringGroups, ringCount } = generateConcentricFill(prepared, {
-    pitch: params.rowStep,
-    margin,
-    spotRadius: params.spotRadius,
-    clipParent: region,
-  });
-
-  if (ringCount < expected && prepared !== region) {
-    const retry = generateConcentricFill(region, {
-      pitch: params.rowStep,
-      margin,
-      spotRadius: params.spotRadius,
-      clipParent: region,
-    });
-    if (retry.ringCount > ringCount) {
-      ringGroups = retry.ringGroups;
-      ringCount = retry.ringCount;
-    }
-  }
-
-  const chains: EngraveChain[] = [];
-  for (const ring of ringGroups) {
-    for (const chain of ring) {
-      if (chain.points.length >= 2) {
-        chains.push({ points: [...chain.points] });
-      }
-    }
-  }
-
-  return { chains: clipChainsToPolygon(chains, region), ringCount };
-}
-
-function fillPad(
-  pad: PadElement,
-  params: ExposureCamParams,
-  margin: number,
-): {
-  chains: EngraveChain[];
-  ringCount: number;
-} {
-  const { shape } = pad;
-
-  if (shape.type === "circle") {
-    return generateCircleConcentricFill(shape.cx, shape.cy, shape.r, params, margin);
-  }
-
-  if (shape.type === "rect") {
-    return generateRectConcentricFill(shape.x, shape.y, shape.xSize, shape.ySize, params, margin);
-  }
-
-  const polygon = padShapeToPolygon(shape);
-  return fillPadPolygonConcentric(polygon, params, margin);
+  // Kernel only — without wasm keep centerlines unmerged (no JS join).
+  const joined = mergeTraceCenterlines(traces, junctionTolerance);
+  const merged = joined
+    ? joined.map((trace) => ({ kind: "trace" as const, ...trace }))
+    : traces;
+  return [...merged, ...rest];
 }
 
 /**
@@ -132,12 +60,64 @@ function fillPad(
  * first and the hatch starts half a pitch inside it — otherwise the outermost
  * edge band (up to one pitch wide) stays unexposed.
  */
+interface SerpentineHatch {
+  chains: EngraveChain[];
+  travelSegments: HatchSegment[];
+}
+
+function hatchPolys(contours: Point[][], prepared?: PreparedPour): Point[][] {
+  const valid = contours.filter((contour) => contour.length >= 3);
+  if (prepared && prepared.resolved.length > 0) {
+    return prepared.resolved;
+  }
+  return valid;
+}
+
+/**
+ * Pour/residual hatch from the board kernel only.
+ * Prefers the batched `hatchSerpentineIslands` result; never runs a JS scanline.
+ */
+function resolveSerpentineHatch(
+  polys: Point[][],
+  evenOddCompound: boolean,
+  params: ExposureCamParams,
+  hatchMargin: number,
+  precomputed?: SerpentineHatch,
+): SerpentineHatch {
+  if (precomputed) {
+    return precomputed;
+  }
+  if (polys.length === 0) {
+    return { chains: [], travelSegments: [] };
+  }
+  const hatched = hatchSerpentineIslands(
+    [polys],
+    [evenOddCompound],
+    [hatchMargin],
+    params.rowStep,
+    params.bridgeGap,
+  );
+  if (hatched?.[0]) {
+    return toSerpentine(hatched[0]);
+  }
+  return { chains: [], travelSegments: [] };
+}
+
+function toSerpentine(island: SerpentineHatchIsland): SerpentineHatch {
+  return {
+    chains: island.chains.map((points) => ({ points: points as [number, number][] })),
+    travelSegments: island.travel,
+  };
+}
+
 function fillPourHatchContours(
   contours: Point[][],
   evenOdd: boolean,
   params: ExposureCamParams,
   margin: number,
   options: { outline?: boolean } = {},
+  prepared?: PreparedPour,
+  precomputed?: SerpentineHatch,
 ): {
   chains: EngraveChain[];
   travelSegments: HatchSegment[];
@@ -147,55 +127,35 @@ function fillPourHatchContours(
     return { chains: [], travelSegments: [] };
   }
 
-  const resolved = unionPolygonsEvenOdd(valid);
-  const polys = resolved.length > 0 ? resolved : valid;
-
   const outlineChains: EngraveChain[] = [];
   let hatchMargin = margin;
-  if (options.outline) {
-    const pushOutline = (ring: Point[]): void => {
-      const points: [number, number][] = ring.map(([x, y]) => [x, y]);
-      const [fx, fy] = points[0];
-      const [lx, ly] = points[points.length - 1];
-      if (Math.hypot(fx - lx, fy - ly) > 1e-6) {
-        points.push([fx, fy]);
-      }
-      outlineChains.push({ points });
-    };
-    const kerf = offsetPolygons(polys, -params.spotRadius);
-    if (kerf.length > 0) {
-      for (const ring of kerf) {
-        pushOutline(ring);
-      }
-      // Parts too thin for the kerf inset vanished from it — their own
-      // boundary pass spans them with the spot, so outline them raw.
-      const lost = differencePolygons(polys, offsetPolygons(kerf, params.spotRadius));
-      for (const ring of lost) {
-        pushOutline(ring);
-      }
-    } else {
-      for (const ring of polys) {
-        pushOutline(ring);
+  let polys: Point[][];
+  // Kernel preparePourFills only — without wasm, hatch raw contours and skip outline.
+  if (prepared) {
+    polys = prepared.resolved.length > 0 ? prepared.resolved : valid;
+    for (const ring of prepared.outlines) {
+      if (ring.length >= 2) {
+        outlineChains.push({ points: ring as [number, number][] });
       }
     }
-    hatchMargin = Math.max(margin, params.spotRadius);
+    if (options.outline) {
+      hatchMargin = Math.max(margin, params.spotRadius);
+    }
+  } else {
+    polys = valid;
   }
 
-  const bbox = boundingBox(polys);
-  const segments = generateHatch(polys, bbox, {
-    linePitch: params.rowStep,
-    margin: hatchMargin,
-    evenOddCompound: evenOdd || polys.length > 1,
-  });
-  if (segments.length === 0) {
+  const hatched = resolveSerpentineHatch(
+    polys,
+    evenOdd || polys.length > 1,
+    params,
+    hatchMargin,
+    precomputed,
+  );
+  if (hatched.chains.length === 0) {
     return { chains: outlineChains, travelSegments: [] };
   }
-  const { chains, travelSegments } = buildSerpentineChains(
-    segments,
-    params.rowStep,
-    params.bridgeGap,
-  );
-  return { chains: [...outlineChains, ...chains], travelSegments };
+  return { chains: [...outlineChains, ...hatched.chains], travelSegments: hatched.travelSegments };
 }
 
 function emptyResult(elementCounts: Record<"trace" | "pad" | "pour", number>): ExposureFillResult {
@@ -247,6 +207,7 @@ function hatchResidual(
   contours: Point[][],
   params: ExposureCamParams,
   margin: number,
+  precomputed?: SerpentineHatch,
 ): {
   chains: EngraveChain[];
   travelSegments: HatchSegment[];
@@ -255,16 +216,20 @@ function hatchResidual(
   if (valid.length === 0) {
     return { chains: [], travelSegments: [] };
   }
-  const bbox = boundingBox(valid);
-  const segments = generateHatch(valid, bbox, {
-    linePitch: params.rowStep,
-    margin,
-    evenOddCompound: valid.length > 1,
-  });
-  if (segments.length === 0) {
-    return { chains: [], travelSegments: [] };
-  }
-  return buildSerpentineChains(segments, params.rowStep, params.bridgeGap);
+  return resolveSerpentineHatch(valid, valid.length > 1, params, margin, precomputed);
+}
+
+function ringsFromKernel(planned: OffsetRingIsland): {
+  ringGroups: EngraveChain[][];
+  ringCount: number;
+  residual: Point[][];
+} {
+  const rings = planned.rings.filter((ring) => ring.length >= 2);
+  return {
+    ringGroups: [rings.map((points) => ({ points: points as [number, number][] }))],
+    ringCount: rings.length,
+    residual: planned.residual,
+  };
 }
 
 /**
@@ -278,7 +243,6 @@ export function buildOffsetExposureFillV2(
   flattened: FlattenedLayer,
   params: ExposureCamParams,
   margin = 0,
-  traceOffsetStrategy?: TraceOffsetStrategy,
   options: { layerType?: string | null } = {},
 ): ExposureFillResult {
   const junctionTolerance = junctionToleranceFromPitch(params.rowStep);
@@ -297,59 +261,89 @@ export function buildOffsetExposureFillV2(
 
   const thinWidth = params.spotRadius * 2 * 1.8;
   const footprints: { data: ExposureElement; contours: Point[][] }[] = [];
-
+  const corridorRequests: { points: Point[]; radius: number; closed: boolean }[] = [];
+  const corridorIndex = new Map<TraceElement, number>();
   for (const element of tracesAndPads) {
-    if (silkscreen) {
-      // Decorative marks: hatch the exact stroke footprint — kerf inset and
-      // concentric rings are copper concerns and only make a mess of text.
+    if (element.kind !== "trace") {
+      continue;
+    }
+    corridorIndex.set(element, corridorRequests.length);
+    corridorRequests.push({
+      points: element.centerline,
+      radius: Math.max(element.width / 2, 0.005),
+      closed: element.closed,
+    });
+  }
+  const corridorBatch = bufferCorridors(corridorRequests);
+  // Kernel only — without wasm treat the corridor as missing (orphan centerline fill).
+  const traceCorridors = (element: TraceElement): Point[][] => {
+    const index = corridorIndex.get(element);
+    if (corridorBatch && index !== undefined) {
+      return corridorBatch[index] ?? [];
+    }
+    return [];
+  };
+
+  const silkJobs: Point[][][] = [];
+  if (silkscreen) {
+    for (const element of tracesAndPads) {
       const contours =
         element.kind === "trace"
-          ? buildTraceCorridorContours(element.centerline, element.width, element.closed)
-          : [padShapeToPolygon(element.shape)].filter((p) => p.length >= 3);
+          ? traceCorridors(element)
+          : [padShapeToPolygon(element.shape)].filter((polygon) => polygon.length >= 3);
+      if (contours.length > 0) {
+        silkJobs.push(contours);
+      }
+    }
+  }
+  const silkPrepared = silkscreen
+    ? preparePourFills(silkJobs, false, params.spotRadius)
+    : null;
+
+  const hatchJobs: { polys: Point[][]; evenOdd: boolean; margin: number }[] = [];
+  const silkRecords: {
+    element: (typeof tracesAndPads)[number];
+    contours: Point[][];
+    prepared?: PreparedPour;
+    job: number;
+  }[] = [];
+  if (silkscreen) {
+    let silkSlot = 0;
+    for (const element of tracesAndPads) {
+      const contours =
+        element.kind === "trace"
+          ? traceCorridors(element)
+          : [padShapeToPolygon(element.shape)].filter((polygon) => polygon.length >= 3);
       if (contours.length === 0) {
         continue;
       }
-      const { chains, travelSegments } = fillPourHatchContours(
-        contours,
-        contours.length > 1,
-        params,
-        margin,
-      );
-      if (chains.length === 0) {
-        continue;
+      const prepared = silkPrepared?.[silkSlot];
+      silkSlot += 1;
+      const polys = hatchPolys(contours, prepared);
+      let job = -1;
+      if (polys.length > 0) {
+        job = hatchJobs.length;
+        hatchJobs.push({
+          polys,
+          evenOdd: contours.length > 1 || polys.length > 1,
+          margin,
+        });
       }
-      regionCount += 1;
-      if (element.kind === "trace") {
-        traceRegions += 1;
-      } else {
-        serpentineRegions += 1;
-      }
-      componentGroups.push(
-        chains.map((chain) => ({ ...chain, kind: element.kind as "trace" | "pad" })),
-      );
-      allTravel.push(...travelSegments);
+      silkRecords.push({ element, contours, prepared, job });
+    }
+  }
+
+  const orphanTraces: TraceElement[] = [];
+  for (const element of tracesAndPads) {
+    if (silkscreen) {
       continue;
     }
 
     if (element.kind === "trace") {
-      const corridors = buildTraceCorridorContours(
-        element.centerline,
-        element.width,
-        element.closed,
-      );
+      const corridors = traceCorridors(element);
       if (corridors.length === 0) {
-        const chains = generateTraceFill(
-          element.centerline,
-          Math.min(element.width, thinWidth),
-          params,
-          element.closed,
-          { margin, traceOffsetStrategy },
-        );
-        if (chains.length > 0) {
-          regionCount += 1;
-          traceRegions += 1;
-          componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
-        }
+        // No corridor polygon — still fill via the kernel centerline job.
+        orphanTraces.push(element);
         continue;
       }
       footprints.push({ data: element, contours: corridors });
@@ -359,76 +353,289 @@ export function buildOffsetExposureFillV2(
     footprints.push({ data: element, contours: [padShapeToPolygon(element.shape)] });
   }
 
-  const components = connectedFootprintComponents(footprints, {
-    touchMargin: params.spotRadius * 0.5,
-    heal: params.spotRadius,
+  const touchMargin = params.spotRadius * 0.5;
+  const heal = params.spotRadius;
+  const joined = connectFootprints(
+    footprints.map((item) => item.contours),
+    touchMargin,
+    heal,
+  );
+  // Kernel only — without wasm keep each footprint isolated (no JS union/heal).
+  const components = joined
+    ? joined.map((component) => ({
+        items: component.itemIndices.map((index) => footprints[index].data),
+        contours: component.contours,
+      }))
+    : footprints.map((item) => ({
+        items: [item.data],
+        contours: item.contours,
+      }));
+
+  const ringIslands: Point[][][] = [];
+  const ringIndexByComponent: number[] = [];
+  for (const component of components) {
+    const isolatedThin =
+      component.items.length === 1 &&
+      component.items[0].kind === "trace" &&
+      component.items[0].width <= thinWidth;
+    const singlePad = component.items.length === 1 && component.items[0].kind === "pad";
+    if (isolatedThin || singlePad) {
+      ringIndexByComponent.push(-1);
+      continue;
+    }
+    ringIndexByComponent.push(ringIslands.length);
+    ringIslands.push(component.contours);
+  }
+  const plannedRings = planOffsetRings(ringIslands, {
+    pitch: params.rowStep,
+    margin,
+    spotRadius: params.spotRadius,
   });
 
-  for (const component of components) {
-    // Isolated thin trace — a single centerline pass is the cleanest fill.
-    // (Touching traces land in multi-item components and get rings, so the
-    // union of their corridors — bus frames, junctions — is fully covered.)
+  const thinCorridors: Point[][] = [];
+  const thinSlots: number[] = [];
+  for (let componentIndex = 0; componentIndex < components.length; componentIndex += 1) {
+    const component = components[componentIndex];
+    const only = component.items[0];
+    if (
+      component.items.length !== 1 ||
+      only.kind !== "trace" ||
+      only.width > thinWidth
+    ) {
+      continue;
+    }
+    const corridor = longestTraceCorridor(traceCorridors(only));
+    if (!corridor) {
+      continue;
+    }
+    thinSlots.push(componentIndex);
+    thinCorridors.push(corridor);
+  }
+  const inflatedCorridors = inflateTraceCorridors(thinCorridors, traceClipMargin(params));
+  const thinClipByComponent = new Map<number, { corridor: Point[]; clip?: Point[] }>();
+  for (let i = 0; i < thinSlots.length; i += 1) {
+    const clip = inflatedCorridors?.[i];
+    thinClipByComponent.set(thinSlots[i], {
+      corridor: thinCorridors[i],
+      clip: clip && clip.length >= 3 ? clip : undefined,
+    });
+  }
+
+  const concentricByComponent = components.map((component, componentIndex) => {
+    const only = component.items[0];
+    const isolatedThin =
+      component.items.length === 1 && only?.kind === "trace" && only.width <= thinWidth;
+    const singlePad = component.items.length === 1 && only?.kind === "pad";
+    if (isolatedThin || singlePad) {
+      return null;
+    }
+    const planned = plannedRings?.[ringIndexByComponent[componentIndex]];
+    return planned ? ringsFromKernel(planned) : null;
+  });
+  const residualJob = concentricByComponent.map((concentric) => {
+    const valid = (concentric?.residual ?? []).filter((contour) => contour.length >= 3);
+    if (valid.length === 0) {
+      return -1;
+    }
+    const job = hatchJobs.length;
+    hatchJobs.push({ polys: valid, evenOdd: valid.length > 1, margin: 0 });
+    return job;
+  });
+
+  const pourJobs: { contours: Point[][]; evenOdd: boolean }[] = [];
+  if (model.polarity.usesClear) {
+    for (const island of flattened.islands) {
+      if (island.source === "pour") {
+        pourJobs.push({ contours: island.contours, evenOdd: island.evenOdd });
+      }
+    }
+  } else {
+    for (const element of elements) {
+      if (element.kind === "pour") {
+        pourJobs.push({
+          contours: element.contours,
+          evenOdd: element.contours.length > 1,
+        });
+      }
+    }
+  }
+  const pourOutline = !silkscreen;
+  const pourPrepared = preparePourFills(
+    pourJobs.map((job) => job.contours),
+    pourOutline,
+    params.spotRadius,
+  );
+  const pourJob = pourJobs.map((job, index) => {
+    const polys = hatchPolys(job.contours, pourPrepared?.[index]);
+    if (polys.length === 0) {
+      return -1;
+    }
+    const hatchMargin = pourOutline ? Math.max(margin, params.spotRadius) : margin;
+    const slot = hatchJobs.length;
+    hatchJobs.push({
+      polys,
+      evenOdd: job.evenOdd || polys.length > 1,
+      margin: hatchMargin,
+    });
+    return slot;
+  });
+
+  const hatched = hatchSerpentineIslands(
+    hatchJobs.map((job) => job.polys),
+    hatchJobs.map((job) => job.evenOdd),
+    hatchJobs.map((job) => job.margin),
+    params.rowStep,
+    params.bridgeGap,
+  );
+  const hatchAt = (index: number): SerpentineHatch | undefined => {
+    if (!hatched || index < 0) {
+      return undefined;
+    }
+    const island = hatched[index];
+    return island ? toSerpentine(island) : undefined;
+  };
+
+  for (const record of silkRecords) {
+    const { chains, travelSegments } = fillPourHatchContours(
+      record.contours,
+      record.contours.length > 1,
+      params,
+      margin,
+      {},
+      record.prepared,
+      hatchAt(record.job),
+    );
+    if (chains.length === 0) {
+      continue;
+    }
+    regionCount += 1;
+    if (record.element.kind === "trace") {
+      traceRegions += 1;
+    } else {
+      serpentineRegions += 1;
+    }
+    componentGroups.push(
+      chains.map((chain) => ({ ...chain, kind: record.element.kind as "trace" | "pad" })),
+    );
+    allTravel.push(...travelSegments);
+  }
+
+  const featureJobs: OffsetFeatureJob[] = [];
+  const featureSlot = new Map<number, number>();
+  for (let componentIndex = 0; componentIndex < components.length; componentIndex += 1) {
+    const only = components[componentIndex].items[0];
+    if (
+      components[componentIndex].items.length === 1 &&
+      only?.kind === "trace" &&
+      only.width <= thinWidth
+    ) {
+      const clip = thinClipByComponent.get(componentIndex)?.clip ?? [];
+      featureSlot.set(componentIndex, featureJobs.length);
+      featureJobs.push({
+        kind: "trace",
+        centerline: only.centerline,
+        width: only.width,
+        closed: only.closed,
+        clip,
+      });
+      continue;
+    }
+    if (components[componentIndex].items.length === 1 && only?.kind === "pad") {
+      featureSlot.set(componentIndex, featureJobs.length);
+      const { shape } = only;
+      if (shape.type === "circle") {
+        featureJobs.push({ kind: "circle", cx: shape.cx, cy: shape.cy, r: shape.r });
+      } else if (shape.type === "rect") {
+        featureJobs.push({
+          kind: "rect",
+          x: shape.x,
+          y: shape.y,
+          xSize: shape.xSize,
+          ySize: shape.ySize,
+        });
+      } else {
+        featureJobs.push({ kind: "polygon", points: padShapeToPolygon(shape) });
+      }
+    }
+  }
+  const orphanFeatureSlots: number[] = [];
+  for (const element of orphanTraces) {
+    orphanFeatureSlots.push(featureJobs.length);
+    featureJobs.push({
+      kind: "trace",
+      centerline: element.centerline,
+      width: Math.min(element.width, thinWidth),
+      closed: element.closed,
+      clip: [],
+    });
+  }
+  const featureFills = fillOffsetFeatures(
+    featureJobs,
+    params.rowStep,
+    params.spotRadius,
+    margin,
+  );
+
+  for (let orphanIndex = 0; orphanIndex < orphanTraces.length; orphanIndex += 1) {
+    const plan = featureFills?.[orphanFeatureSlots[orphanIndex]];
+    if (!plan || plan.chains.length === 0) {
+      continue;
+    }
+    regionCount += 1;
+    traceRegions += 1;
+    componentGroups.push(
+      plan.chains.map((points) => ({ points: points as [number, number][], kind: "trace" as const })),
+    );
+  }
+
+  for (let componentIndex = 0; componentIndex < components.length; componentIndex += 1) {
+    const component = components[componentIndex];
+    const featurePlan = featureFills?.[featureSlot.get(componentIndex) ?? -1];
+    // Isolated thin trace — kernel centerline fill only.
     if (
       component.items.length === 1 &&
       component.items[0].kind === "trace" &&
       component.items[0].width <= thinWidth
     ) {
-      const element = component.items[0];
-      const chains = generateTraceFill(
-        element.centerline,
-        element.width,
-        params,
-        element.closed,
-        { margin, traceOffsetStrategy },
-      );
-      if (chains.length > 0) {
-        regionCount += 1;
-        traceRegions += 1;
-        componentGroups.push(chains.map((chain) => ({ ...chain, kind: "trace" as const })));
+      if (!featurePlan || featurePlan.chains.length === 0) {
+        continue;
       }
+      regionCount += 1;
+      traceRegions += 1;
+      componentGroups.push(
+        featurePlan.chains.map((points) => ({
+          points: points as [number, number][],
+          kind: "trace" as const,
+        })),
+      );
       continue;
     }
 
-    // Standalone pad — keep the exact circle/rect generators.
+    // Standalone pad — kernel circle/rect/polygon rings only (no JS fillPad).
     if (component.items.length === 1 && component.items[0].kind === "pad") {
-      const pad = component.items[0];
-      const { chains, ringCount: regionRings } = fillPad(pad, params, margin);
-      if (chains.length === 0) {
+      if (!featurePlan || featurePlan.chains.length === 0) {
         continue;
       }
       regionCount += 1;
       concentricRegions += 1;
-      ringCount += regionRings;
-      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pad" as const })));
+      ringCount += featurePlan.ringCount;
+      componentGroups.push(
+        featurePlan.chains.map((points) => ({
+          points: points as [number, number][],
+          kind: "pad" as const,
+        })),
+      );
       continue;
     }
 
-    // Huge unions (dense KiCad pours+traces) explode concentric ring count and
-    // can OOM WKWebView on desktop. Hatch the island instead — same coverage,
-    // far fewer points.
-    const COMPLEX_ISLAND_CONTOURS = 32;
-    if (component.contours.length > COMPLEX_ISLAND_CONTOURS) {
-      const hatched = hatchResidual(component.contours, params, margin);
-      if (hatched.chains.length === 0) {
-        continue;
-      }
-      regionCount += 1;
-      serpentineRegions += 1;
-      allTravel.push(...hatched.travelSegments);
-      const kind = component.items.every((item) => item.kind === "pad")
-        ? ("pad" as const)
-        : ("trace" as const);
-      componentGroups.push(hatched.chains.map((chain) => ({ ...chain, kind })));
+    const concentric = concentricByComponent[componentIndex];
+    if (!concentric) {
       continue;
     }
-
-    const { ringGroups, ringCount: regionRings, residual } = generateIslandConcentric(
-      component.contours,
-      { pitch: params.rowStep, margin, spotRadius: params.spotRadius },
-    );
+    const { ringCount: regionRings, residual } = concentric;
 
     const chains: EngraveChain[] = [];
-    for (const ring of ringGroups) {
+    for (const ring of concentric.ringGroups) {
       for (const chain of ring) {
         if (chain.points.length >= 2) {
           chains.push({ points: [...chain.points] });
@@ -440,7 +647,7 @@ export function buildOffsetExposureFillV2(
     // stays unexposed. Thin slivers were already traced as outline passes;
     // the generator only returns pieces wider than the spot here.
     if (residual.length > 0) {
-      const center = hatchResidual(residual, params, 0);
+      const center = hatchResidual(residual, params, 0, hatchAt(residualJob[componentIndex]));
       chains.push(...center.chains);
       allTravel.push(...center.travelSegments);
     }
@@ -457,49 +664,24 @@ export function buildOffsetExposureFillV2(
     componentGroups.push(chains.map((chain) => ({ ...chain, kind })));
   }
 
-  // Pours: polarity-composed islands when LPC present; otherwise all pour elements
-  // with every contour (even-odd), never pourPrimaryContour alone.
-  if (model.polarity.usesClear) {
-    for (const island of flattened.islands) {
-      if (island.source !== "pour") {
-        continue;
-      }
-      const { chains, travelSegments } = fillPourHatchContours(
-        island.contours,
-        island.evenOdd,
-        params,
-        margin,
-        { outline: !silkscreen },
-      );
-      if (chains.length === 0) {
-        continue;
-      }
-      regionCount += 1;
-      serpentineRegions += 1;
-      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
-      allTravel.push(...travelSegments);
+  for (let i = 0; i < pourJobs.length; i += 1) {
+    const job = pourJobs[i];
+    const { chains, travelSegments } = fillPourHatchContours(
+      job.contours,
+      job.evenOdd,
+      params,
+      margin,
+      { outline: pourOutline },
+      pourPrepared?.[i],
+      hatchAt(pourJob[i]),
+    );
+    if (chains.length === 0) {
+      continue;
     }
-  } else {
-    for (const element of elements) {
-      if (element.kind !== "pour") {
-        continue;
-      }
-      const evenOdd = element.contours.length > 1;
-      const { chains, travelSegments } = fillPourHatchContours(
-        element.contours,
-        evenOdd,
-        params,
-        margin,
-        { outline: !silkscreen },
-      );
-      if (chains.length === 0) {
-        continue;
-      }
-      regionCount += 1;
-      serpentineRegions += 1;
-      componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
-      allTravel.push(...travelSegments);
-    }
+    regionCount += 1;
+    serpentineRegions += 1;
+    componentGroups.push(chains.map((chain) => ({ ...chain, kind: "pour" as const })));
+    allTravel.push(...travelSegments);
   }
 
   if (componentGroups.length === 0) {

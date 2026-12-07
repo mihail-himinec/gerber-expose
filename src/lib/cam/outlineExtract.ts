@@ -1,9 +1,9 @@
-import { IMAGE_PATH } from "@tracespace/plotter";
-import type { PlotResult } from "@tracespace/core";
+import { IMAGE_PATH } from "../gerber/own/plotTypes";
+import type { PlotResult } from "../gerber/types";
 
 import { pathSubchainsFromSegments, type Point } from "./extractGeometry";
 
-export interface OutlineLoop {
+interface OutlineLoop {
   centerline: Point[];
   strokeWidth: number;
   area: number;

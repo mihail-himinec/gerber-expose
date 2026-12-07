@@ -1,6 +1,6 @@
 [package]
 name = "gerber-expose"
-version = "0.1.0"
+version = "0.2.0"
 description = "Gerber viewer and photoresist exposure CAM for laser/GRBL"
 authors = ["Mihail Himinec"]
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
@@ -26,4 +26,8 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serialport = "4.7"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", features = ["NSWindow", "NSButton", "NSView", "NSResponder"] }
+objc2-foundation = { version = "0.3", features = ["NSGeometry"] }
 

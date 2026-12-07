@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Plug, Unplug } from "lucide-react";
 
 import { formatWorkArea, type MachineProfile } from "../lib/machine";
 import { formatCount } from "../lib/formatCount";
@@ -122,16 +123,11 @@ export function MachineProfileBar({
             title={connected ? t("machine.disconnect") : t("machine.openConnection")}
             aria-label={connected ? t("machine.disconnect") : t("machine.openConnection")}
           >
-            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden>
-              <path
-                d="M3 10.5a7 7 0 0 1 12.2-4.7M17 9.5a7 7 0 0 1-12.2 4.7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-              <circle cx="10" cy="10" r="1.8" fill="currentColor" />
-            </svg>
+            {connected ? (
+              <Plug size={16} strokeWidth={2} aria-hidden />
+            ) : (
+              <Unplug size={16} strokeWidth={2} aria-hidden />
+            )}
           </button>
           <button
             type="button"

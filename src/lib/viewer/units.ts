@@ -1,8 +1,7 @@
 export type DisplayUnit = "mm" | "inch" | "mil";
 
 export const MM_PER_INCH = 25.4;
-export const MM_PER_MIL = MM_PER_INCH / 1000;
-export const MILS_PER_INCH = 1000;
+const MM_PER_MIL = MM_PER_INCH / 1000;
 
 export function fromMm(valueMm: number, unit: DisplayUnit): number {
   switch (unit) {

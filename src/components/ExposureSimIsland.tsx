@@ -87,11 +87,11 @@ export const ExposureSimIsland = memo(
       getProgress: () => displayProgressRef.current,
     }), []);
 
+    // While playing, RAF drives the label via setProgress (ref). Only sync from
+    // the controlled prop when it actually changes (pause commit / scrub / reset).
     useEffect(() => {
-      if (!playing) {
-        paintProgress(progress);
-      }
-    }, [playing, progress]);
+      paintProgress(progress);
+    }, [progress]);
 
     const durationSec =
       simDurationSecProp != null && simDurationSecProp > 0

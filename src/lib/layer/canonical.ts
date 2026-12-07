@@ -1,5 +1,5 @@
 import type { FlattenedLayer } from "./types";
-import type { RenderFillRegion } from "../cam/extractRenderGeometry";
+import type { RenderFillRegion } from "../cam/fillRegion";
 
 /**
  * Canonical fill regions from FlattenedLayer — single source for hatch / offset / clear.

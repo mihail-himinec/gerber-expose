@@ -1,24 +1,19 @@
 import type { LayerModel, FlattenedLayer } from "../layer";
-import { canonicalRegionsFromFlattened, flattenLayerModel } from "../layer";
+import { flattenLayerModel, layerFlattenItems } from "../layer";
 import { buildClearFill, buildIsolationFill } from "./copperClear";
 import type { ExposureFillAlgorithm } from "./exposureAlgorithm";
 import type { ExposureFillResult } from "./exposureFill";
-import { buildHatchFromFillRegions } from "./exposureFillHatch";
+import { buildHatchFromFlattenItems } from "./exposureFillHatch";
 import { buildOffsetExposureFillV2 } from "./exposureFillOffset";
 import type { Point } from "./extractGeometry";
 import type { ExposureCamParams } from "./exposurePitch";
 import { DEFAULT_PROCESS_MODE, type ProcessMode } from "./processMode";
 import type { HatchSegment } from "./hatch";
 import type { EngraveChain } from "./serpentine";
-import {
-  DEFAULT_TRACE_OFFSET_STRATEGY,
-  type TraceOffsetStrategy,
-} from "./traceOffsetStrategy";
 
-export interface CamPlanOptions {
+interface CamPlanOptions {
   margin?: number;
   algorithm?: ExposureFillAlgorithm;
-  traceOffsetStrategy?: TraceOffsetStrategy;
   layerType?: string | null;
   /** Laser process — engrave copper, isolate around it, or clear the negative. */
   processMode?: ProcessMode;
@@ -37,9 +32,14 @@ export interface CamPlan {
   fill: ExposureFillResult;
 }
 
+const EMPTY_FLATTENED: FlattenedLayer = {
+  islands: [],
+  bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+};
+
 /**
  * LayerModel → flatten → hatch/offset → CamPlan.
- * Central CAM entry: parse/plot model in, G-code chains out.
+ * Default hatch/engrave uses one wasm `planOperation` (flatten+hatch).
  */
 export function buildCamPlan(
   model: LayerModel,
@@ -49,17 +49,19 @@ export function buildCamPlan(
   const margin = options.margin ?? 0;
   const algorithm = options.algorithm ?? "hatch";
   const processMode = options.processMode ?? DEFAULT_PROCESS_MODE;
-  const flattened = flattenLayerModel(model, params.rowStep);
 
+  let flattened: FlattenedLayer;
   let fill: ExposureFillResult;
 
   if (processMode === "clear") {
+    flattened = flattenLayerModel(model, params.rowStep);
     fill = buildClearFill(flattened, model.plotTree, params, {
       margin,
       border: options.clearBorder ?? 0,
       boardOutline: options.boardOutline ?? null,
     });
   } else if (processMode === "isolation") {
+    flattened = flattenLayerModel(model, params.rowStep);
     fill = buildIsolationFill(
       flattened,
       model.plotTree,
@@ -67,20 +69,19 @@ export function buildCamPlan(
       options.isolationPasses ?? 4,
     );
   } else if (algorithm === "hatch") {
-    const regions = canonicalRegionsFromFlattened(flattened);
-    fill = buildHatchFromFillRegions(regions, model.plotTree, params, {
+    // One kernel round-trip: flatten items → hatch chains (no JS region packing).
+    const items = layerFlattenItems(model, params.rowStep);
+    fill = buildHatchFromFlattenItems(items, model.plotTree, params, {
       margin,
       layerType: options.layerType,
     });
+    // Viewer flatten cache is built at load time; CAM hatch does not need islands here.
+    flattened = EMPTY_FLATTENED;
   } else {
-    fill = buildOffsetExposureFillV2(
-      model,
-      flattened,
-      params,
-      margin,
-      options.traceOffsetStrategy ?? DEFAULT_TRACE_OFFSET_STRATEGY,
-      { layerType: options.layerType },
-    );
+    flattened = flattenLayerModel(model, params.rowStep);
+    fill = buildOffsetExposureFillV2(model, flattened, params, margin, {
+      layerType: options.layerType,
+    });
   }
 
   return { model, flattened, fill };

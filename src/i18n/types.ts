@@ -33,11 +33,37 @@ export interface Messages {
     gridStyle: string;
     gridStyleLines: string;
     gridStylePlus: string;
+    ribbonGenerate: string;
+    ribbonPath: string;
+    ribbonSim: string;
+    ribbonFit: string;
+    ribbonReset: string;
+    ribbonFlip: string;
+    ribbonGridStep: string;
+    ribbonGroupScene: string;
+    ribbonGroupView: string;
+    ribbonGroupGrid: string;
+    ribbonGroupUnits: string;
+    ribbonGroupCam: string;
+    ribbonGroupMachine: string;
+    ribbonConnect: string;
+    ribbonDisconnect: string;
     unit: string;
     unitPicker: string;
     appSettings: string;
     help: string;
     settingsMenu: string;
+    tools: string;
+  };
+  processMenu: {
+    switcher: string;
+    changeWorkspace: string;
+    exposureTitle: string;
+    exposureTool: string;
+    exposureSubtitle: string;
+    millTitle: string;
+    millTool: string;
+    millSubtitle: string;
   };
   help: {
     title: string;
@@ -50,6 +76,20 @@ export interface Messages {
     title: string;
     save: string;
     cancel: string;
+    theme: string;
+    themeDark: string;
+    themeLight: string;
+    themes: {
+      forest: string;
+      slate: string;
+      ocean: string;
+      amber: string;
+      sand: string;
+      nord: string;
+      rose: string;
+      graphite: string;
+      contrast: string;
+    };
     storageTitle: string;
     storageHint: string;
     storagePath: string;
@@ -217,6 +257,7 @@ export interface Messages {
     originPlaceY: string;
     autoPitch: string;
     m4Dynamic: string;
+    m4DynamicHint: string;
     generating: string;
     summaryReady: string;
     summaryStale: string;
@@ -286,11 +327,6 @@ export interface Messages {
     liveDurationHint: string;
     liveEmergencyStop: string;
     boardModeHint: string;
-  };
-  traceOffset: {
-    chamferBridge: string;
-    analyticWalk: string;
-    analyticLegs: string;
   };
   gcodeViewer: {
     title: string;
@@ -527,6 +563,15 @@ export interface Messages {
     fitView: string;
     resetView: string;
     flipHorizontal: string;
+    sceneMode: string;
+    scene2d: string;
+    scene3d: string;
+    viewTop: string;
+    viewBottom: string;
+    viewFront: string;
+    viewBack: string;
+    viewLeft: string;
+    viewRight: string;
     select: string;
     pan: string;
     measureDistance: string;

@@ -9,6 +9,17 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-install
+.venv-dmg
+installer/qymcad-*
+installer/current-icon.png
+installer/dmg-background-raw.png
+installer/dmg-background-hi.jpg
+installer/dmg-background.tiff
+installer/finder-preview*.png
+installer/icon-compare/
+clipper-wasm/target/
+clipper-wasm/pkg/
 dist-ssr
 *.local
 
