@@ -21,6 +21,11 @@ export interface MachineJobBinding {
   stopDisabled: boolean;
   canEmergencyStop: boolean;
   emergencyStopDisabled: boolean;
+  connected: boolean;
+  connecting: boolean;
+  connectDisabled: boolean;
+  profileName: string;
+  onConnectToggle: () => void;
   runJob: (job: GcodeJob) => Promise<void>;
   onPauseResume: () => void;
   onStop: () => void;

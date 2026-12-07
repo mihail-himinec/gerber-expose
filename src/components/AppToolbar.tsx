@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+import { Plug, Unplug } from "lucide-react";
 import {
   GRID_STEP_OPTIONS,
   type DisplayUnit,
@@ -10,12 +12,27 @@ import type { Locale } from "../i18n";
 import type { SampleProject } from "../lib/gerber/loadSamples";
 import type { RecentProjectMeta } from "../lib/project/recentProjects";
 import { buildSampleMenuItem } from "../lib/gerber/sampleMenu";
+import type { OperationKind } from "../lib/machine";
 import type { WorkspaceMode } from "../lib/ui/panelPrefs";
+import { usePanelPref, type ViewerSceneMode } from "../lib/ui/panelPrefs";
 import type { MenuItem } from "./ui/Menu";
 import { useI18n } from "../i18n";
 import { BrandMark } from "./BrandMark";
+import { ProcessWorkspaceMenu } from "./ProcessWorkspaceMenu";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
+
+function isMacTitlebarOverlay(): boolean {
+  if (!isTauri()) {
+    return false;
+  }
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } })
+    .userAgentData?.platform;
+  if (platform) {
+    return platform === "macOS";
+  }
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+}
 
 export type { WorkspaceMode };
 
@@ -41,6 +58,28 @@ interface AppToolbarProps {
   displayUnit: DisplayUnit;
   workspaceMode?: WorkspaceMode;
   onWorkspaceModeChange?: (mode: WorkspaceMode) => void;
+  activeOp?: OperationKind;
+  onActiveOpChange?: (op: OperationKind) => void;
+  processMenuDisabled?: boolean;
+  machineConnected?: boolean;
+  machineConnecting?: boolean;
+  machineConnectDisabled?: boolean;
+  machineProfileName?: string | null;
+  machineStatusLabel?: string | null;
+  onMachineConnectToggle?: () => void;
+  onGenerate?: () => void;
+  onTogglePath?: () => void;
+  onStartSim?: () => void;
+  onFitView?: () => void;
+  onResetView?: () => void;
+  flipHorizontal?: boolean;
+  onFlipHorizontalChange?: (flip: boolean) => void;
+  pathVisible?: boolean;
+  generating?: boolean;
+  generateDisabled?: boolean;
+  pathDisabled?: boolean;
+  simDisabled?: boolean;
+  simLabelKey?: "exposure.simulate" | "exposure.simulateDrill" | "exposure.simulateOutline";
   onOpen: () => void;
   onGoHome: () => void;
   onLoadSample: (sampleId: string) => void;
@@ -72,6 +111,28 @@ export function AppToolbar({
   displayUnit,
   workspaceMode = "path",
   onWorkspaceModeChange,
+  activeOp = "exposure",
+  onActiveOpChange,
+  processMenuDisabled = false,
+  machineConnected = false,
+  machineConnecting = false,
+  machineConnectDisabled = false,
+  machineProfileName = null,
+  machineStatusLabel = null,
+  onMachineConnectToggle,
+  onGenerate,
+  onTogglePath,
+  onStartSim,
+  onFitView,
+  onResetView,
+  flipHorizontal = false,
+  onFlipHorizontalChange,
+  pathVisible = false,
+  generating = false,
+  generateDisabled = false,
+  pathDisabled = false,
+  simDisabled = false,
+  simLabelKey = "exposure.simulate",
   onOpen,
   onGoHome,
   onLoadSample,
@@ -92,8 +153,15 @@ export function AppToolbar({
   useNativeFileMenu = false,
 }: AppToolbarProps) {
   const { t, locale, setLocale } = useI18n();
+  const [sceneMode, setSceneMode] = usePanelPref("viewerSceneMode");
   const unitSuffix = unitLabel(displayUnit);
-  const showGridTools = workspaceMode !== "run";
+  const showRibbon = hasProject && Boolean(onActiveOpChange);
+  // Process rail always; grid only in 2D; CAM on Path; machine link on Run.
+  const showGridTools = showRibbon && sceneMode !== "3d";
+  const showProcessMenu = showRibbon;
+  const showPathTools = showRibbon && workspaceMode === "path";
+  const showRunTools = showRibbon && workspaceMode === "run";
+  const macTitlebarOverlay = isMacTitlebarOverlay();
 
   const recentMenuItem: MenuItem =
     recentProjects.length === 0
@@ -109,86 +177,282 @@ export function AppToolbar({
         };
 
   return (
-    <header className="app-toolbar">
-      <div className="toolbar-left">
-        <button
-          type="button"
-          className="toolbar-brand"
-          onClick={onGoHome}
-          disabled={loading}
-          aria-label={t("toolbar.goHome")}
-        >
-          <BrandMark />
-          <span className="toolbar-brand__title">Gerber Expose</span>
-        </button>
+    <header
+      className={`app-toolbar${showRibbon ? " app-toolbar--ribbon" : ""}${
+        macTitlebarOverlay ? " app-toolbar--mac-overlay" : ""
+      }`}
+    >
+      <div className="toolbar-row toolbar-row--app">
+        {/* Drag only on this fill — buttons stay clickable above it. */}
+        {macTitlebarOverlay ? (
+          <div className="toolbar-titlebar-drag" data-tauri-drag-region aria-hidden />
+        ) : null}
+        <div className="toolbar-left">
+          <button
+            type="button"
+            className="toolbar-brand"
+            onClick={onGoHome}
+            disabled={loading}
+            aria-label={t("toolbar.goHome")}
+          >
+            <BrandMark />
+            <span className="toolbar-brand__title">Gerber Expose</span>
+          </button>
 
-        {!useNativeFileMenu ? (
-          <div className="toolbar-left__actions">
-            <button type="button" className="toolbar-text-btn" onClick={onOpen} disabled={loading}>
-              <IconFolderOpen />
-              <span>{loading ? t("common.loading") : t("toolbar.open")}</span>
-            </button>
+          {!useNativeFileMenu ? (
+            <div className="toolbar-left__actions">
+              <button type="button" className="toolbar-text-btn" onClick={onOpen} disabled={loading}>
+                <IconFolderOpen />
+                <span>{loading ? t("common.loading") : t("toolbar.open")}</span>
+              </button>
 
-            <Menu
-              triggerClassName="toolbar-text-btn"
-              ariaLabel={t("toolbar.projectMenu")}
-              trigger={
+              <Menu
+                triggerClassName="toolbar-text-btn"
+                ariaLabel={t("toolbar.projectMenu")}
+                trigger={
+                  <>
+                    <IconSave />
+                    <span>{t("toolbar.project")}</span>
+                    <IconChevronDown />
+                  </>
+                }
+                items={[
+                  {
+                    label: t("toolbar.saveProject"),
+                    onClick: onSaveProject,
+                    disabled: loading || !hasProject,
+                  },
+                  {
+                    label: t("toolbar.openProject"),
+                    onClick: onOpenProject,
+                    disabled: loading,
+                  },
+                  {
+                    label: t("toolbar.newProject"),
+                    onClick: onNewProject,
+                    disabled: loading || !hasProject,
+                  },
+                  recentMenuItem,
+                  buildSampleMenuItem(samples, onLoadSample, loading, t),
+                ]}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        <div className="toolbar-right">
+          {!showRibbon ? (
+            <Picker
+              className="ui-dropdown--toolbar"
+              face={
                 <>
-                  <IconSave />
-                  <span>{t("toolbar.project")}</span>
-                  <IconChevronDown />
+                  <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
+                  <span className="ui-dropdown__value">{unitDisplayName(displayUnit)}</span>
                 </>
               }
-              items={[
-                {
-                  label: t("toolbar.saveProject"),
-                  onClick: onSaveProject,
-                  disabled: loading || !hasProject,
-                },
-                {
-                  label: t("toolbar.openProject"),
-                  onClick: onOpenProject,
-                  disabled: loading,
-                },
-                {
-                  label: t("toolbar.newProject"),
-                  onClick: onNewProject,
-                  disabled: loading || !hasProject,
-                },
-                recentMenuItem,
-                buildSampleMenuItem(samples, onLoadSample, loading, t),
+              value={displayUnit}
+              options={[
+                { value: "mm", label: "MM" },
+                { value: "mil", label: "MIL" },
+                { value: "inch", label: "INCH" },
               ]}
+              onChange={(value) => onUnitChange(value as DisplayUnit)}
+              ariaLabel={t("toolbar.unitPicker")}
             />
-          </div>
-        ) : null}
+          ) : null}
+
+          <Picker
+            className="ui-dropdown--toolbar"
+            face={t(`lang.${locale}`)}
+            value={locale}
+            options={[
+              { value: "ru", label: t("lang.ru") },
+              { value: "en", label: t("lang.en") },
+            ]}
+            onChange={(value) => setLocale(value as Locale)}
+            ariaLabel={t("lang.label")}
+          />
+
+          {!useNativeFileMenu && onOpenAppSettings ? (
+            <button
+              type="button"
+              className="toolbar-icon-btn"
+              onClick={onOpenAppSettings}
+              disabled={loading}
+              title={t("toolbar.appSettings")}
+              aria-label={t("toolbar.appSettings")}
+            >
+              <IconSettings />
+            </button>
+          ) : null}
+
+          {hasProject && (onLeftPanelToggle || onRightPanelToggle || onTerminalToggle) ? (
+            <>
+              <div className="toolbar-divider" aria-hidden />
+              <div className="toolbar-panel-toggles" role="group" aria-label={t("panels.layout")}>
+                {onLeftPanelToggle ? (
+                  <ToolbarPanelToggle
+                    active={!leftPanelCollapsed}
+                    label={
+                      leftPanelCollapsed
+                        ? workspaceMode === "run"
+                          ? t("panels.showJobs")
+                          : t("panels.showLayers")
+                        : workspaceMode === "run"
+                          ? t("panels.hideJobs")
+                          : t("panels.hideLayers")
+                    }
+                    onClick={onLeftPanelToggle}
+                  >
+                    <IconLayoutSidebarLeft />
+                  </ToolbarPanelToggle>
+                ) : null}
+                {onRightPanelToggle && workspaceMode !== "board" ? (
+                  <ToolbarPanelToggle
+                    active={!rightPanelCollapsed}
+                    label={
+                      rightPanelCollapsed
+                        ? workspaceMode === "run"
+                          ? t("panels.showMachine")
+                          : t("panels.showProperties")
+                        : workspaceMode === "run"
+                          ? t("panels.hideMachine")
+                          : t("panels.hideProperties")
+                    }
+                    onClick={onRightPanelToggle}
+                  >
+                    <IconLayoutSidebarRight />
+                  </ToolbarPanelToggle>
+                ) : null}
+                {onTerminalToggle ? (
+                  <ToolbarPanelToggle
+                    active={!terminalCollapsed}
+                    label={terminalCollapsed ? t("panels.showTerminal") : t("panels.hideTerminal")}
+                    onClick={onTerminalToggle}
+                  >
+                    <IconLayoutPanel />
+                  </ToolbarPanelToggle>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+        </div>
       </div>
 
-      {hasProject && onWorkspaceModeChange ? (
-        <div className="toolbar-center">
-          <div className="toolbar-app-tabs" role="tablist" aria-label={t("tabs.switcher")}>
-            {WORKSPACE_MODES.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                role="tab"
-                className={`toolbar-app-tab${workspaceMode === mode ? " toolbar-app-tab--active" : ""}`}
-                aria-selected={workspaceMode === mode}
-                onClick={() => onWorkspaceModeChange(mode)}
-              >
-                {t(`tabs.${mode}`)}
-              </button>
-            ))}
+      {showRibbon && onActiveOpChange ? (
+        <div
+          className={`toolbar-ribbon${showProcessMenu ? " toolbar-ribbon--with-process" : ""}`}
+          aria-label={t("toolbar.tools")}
+        >
+          {showProcessMenu ? (
+            <ProcessWorkspaceMenu
+              value={activeOp}
+              onChange={onActiveOpChange}
+              disabled={processMenuDisabled || loading}
+            />
+          ) : null}
+
+          <div className="toolbar-ribbon__panel">
+            {onWorkspaceModeChange ? (
+              <div className="toolbar-ribbon__tabs" role="tablist" aria-label={t("tabs.switcher")}>
+                {WORKSPACE_MODES.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="tab"
+                    className={`toolbar-mode-tab${workspaceMode === mode ? " toolbar-mode-tab--active" : ""}`}
+                    aria-selected={workspaceMode === mode}
+                    onClick={() => onWorkspaceModeChange(mode)}
+                  >
+                    {t(`tabs.${mode}`)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="toolbar-ribbon__tools">
+          <div className="toolbar-ribbon-group" role="group" aria-label={t("viewer.sceneMode")}>
+            <div className="toolbar-ribbon-group__tools">
+              {(["2d", "3d"] as ViewerSceneMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                    sceneMode === mode ? " toolbar-ribbon-btn--active" : ""
+                  }`}
+                  aria-pressed={sceneMode === mode}
+                  title={t(mode === "2d" ? "viewer.scene2d" : "viewer.scene3d")}
+                  aria-label={t(mode === "2d" ? "viewer.scene2d" : "viewer.scene3d")}
+                  onClick={() => setSceneMode(mode)}
+                >
+                  {mode === "2d" ? <IconScene2d /> : <IconScene3d />}
+                  <span className="toolbar-ribbon-btn__caption">
+                    {t(mode === "2d" ? "viewer.scene2d" : "viewer.scene3d")}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupScene")}</span>
+          </div>
+
+          <div className="toolbar-ribbon-group" role="group" aria-label={t("viewer.toolbar")}>
+            <div className="toolbar-ribbon-group__tools">
+              {onFitView ? (
+                <button
+                  type="button"
+                  className="toolbar-ribbon-btn toolbar-ribbon-btn--labeled"
+                  onClick={onFitView}
+                  title={t("viewer.fitView")}
+                  aria-label={t("viewer.fitView")}
+                >
+                  <IconMaximize />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonFit")}</span>
+                </button>
+              ) : null}
+              {onResetView ? (
+                <button
+                  type="button"
+                  className="toolbar-ribbon-btn toolbar-ribbon-btn--labeled"
+                  onClick={onResetView}
+                  title={t("viewer.resetView")}
+                  aria-label={t("viewer.resetView")}
+                >
+                  <IconRotateCcw />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonReset")}</span>
+                </button>
+              ) : null}
+              {onFlipHorizontalChange ? (
+                <button
+                  type="button"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                    flipHorizontal ? " toolbar-ribbon-btn--active" : ""
+                  }`}
+                  onClick={() => onFlipHorizontalChange(!flipHorizontal)}
+                  title={t("viewer.flipHorizontal")}
+                  aria-label={t("viewer.flipHorizontal")}
+                  aria-pressed={flipHorizontal}
+                >
+                  <IconFlipHorizontal />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonFlip")}</span>
+                </button>
+              ) : null}
+            </div>
+            <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupView")}</span>
           </div>
 
           {showGridTools ? (
-            <div className="toolbar-view-tools" aria-label={t("toolbar.gridStyle")}>
-              <div className="toolbar-grid-group" role="group" aria-label={t("toolbar.gridStyle")}>
+            <div
+              className="toolbar-ribbon-group toolbar-ribbon-group--pickers"
+              role="group"
+              aria-label={t("toolbar.gridStyle")}
+            >
+              <div className="toolbar-ribbon-group__tools">
                 {GRID_STYLES.map((style) => (
                   <button
                     key={style}
                     type="button"
-                    className={`toolbar-grid-style-btn${
-                      gridStyle === style ? " toolbar-grid-style-btn--active" : ""
+                    className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                      gridStyle === style ? " toolbar-ribbon-btn--active" : ""
                     }`}
                     title={t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
                     aria-label={t(
@@ -198,123 +462,174 @@ export function AppToolbar({
                     onClick={() => onGridStyleChange(style)}
                   >
                     {style === "lines" ? <IconGridLines /> : <IconGridPlus />}
+                    <span className="toolbar-ribbon-btn__caption">
+                      {t(style === "lines" ? "toolbar.gridStyleLines" : "toolbar.gridStylePlus")}
+                    </span>
                   </button>
                 ))}
+                <Picker
+                  className="ui-dropdown--toolbar ui-dropdown--ribbon"
+                  face={
+                    <span className="toolbar-ribbon-picker-face">
+                      <IconGridStep />
+                      <span className="toolbar-ribbon-picker-face__caption">
+                        {gridStep}
+                        {unitSuffix}
+                      </span>
+                    </span>
+                  }
+                  value={gridStep}
+                  options={GRID_STEP_OPTIONS[displayUnit].map((step) => ({
+                    value: step,
+                    label: `${step} ${unitSuffix}`,
+                  }))}
+                  onChange={(value) => onGridStepChange(Number(value))}
+                  ariaLabel={t("toolbar.gridStep")}
+                />
               </div>
-
-              <Picker
-                className="ui-dropdown--toolbar"
-                face={<>{t("toolbar.grid", { step: gridStep, unit: unitSuffix })}</>}
-                value={gridStep}
-                options={GRID_STEP_OPTIONS[displayUnit].map((step) => ({
-                  value: step,
-                  label: `${step} ${unitSuffix}`,
-                }))}
-                onChange={(value) => onGridStepChange(Number(value))}
-                ariaLabel={t("toolbar.gridStep")}
-              />
+              <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupGrid")}</span>
             </div>
           ) : null}
+
+          <div
+            className="toolbar-ribbon-group toolbar-ribbon-group--pickers"
+            role="group"
+            aria-label={t("toolbar.unitPicker")}
+          >
+            <div className="toolbar-ribbon-group__tools">
+              <Picker
+                className="ui-dropdown--toolbar ui-dropdown--ribbon"
+                face={
+                  <span className="toolbar-ribbon-picker-face">
+                    <IconUnits />
+                    <span className="toolbar-ribbon-picker-face__caption">
+                      {unitDisplayName(displayUnit)}
+                    </span>
+                  </span>
+                }
+                value={displayUnit}
+                options={[
+                  { value: "mm", label: "MM" },
+                  { value: "mil", label: "MIL" },
+                  { value: "inch", label: "INCH" },
+                ]}
+                onChange={(value) => onUnitChange(value as DisplayUnit)}
+                ariaLabel={t("toolbar.unitPicker")}
+              />
+            </div>
+            <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupUnits")}</span>
+          </div>
+
+          {showPathTools ? (
+            <div className="toolbar-ribbon-group" role="group" aria-label={t("exposure.generate")}>
+              <div className="toolbar-ribbon-group__tools">
+                <button
+                  type="button"
+                  className="toolbar-ribbon-btn toolbar-ribbon-btn--labeled toolbar-ribbon-btn--primary"
+                  onClick={onGenerate}
+                  disabled={loading || generateDisabled || !onGenerate}
+                  aria-busy={generating}
+                  title={generating ? t("exposure.generating") : t("exposure.generate")}
+                  aria-label={generating ? t("exposure.generating") : t("exposure.generate")}
+                >
+                  {generating ? (
+                    <span className="toolbar-ribbon-spinner" aria-hidden />
+                  ) : (
+                    <IconGenerate />
+                  )}
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonGenerate")}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                    pathVisible ? " toolbar-ribbon-btn--active" : ""
+                  }`}
+                  onClick={onTogglePath}
+                  disabled={loading || pathDisabled || !onTogglePath}
+                  aria-pressed={pathVisible}
+                  title={pathVisible ? t("exposure.hidePath") : t("exposure.showPath")}
+                  aria-label={pathVisible ? t("exposure.hidePath") : t("exposure.showPath")}
+                >
+                  <IconPath />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonPath")}</span>
+                </button>
+                <button
+                  type="button"
+                  className="toolbar-ribbon-btn toolbar-ribbon-btn--labeled"
+                  onClick={onStartSim}
+                  disabled={loading || simDisabled || !onStartSim}
+                  title={t(simLabelKey)}
+                  aria-label={t(simLabelKey)}
+                >
+                  <IconSim />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonSim")}</span>
+                </button>
+              </div>
+              <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupCam")}</span>
+            </div>
+          ) : null}
+
+          {showRunTools ? (
+            <div className="toolbar-ribbon-group" role="group" aria-label={t("machine.barLabel")}>
+              <div className="toolbar-ribbon-group__tools">
+                <button
+                  type="button"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled toolbar-ribbon-btn--primary${
+                    machineConnected ? " toolbar-ribbon-btn--active" : ""
+                  }`}
+                  onClick={onMachineConnectToggle}
+                  disabled={loading || machineConnectDisabled || !onMachineConnectToggle}
+                  aria-busy={machineConnecting}
+                  title={
+                    machineConnected
+                      ? t("machine.disconnect")
+                      : t("machine.openConnection")
+                  }
+                  aria-label={
+                    machineConnected
+                      ? t("machine.disconnect")
+                      : t("machine.openConnection")
+                  }
+                >
+                  {machineConnecting ? (
+                    <span className="toolbar-ribbon-spinner" aria-hidden />
+                  ) : machineConnected ? (
+                    <Plug size={15} strokeWidth={2} aria-hidden />
+                  ) : (
+                    <Unplug size={15} strokeWidth={2} aria-hidden />
+                  )}
+                  <span className="toolbar-ribbon-btn__caption">
+                    {machineConnected
+                      ? t("toolbar.ribbonDisconnect")
+                      : t("toolbar.ribbonConnect")}
+                  </span>
+                </button>
+                <span
+                  className={`toolbar-ribbon-machine-status${
+                    machineConnected
+                      ? " toolbar-ribbon-machine-status--online"
+                      : " toolbar-ribbon-machine-status--offline"
+                  }`}
+                  title={machineProfileName ?? undefined}
+                >
+                  <span className="toolbar-ribbon-machine-status__title">
+                    {machineProfileName ?? t("machine.deviceLabel")}
+                  </span>
+                  <span className="toolbar-ribbon-machine-status__label">
+                    {machineStatusLabel ??
+                      (machineConnected
+                        ? t("machine.summaryConnected")
+                        : t("machine.offline"))}
+                  </span>
+                </span>
+              </div>
+              <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupMachine")}</span>
+            </div>
+          ) : null}
+            </div>
+          </div>
         </div>
       ) : null}
-
-      <div className="toolbar-right">
-        {showGridTools ? (
-          <Picker
-            className="ui-dropdown--toolbar"
-            face={
-              <>
-                <span className="ui-dropdown__muted">{t("toolbar.unit")}</span>
-                <span className="ui-dropdown__value">{unitDisplayName(displayUnit)}</span>
-              </>
-            }
-            value={displayUnit}
-            options={[
-              { value: "mm", label: "MM" },
-              { value: "mil", label: "MIL" },
-              { value: "inch", label: "INCH" },
-            ]}
-            onChange={(value) => onUnitChange(value as DisplayUnit)}
-            ariaLabel={t("toolbar.unitPicker")}
-          />
-        ) : null}
-
-        <Picker
-          className="ui-dropdown--toolbar"
-          face={t(`lang.${locale}`)}
-          value={locale}
-          options={[
-            { value: "ru", label: t("lang.ru") },
-            { value: "en", label: t("lang.en") },
-          ]}
-          onChange={(value) => setLocale(value as Locale)}
-          ariaLabel={t("lang.label")}
-        />
-
-        {!useNativeFileMenu && onOpenAppSettings ? (
-          <button
-            type="button"
-            className="toolbar-icon-btn"
-            onClick={onOpenAppSettings}
-            disabled={loading}
-            title={t("toolbar.appSettings")}
-            aria-label={t("toolbar.appSettings")}
-          >
-            <IconSettings />
-          </button>
-        ) : null}
-
-        {hasProject && (onLeftPanelToggle || onRightPanelToggle || onTerminalToggle) ? (
-          <>
-            <div className="toolbar-divider" aria-hidden />
-            <div className="toolbar-panel-toggles" role="group" aria-label={t("panels.layout")}>
-              {onLeftPanelToggle ? (
-                <ToolbarPanelToggle
-                  active={!leftPanelCollapsed}
-                  label={
-                    leftPanelCollapsed
-                      ? workspaceMode === "run"
-                        ? t("panels.showJobs")
-                        : t("panels.showLayers")
-                      : workspaceMode === "run"
-                        ? t("panels.hideJobs")
-                        : t("panels.hideLayers")
-                  }
-                  onClick={onLeftPanelToggle}
-                >
-                  <IconLayoutSidebarLeft />
-                </ToolbarPanelToggle>
-              ) : null}
-              {onRightPanelToggle ? (
-                <ToolbarPanelToggle
-                  active={!rightPanelCollapsed}
-                  label={
-                    rightPanelCollapsed
-                      ? workspaceMode === "run"
-                        ? t("panels.showMachine")
-                        : t("panels.showProperties")
-                      : workspaceMode === "run"
-                        ? t("panels.hideMachine")
-                        : t("panels.hideProperties")
-                  }
-                  onClick={onRightPanelToggle}
-                >
-                  <IconLayoutSidebarRight />
-                </ToolbarPanelToggle>
-              ) : null}
-              {onTerminalToggle ? (
-                <ToolbarPanelToggle
-                  active={!terminalCollapsed}
-                  label={terminalCollapsed ? t("panels.showTerminal") : t("panels.hideTerminal")}
-                  onClick={onTerminalToggle}
-                >
-                  <IconLayoutPanel />
-                </ToolbarPanelToggle>
-              ) : null}
-            </div>
-          </>
-        ) : null}
-      </div>
     </header>
   );
 }
@@ -354,6 +669,80 @@ function IconChevronDown() {
   );
 }
 
+function IconScene2d() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      <path d="M4 14h16M14 4v16" opacity="0.55" />
+    </svg>
+  );
+}
+
+function IconScene3d() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3 21 8v8l-9 5-9-5V8l9-5z" />
+      <path d="M12 13v8M12 13 3 8M12 13l9-5" opacity="0.7" />
+    </svg>
+  );
+}
+
+function IconMaximize() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+      <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </svg>
+  );
+}
+
+function IconRotateCcw() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+function IconFlipHorizontal() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M12 3v18" />
+      <path d="m16 7 4 5-4 5" />
+      <path d="m8 7-4 5 4 5" />
+    </svg>
+  );
+}
+
+function IconGenerate() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+    </svg>
+  );
+}
+
+function IconPath() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M4 18c4 0 4-12 8-12s4 12 8 12" />
+    </svg>
+  );
+}
+
+function IconSim() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="4" width="18" height="16" rx="1.5" />
+      <path d="M6 16c3-8 4 4 7-2s3-2 5 1" />
+      <circle cx="18" cy="15" r="1.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 function IconGridLines() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -369,6 +758,25 @@ function IconGridPlus() {
       <path d="M5 6h2M6 5v2" transform="translate(12,0)" />
       <path d="M5 6h2M6 5v2" transform="translate(0,12)" />
       <path d="M5 6h2M6 5v2" transform="translate(12,12)" />
+    </svg>
+  );
+}
+
+function IconGridStep() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <circle cx="5" cy="12" r="2.25" />
+      <circle cx="19" cy="12" r="2.25" />
+      <path d="M7.5 12h9" />
+    </svg>
+  );
+}
+
+function IconUnits() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 7h16v10H4z" />
+      <path d="M8 7v4M12 7v6M16 7v4M20 7v6" />
     </svg>
   );
 }

@@ -45,6 +45,12 @@ export interface PlacementHandlers {
   commit: () => void;
 }
 
+/** Ribbon / toolbar hooks into the active CAM workspace. */
+export interface CamRibbonHandlers {
+  generate: () => void;
+  toggleHatch: () => void;
+}
+
 interface OperationWorkspaceProps {
   kind: OperationKind;
   project: GerberProject;
@@ -53,11 +59,9 @@ interface OperationWorkspaceProps {
   /** Head assigned to this operation — decides drill postprocessor (laser vs mill). */
   tool: MachineTool;
   active: boolean;
-  simOpen: boolean;
   camDisabled?: boolean;
   /** Layer highlighted in the layers panel — sync into the CAM select when compatible. */
   panelLayerId?: string | null;
-  onStartSim: () => void;
   onGoToMachine?: () => void;
   onSendToSd?: (andRun: boolean) => void;
   onSendAndRun?: () => void;
@@ -68,6 +72,8 @@ interface OperationWorkspaceProps {
   initial?: OperationInitialState;
   /** Active op registers placeX/Y handlers for the shared BoardViewer Alt-drag. */
   onRegisterPlacement?: (handlers: PlacementHandlers | null) => void;
+  /** Active op registers generate / path toggle for the CAD ribbon. */
+  onRegisterCamRibbon?: (handlers: CamRibbonHandlers | null) => void;
 }
 
 export function OperationWorkspace({
@@ -77,10 +83,8 @@ export function OperationWorkspace({
   onRequestViewMode,
   tool,
   active,
-  simOpen,
   camDisabled = false,
   panelLayerId = null,
-  onStartSim,
   onGoToMachine,
   onSendToSd,
   onSendAndRun,
@@ -90,6 +94,7 @@ export function OperationWorkspace({
   onError,
   initial,
   onRegisterPlacement,
+  onRegisterCamRibbon,
 }: OperationWorkspaceProps) {
   const { t } = useI18n();
   const isMillOp = kind === "mill";
@@ -424,6 +429,21 @@ export function OperationWorkspace({
     return () => onRegisterPlacement(null);
   }, [active, onRegisterPlacement, generate]);
 
+  useEffect(() => {
+    if (!active || !onRegisterCamRibbon) {
+      return;
+    }
+    onRegisterCamRibbon({
+      generate: () => {
+        void generate();
+      },
+      toggleHatch: () => {
+        setShowHatch((prev) => !prev);
+      },
+    });
+    return () => onRegisterCamRibbon(null);
+  }, [active, onRegisterCamRibbon, generate]);
+
   const handleLayerChange = useCallback(
     (id: string) => {
       setLayerId(id);
@@ -450,10 +470,6 @@ export function OperationWorkspace({
       onError(err instanceof Error ? translateError(err.message, t) : t("errors.downloadGcode"));
     }
   }, [job, project, layerId, kind, t, onError]);
-
-  const handleShowHatch = useCallback(() => {
-    setShowHatch((prev) => !prev);
-  }, []);
 
   // Report the preview snapshot upward so the shared viewer can render this op.
   useEffect(() => {
@@ -515,17 +531,12 @@ export function OperationWorkspace({
         exposureLayerId={layerId}
         onExposureLayerChange={handleLayerChange}
         onChange={(partial) => setSettings((prev) => ({ ...prev, ...partial }))}
-        onGenerate={() => void generate()}
         onDownload={() => void handleDownload()}
         onGoToMachine={onGoToMachine}
         onSendToSd={onSendToSd}
         onSendAndRun={onSendAndRun}
         machineConnected={machineConnected}
         sendStatus={sendStatus}
-        onShowHatch={handleShowHatch}
-        onStartSim={onStartSim}
-        showHatch={showHatch}
-        simOpen={active && simOpen}
         exposureLayerMismatch={layerMismatch}
         previewStale={previewStale}
         generating={generating}

@@ -20,6 +20,8 @@ export function BoardViewer3D(props: BoardViewerProps) {
   const progressRef = useRef(p.camSimProgress);
   const playingRef = useRef(p.camSimPlaying);
   const activeRef = useRef(p.camSimActive);
+  const gcodeSegHintRef = useRef(0);
+  const lastGcodeLineRef = useRef(-1);
   playingRef.current = p.camSimPlaying;
   activeRef.current = p.camSimActive;
 
@@ -163,7 +165,19 @@ export function BoardViewer3D(props: BoardViewerProps) {
     let lastUiReport = 0;
 
     const reportUi = (progress: number) => {
-      propsRef.current.camSimUiRef?.current?.setProgress?.(progress);
+      const ui = propsRef.current.camSimUiRef?.current;
+      ui?.setProgress?.(progress);
+      const map = propsRef.current.gcodeSimMapRef?.current;
+      if (!map) {
+        return;
+      }
+      const { line, hint } = map.lineIndexAtProgress(progress, gcodeSegHintRef.current);
+      gcodeSegHintRef.current = hint;
+      if (line === lastGcodeLineRef.current) {
+        return;
+      }
+      lastGcodeLineRef.current = line;
+      ui?.setActiveLine?.(line);
     };
 
     const applyFrame = (progress01: number) => {
@@ -268,8 +282,11 @@ export function BoardViewer3D(props: BoardViewerProps) {
       resetView: () => sceneRef.current?.fit(),
       resetCamSim: () => {
         progressRef.current = 0;
+        gcodeSegHintRef.current = 0;
+        lastGcodeLineRef.current = -1;
         sceneRef.current?.setBurnProgress(0);
         propsRef.current.camSimUiRef?.current?.setProgress?.(0);
+        propsRef.current.camSimUiRef?.current?.setActiveLine?.(0);
       },
     });
   }, [p.onRegisterActions]);

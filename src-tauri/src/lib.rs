@@ -1,6 +1,9 @@
 mod grbl;
+#[cfg(target_os = "macos")]
+mod macos_titlebar;
 
 use grbl::GrblState;
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -9,6 +12,26 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .manage(GrblState::default())
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                if let Ok(ns_window) = window.ns_window() {
+                    macos_titlebar::center_traffic_lights(ns_window);
+                }
+                // Re-center after AppKit finishes initial titlebar layout.
+                let delayed = window.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(80));
+                    let window = delayed.clone();
+                    let _ = delayed.run_on_main_thread(move || {
+                        if let Ok(ns_window) = window.ns_window() {
+                            macos_titlebar::center_traffic_lights(ns_window);
+                        }
+                    });
+                });
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             grbl::list_serial_ports,
             grbl::grbl_connect,

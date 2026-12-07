@@ -33,10 +33,36 @@ export interface Messages {
     gridStyle: string;
     gridStyleLines: string;
     gridStylePlus: string;
+    ribbonGenerate: string;
+    ribbonPath: string;
+    ribbonSim: string;
+    ribbonFit: string;
+    ribbonReset: string;
+    ribbonFlip: string;
+    ribbonGridStep: string;
+    ribbonGroupScene: string;
+    ribbonGroupView: string;
+    ribbonGroupGrid: string;
+    ribbonGroupUnits: string;
+    ribbonGroupCam: string;
+    ribbonGroupMachine: string;
+    ribbonConnect: string;
+    ribbonDisconnect: string;
     unit: string;
     unitPicker: string;
     appSettings: string;
     settingsMenu: string;
+    tools: string;
+  };
+  processMenu: {
+    switcher: string;
+    changeWorkspace: string;
+    exposureTitle: string;
+    exposureTool: string;
+    exposureSubtitle: string;
+    millTitle: string;
+    millTool: string;
+    millSubtitle: string;
   };
   appSettings: {
     title: string;
@@ -223,6 +249,7 @@ export interface Messages {
     originPlaceY: string;
     autoPitch: string;
     m4Dynamic: string;
+    m4DynamicHint: string;
     generating: string;
     summaryReady: string;
     summaryStale: string;

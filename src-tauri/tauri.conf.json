@@ -14,7 +14,13 @@
       {
         "title": "Gerber Expose",
         "width": 1440,
-        "height": 900
+        "height": 900,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 14,
+          "y": 32
+        }
       }
     ],
     "security": {

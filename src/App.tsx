@@ -15,13 +15,15 @@ import { LoadingSplash } from "./components/LoadingSplash";
 import { MachineTerminalDock } from "./components/MachineTerminalDock";
 import { MachinePanel } from "./components/MachinePanel";
 import { MachineFilesPanel } from "./components/MachineFilesPanel";
-import { OperationModePicker } from "./components/OperationModePicker";
-import { OperationWorkspace, type PlacementHandlers } from "./components/OperationWorkspace";
+import {
+  OperationWorkspace,
+  type CamRibbonHandlers,
+  type PlacementHandlers,
+} from "./components/OperationWorkspace";
 import { ResizablePanel } from "./components/ResizablePanel";
 import { StartScreen } from "./components/StartScreen";
 import { ToastHost } from "./components/ToastHost";
 import { ViewSideIsland } from "./components/ViewSideIsland";
-import { ViewerToolsIsland } from "./components/ViewerToolsIsland";
 import { DEFAULT_EXPOSURE_SETTINGS } from "./lib/cam/defaultSettings";
 import type { OperationKind } from "./lib/machine";
 import { OPERATION_KINDS } from "./lib/machine/profile";
@@ -46,6 +48,7 @@ function App() {
   const sampleProjects = useMemo(() => listSampleProjects(), []);
   const viewerActionsRef = useRef<ViewerActions | null>(null);
   const placementHandlersRef = useRef<PlacementHandlers | null>(null);
+  const camRibbonHandlersRef = useRef<CamRibbonHandlers | null>(null);
 
   const {
     project,
@@ -226,6 +229,10 @@ function App() {
     placementHandlersRef.current = handlers;
   }, []);
 
+  const handleRegisterCamRibbon = useCallback((handlers: CamRibbonHandlers | null) => {
+    camRibbonHandlersRef.current = handlers;
+  }, []);
+
   const handlePlacementChange = useCallback((nextX: number, nextY: number) => {
     placementHandlersRef.current?.setPlace(nextX, nextY);
   }, []);
@@ -236,6 +243,14 @@ function App() {
 
   const handleViewerActions = useCallback((actions: ViewerActions) => {
     viewerActionsRef.current = actions;
+  }, []);
+
+  const handleRibbonGenerate = useCallback(() => {
+    camRibbonHandlersRef.current?.generate();
+  }, []);
+
+  const handleRibbonToggleHatch = useCallback(() => {
+    camRibbonHandlersRef.current?.toggleHatch();
   }, []);
 
   const boardScene = useMemo(() => {
@@ -344,10 +359,8 @@ function App() {
         onRequestViewMode={setViewMode}
         tool={getAssignedProfile(profilesData, op).tool}
         active={activeOp === op}
-        simOpen={simOpen}
         camDisabled={machineBusy}
         panelLayerId={selectedLayerId}
-        onStartSim={handleStartSim}
         onGoToMachine={() => void handleSendToMachine()}
         onSendAndRun={() => void handleSendAndRun()}
         onSendToSd={handleSendToSd}
@@ -357,6 +370,7 @@ function App() {
         onError={setError}
         initial={initialOps[op]}
         onRegisterPlacement={activeOp === op ? handleRegisterPlacement : undefined}
+        onRegisterCamRibbon={activeOp === op ? handleRegisterCamRibbon : undefined}
       />
     ) : null;
 
@@ -422,6 +436,52 @@ function App() {
         onTerminalToggle={() => setTerminalCollapsed((prev) => !prev)}
         onOpenAppSettings={() => setAppSettingsOpen(true)}
         useNativeFileMenu={isTauri()}
+        activeOp={activeOp}
+        onActiveOpChange={setActiveOp}
+        processMenuDisabled={machineBusy}
+        machineConnected={Boolean(jobBinding?.connected ?? machineStatus.connected)}
+        machineConnecting={Boolean(jobBinding?.connecting)}
+        machineConnectDisabled={
+          !jobBinding || jobBinding.connectDisabled || machineBusy
+        }
+        machineProfileName={jobBinding?.profileName ?? null}
+        machineStatusLabel={machineChip?.secondary ?? machineChip?.primary ?? null}
+        onMachineConnectToggle={
+          jobBinding ? () => jobBinding.onConnectToggle() : undefined
+        }
+        onGenerate={handleRibbonGenerate}
+        onTogglePath={handleRibbonToggleHatch}
+        onStartSim={handleStartSim}
+        onFitView={() => viewerActionsRef.current?.fitView()}
+        onResetView={() => viewerActionsRef.current?.resetView()}
+        flipHorizontal={flipHorizontal}
+        onFlipHorizontalChange={setFlipHorizontal}
+        pathVisible={showHatch}
+        generating={generatingExposure}
+        generateDisabled={
+          machineBusy ||
+          !activePreview?.layerId ||
+          generatingExposure
+        }
+        pathDisabled={
+          machineBusy ||
+          generatingExposure ||
+          (activePreview?.engraveLineCount ?? 0) === 0 ||
+          simOpen
+        }
+        simDisabled={
+          machineBusy ||
+          generatingExposure ||
+          (activePreview?.engraveLineCount ?? 0) === 0 ||
+          previewStale
+        }
+        simLabelKey={
+          activeOp === "mill" && millLayerType === "outline"
+            ? "exposure.simulateOutline"
+            : activeOp === "mill" && millLayerType === "drill"
+              ? "exposure.simulateDrill"
+              : "exposure.simulate"
+        }
       />
       <input
         ref={fileInputRef}
@@ -509,14 +569,6 @@ function App() {
 
             <section className="center-stage">
               <div className="center-stage__viewer">
-                <div className="viewer-islands-bar viewer-islands-bar--top">
-                  <ViewerToolsIsland
-                    onFitView={() => viewerActionsRef.current?.fitView()}
-                    onResetView={() => viewerActionsRef.current?.resetView()}
-                    flipHorizontal={flipHorizontal}
-                    onFlipHorizontalChange={setFlipHorizontal}
-                  />
-                </div>
                 {(camSimActive || liveRunActive) && showGcodeMinimap && job ? (
                   <GcodeSimMinimap ref={gcodeMinimapRef} job={job} />
                 ) : null}
@@ -619,6 +671,7 @@ function App() {
               title={workspaceMode === "run" ? t("panels.machine") : t("panels.operation")}
               defaultWidth={340}
               collapsed={rightPanelCollapsed}
+              hidden={workspaceMode === "board"}
               onExpand={() => setRightPanelCollapsed(false)}
             >
               <div
@@ -645,15 +698,11 @@ function App() {
               </div>
               <div
                 className="right-panel"
-                hidden={workspaceMode === "run"}
-                aria-hidden={workspaceMode === "run"}
+                hidden={workspaceMode !== "path"}
+                aria-hidden={workspaceMode !== "path"}
               >
-                <OperationModePicker value={activeOp} onChange={setActiveOp} disabled={machineBusy} />
                 <div className="right-panel__content">
-                  <p className="board-mode-hint" hidden={workspaceMode !== "board"}>
-                    {t("exposure.boardModeHint")}
-                  </p>
-                  <div className="right-panel__cam" hidden={workspaceMode === "board"}>
+                  <div className="right-panel__cam">
                     {OPERATION_KINDS.map((op) => (
                       <div
                         key={op}

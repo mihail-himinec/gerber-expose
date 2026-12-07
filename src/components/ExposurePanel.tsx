@@ -31,17 +31,12 @@ interface ExposurePanelProps {
   drillFit?: DrillFitInfo | null;
   onExposureLayerChange: (layerId: string) => void;
   onChange: (settings: Partial<ExposurePlanSettings>) => void;
-  onGenerate: () => void;
   onDownload: () => void;
   onGoToMachine?: () => void;
   onSendToSd?: (andRun: boolean) => void;
   onSendAndRun?: () => void;
   machineConnected?: boolean;
   sendStatus?: string | null;
-  onShowHatch: () => void;
-  onStartSim: () => void;
-  showHatch: boolean;
-  simOpen?: boolean;
   exposureLayerMismatch?: boolean;
   generating?: boolean;
   previewStale?: boolean;
@@ -220,17 +215,12 @@ export function ExposurePanel({
   drillFit = null,
   onExposureLayerChange,
   onChange,
-  onGenerate,
   onDownload,
   onGoToMachine,
   onSendToSd,
   onSendAndRun,
   machineConnected = false,
   sendStatus = null,
-  onShowHatch,
-  onStartSim,
-  showHatch,
-  simOpen = false,
   exposureLayerMismatch = false,
   generating = false,
   previewStale = false,
@@ -639,10 +629,12 @@ export function ExposurePanel({
               </>
             ) : null}
 
-            {!isMillDrill ? (
+            {/* M4 = GRBL laser dynamic power — exposure/laser-drill only, never spindle mill. */}
+            {!isMillCut ? (
               <div className="cam-grid__checks cam-grid__span">
                 <Checkbox
                   label={t("exposure.m4Dynamic")}
+                  title={t("exposure.m4DynamicHint")}
                   checked={settings.useDynamicPower}
                   onChange={(e) => onChange({ useDynamicPower: e.target.checked })}
                 />
@@ -653,85 +645,31 @@ export function ExposurePanel({
       </div>
 
       <div className="cam-panel__footer">
-        <div className="machine-run-row">
-          <button
-            type="button"
-            className="machine-run-primary"
-            onClick={onGenerate}
-            disabled={disabled || !exposureLayerId || generateBusy}
-            aria-busy={generateBusy}
-          >
-            {generateBusy ? (
-              <>
-                <span className="cam-panel__spinner" aria-hidden />
-                <span>{t("exposure.generating")}</span>
-              </>
-            ) : (
-              <span>{t("exposure.generate")}</span>
-            )}
-          </button>
-
-          {hasResult ? (
-            <>
-              <button
-                type="button"
-                className={`machine-tool${showHatch ? " machine-tool--active" : ""}`}
-                onClick={onShowHatch}
-                disabled={disabled || generateBusy || engraveLineCount === 0 || simOpen}
-                aria-pressed={showHatch}
-                title={showHatch ? t("exposure.hidePath") : t("exposure.showPath")}
-                aria-label={showHatch ? t("exposure.hidePath") : t("exposure.showPath")}
-              >
-                <IconPath />
-              </button>
-              <button
-                type="button"
-                className="machine-tool"
-                onClick={onStartSim}
-                disabled={disabled || generateBusy || engraveLineCount === 0 || previewStale}
-                title={t(
-                  isOutlineMode
-                    ? "exposure.simulateOutline"
-                    : isDrillMode
-                      ? "exposure.simulateDrill"
-                      : "exposure.simulate",
-                )}
-                aria-label={t(
-                  isOutlineMode
-                    ? "exposure.simulateOutline"
-                    : isDrillMode
-                      ? "exposure.simulateDrill"
-                      : "exposure.simulate",
-                )}
-              >
-                <IconPlay />
-              </button>
-              {job ? (
-                <button
-                  type="button"
-                  className="machine-tool"
-                  onClick={() => setGcodeViewerOpen(true)}
-                  title={t("exposure.viewGcode")}
-                  aria-label={t("exposure.viewGcode")}
-                >
-                  <IconCode />
-                </button>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-
-        {job && onGoToMachine ? (
-          <SendBar
-            disabled={disabled || previewStale || generateBusy}
-            machineConnected={machineConnected}
-            sendStatus={sendStatus}
-            onSend={onGoToMachine}
-            onSendAndRun={onSendAndRun}
-            onSendToSd={onSendToSd}
-            onDownload={onDownload}
-            t={t}
-          />
+        {/* Generate / path / sim live in the CAD ribbon — keep send + G-code here. */}
+        {job ? (
+          <div className="machine-run-row">
+            <button
+              type="button"
+              className="machine-tool"
+              onClick={() => setGcodeViewerOpen(true)}
+              title={t("exposure.viewGcode")}
+              aria-label={t("exposure.viewGcode")}
+            >
+              <IconCode />
+            </button>
+            {onGoToMachine ? (
+              <SendBar
+                disabled={disabled || previewStale || generateBusy}
+                machineConnected={machineConnected}
+                sendStatus={sendStatus}
+                onSend={onGoToMachine}
+                onSendAndRun={onSendAndRun}
+                onSendToSd={onSendToSd}
+                onDownload={onDownload}
+                t={t}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -739,24 +677,6 @@ export function ExposurePanel({
         <GcodeViewerModal job={job} onClose={() => setGcodeViewerOpen(false)} />
       ) : null}
     </div>
-  );
-}
-
-function IconPath() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M4 18c4 0 4-12 8-12s4 12 8 12" />
-      <circle cx="4" cy="18" r="1.6" fill="currentColor" stroke="none" />
-      <circle cx="20" cy="18" r="1.6" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
-
-function IconPlay() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M8 5.5v13a1 1 0 0 0 1.54.84l10-6.5a1 1 0 0 0 0-1.68l-10-6.5A1 1 0 0 0 8 5.5z" />
-    </svg>
   );
 }
 
