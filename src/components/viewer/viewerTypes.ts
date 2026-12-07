@@ -76,7 +76,12 @@ export interface BoardViewerProps {
   placeY?: number;
   onPlacementChange?: (placeX: number, placeY: number) => void;
   onPlacementCommit?: () => void;
-  onStatusChange?: (status: { cursor: { x: number; y: number } | null; zoom: number }) => void;
+  onStatusChange?: (status: {
+    cursor: { x: number; y: number } | null;
+    zoom: number;
+    measureMm?: number | null;
+    measureAngleDeg?: number | null;
+  }) => void;
   onRegisterActions?: (actions: ViewerActions) => void;
 }
 

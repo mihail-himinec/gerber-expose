@@ -16,6 +16,7 @@
 - Help modal; BrandMark / favicon polish
 - 2D grid aligned to real millimetres and the machine table
 - macOS overlay titlebar (centered traffic lights, drag / maximize)
+- 2D viewer tools: pan, measure distance, measure angle
 
 ### Fixes
 
@@ -25,7 +26,6 @@
 ### Does not support yet
 
 - Klipper / Moonraker (hidden until the driver exists)
-- Select and measure tools in the viewer
 - Fiducial-based two-sided alignment
 - Code-signed macOS / Windows installers by default
 
@@ -46,6 +46,5 @@ First public MVP cut.
 ### Does not support yet
 
 - Klipper / Moonraker (removed from profile UI until the driver exists)
-- Select and measure tools in the viewer
 - Fiducial-based two-sided alignment
 - Code-signed macOS / Windows installers by default

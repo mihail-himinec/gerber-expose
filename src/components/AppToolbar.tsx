@@ -1,7 +1,7 @@
 import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Plug, Unplug } from "lucide-react";
+import { DraftingCompass, Hand, Plug, Ruler, Unplug } from "lucide-react";
 import {
   GRID_STEP_OPTIONS,
   type DisplayUnit,
@@ -22,6 +22,7 @@ import { BrandMark } from "./BrandMark";
 import { ProcessWorkspaceMenu } from "./ProcessWorkspaceMenu";
 import { Picker } from "./ui/FormControls";
 import { Menu } from "./ui/Menu";
+import type { ViewerTool } from "./ViewerToolsIsland";
 
 function isMacTitlebarOverlay(): boolean {
   if (!isTauri()) {
@@ -106,6 +107,8 @@ interface AppToolbarProps {
   onResetView?: () => void;
   flipHorizontal?: boolean;
   onFlipHorizontalChange?: (flip: boolean) => void;
+  viewerTool?: ViewerTool;
+  onViewerToolChange?: (tool: ViewerTool) => void;
   pathVisible?: boolean;
   simActive?: boolean;
   generating?: boolean;
@@ -161,6 +164,8 @@ export function AppToolbar({
   onResetView,
   flipHorizontal = false,
   onFlipHorizontalChange,
+  viewerTool = "pan",
+  onViewerToolChange,
   pathVisible = false,
   simActive = false,
   generating = false,
@@ -195,6 +200,7 @@ export function AppToolbar({
   const showRibbon = hasProject && Boolean(onActiveOpChange);
   // Process rail always; grid only in 2D; CAM on Path; machine link on Run.
   const showGridTools = showRibbon && sceneMode !== "3d";
+  const showViewerTools = showRibbon && sceneMode !== "3d" && Boolean(onViewerToolChange);
   const showExplode = showRibbon && sceneMode === "3d";
   const showProcessMenu = showRibbon;
   const showPathTools = showRibbon && workspaceMode === "path";
@@ -470,6 +476,53 @@ export function AppToolbar({
                 </label>
               </div>
               <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonExplode")}</span>
+            </div>
+          ) : null}
+
+          {showViewerTools ? (
+            <div className="toolbar-ribbon-group" role="group" aria-label={t("toolbar.ribbonGroupTools")}>
+              <div className="toolbar-ribbon-group__tools">
+                <button
+                  type="button"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                    viewerTool === "pan" ? " toolbar-ribbon-btn--active" : ""
+                  }`}
+                  onClick={() => onViewerToolChange?.("pan")}
+                  title={t("viewer.pan")}
+                  aria-label={t("viewer.pan")}
+                  aria-pressed={viewerTool === "pan"}
+                >
+                  <Hand size={15} strokeWidth={2} aria-hidden />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonPan")}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                    viewerTool === "measure-distance" ? " toolbar-ribbon-btn--active" : ""
+                  }`}
+                  onClick={() => onViewerToolChange?.("measure-distance")}
+                  title={t("viewer.measureDistance")}
+                  aria-label={t("viewer.measureDistance")}
+                  aria-pressed={viewerTool === "measure-distance"}
+                >
+                  <Ruler size={15} strokeWidth={2} aria-hidden />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonMeasure")}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-ribbon-btn toolbar-ribbon-btn--labeled${
+                    viewerTool === "measure-angle" ? " toolbar-ribbon-btn--active" : ""
+                  }`}
+                  onClick={() => onViewerToolChange?.("measure-angle")}
+                  title={t("viewer.measureAngle")}
+                  aria-label={t("viewer.measureAngle")}
+                  aria-pressed={viewerTool === "measure-angle"}
+                >
+                  <DraftingCompass size={15} strokeWidth={2} aria-hidden />
+                  <span className="toolbar-ribbon-btn__caption">{t("toolbar.ribbonAngle")}</span>
+                </button>
+              </div>
+              <span className="toolbar-ribbon-group__label">{t("toolbar.ribbonGroupTools")}</span>
             </div>
           ) : null}
 

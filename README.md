@@ -15,6 +15,7 @@ Gerber viewer + photoresist exposure CAM + GRBL sender for laser/CNC controllers
 - Open Gerber sets (drag & drop or samples); save / restore / recent projects
 - CAD ribbon: Laser / Mill process rail, **Board / Path / Run** workspace modes
 - 2D viewer (grid calibrated to real mm + machine table) and 3D orbit with sticky bed / view cube
+- 2D tools: pan, measure distance / angle (Space pans temporarily)
 - Layer visibility, top / bottom + horizontal flip, CAM overlay + G-code simulation / minimap
 - Operations: laser expose (engrave / clear / isolation, M4 dynamic power), mill drill, mill outline
 - Machine profiles: GRBL over USB or network; connect from Run ribbon; jog, home, zero, frame, stream, pause/stop
@@ -24,7 +25,6 @@ Gerber viewer + photoresist exposure CAM + GRBL sender for laser/CNC controllers
 ## What is not ready yet
 
 - Klipper / Moonraker control (hidden; planned later)
-- Viewer select / measure tools
 - Wi‑Fi control via MKS web UI (beyond GRBL TCP)
 - Two-sided alignment with fiducials
 - Signed / notarized installers (CI can produce unsigned builds)

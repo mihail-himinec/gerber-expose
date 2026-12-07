@@ -6378,6 +6378,83 @@ select:focus-visible {
   cursor: move;
 }
 
+.viewer-stage.viewer-stage--measure {
+  cursor: crosshair;
+}
+
+.viewer-stage.viewer-stage--space-pan,
+.viewer-stage.viewer-stage--space-pan.viewer-stage--measure {
+  cursor: grab;
+}
+
+.viewer-stage.viewer-stage--space-pan.dragging {
+  cursor: grabbing;
+}
+
+.viewer-measure-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+  overflow: visible;
+}
+
+.viewer-measure-overlay__line {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  fill: none;
+}
+
+.viewer-measure-overlay__line--locked {
+  stroke-dasharray: none;
+}
+
+.viewer-measure-overlay__leader {
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  fill: none;
+  opacity: 0.85;
+}
+
+.viewer-measure-overlay__arc {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.viewer-measure-overlay__arc--locked {
+  stroke-dasharray: none;
+}
+
+.viewer-measure-overlay__dot--vertex {
+  fill: var(--accent);
+  stroke: var(--accent-on, #fff);
+  stroke-width: 1.5;
+}
+
+.viewer-measure-overlay__dot {
+  fill: var(--accent);
+  stroke: var(--accent-on, #fff);
+  stroke-width: 1;
+}
+
+.viewer-measure-overlay__label-bg {
+  fill: color-mix(in srgb, var(--surface) 92%, transparent);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.viewer-measure-overlay__label {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .viewer-stage-grid {
   position: absolute;
   inset: 0;
@@ -7118,6 +7195,12 @@ select:focus-visible {
 .app-statusbar-coords {
   font-variant-numeric: tabular-nums;
   min-width: 0;
+}
+
+.app-statusbar-measure {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .app-statusbar-message {

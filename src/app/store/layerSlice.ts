@@ -24,6 +24,8 @@ export type LayerSlice = {
   gridStyle: GridStyle;
   viewerCursor: ViewerCursor;
   viewerZoom: number;
+  viewerMeasureMm: number | null;
+  viewerMeasureAngleDeg: number | null;
   viewerTool: ViewerTool;
   flipHorizontal: boolean;
 
@@ -37,7 +39,12 @@ export type LayerSlice = {
   setGridStyle: (style: GridStyle) => void;
   setViewerTool: (tool: ViewerTool) => void;
   setFlipHorizontal: (flip: boolean) => void;
-  setViewerStatus: (status: { cursor: ViewerCursor; zoom: number }) => void;
+  setViewerStatus: (status: {
+    cursor: ViewerCursor;
+    zoom: number;
+    measureMm?: number | null;
+    measureAngleDeg?: number | null;
+  }) => void;
 
   toggleLayerVisibility: (layerId: string) => void;
   showAllLayers: () => void;
@@ -62,6 +69,8 @@ export const createLayerSlice: AppSliceCreator<LayerSlice> = (set, get) => ({
   gridStyle: DEFAULT_GRID_STYLE,
   viewerCursor: null,
   viewerZoom: 100,
+  viewerMeasureMm: null,
+  viewerMeasureAngleDeg: null,
   viewerTool: "pan",
   flipHorizontal: false,
 
@@ -78,7 +87,14 @@ export const createLayerSlice: AppSliceCreator<LayerSlice> = (set, get) => ({
   setGridStyle: (gridStyle) => set({ gridStyle }),
   setViewerTool: (viewerTool) => set({ viewerTool }),
   setFlipHorizontal: (flipHorizontal) => set({ flipHorizontal }),
-  setViewerStatus: ({ cursor, zoom }) => set({ viewerCursor: cursor, viewerZoom: zoom }),
+  setViewerStatus: ({ cursor, zoom, measureMm, measureAngleDeg }) =>
+    set((state) => ({
+      viewerCursor: cursor,
+      viewerZoom: zoom,
+      viewerMeasureMm: measureMm === undefined ? state.viewerMeasureMm : measureMm,
+      viewerMeasureAngleDeg:
+        measureAngleDeg === undefined ? state.viewerMeasureAngleDeg : measureAngleDeg,
+    })),
 
   toggleLayerVisibility: (layerId) =>
     set((state) => {

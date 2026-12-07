@@ -7,6 +7,8 @@ interface AppStatusBarProps {
   unit: DisplayUnit;
   cursor: { x: number; y: number } | null;
   zoom: number;
+  measureMm?: number | null;
+  measureAngleDeg?: number | null;
   message: string;
   machineLine?: string | null;
   workspaceMode?: WorkspaceMode;
@@ -30,6 +32,8 @@ export function AppStatusBar({
   unit,
   cursor,
   zoom,
+  measureMm = null,
+  measureAngleDeg = null,
   message,
   machineLine = null,
   workspaceMode = "path",
@@ -70,6 +74,21 @@ export function AppStatusBar({
               X: {cursor ? formatCoord(cursor.x, unit) : "0.000"} {suffix} · Y:{" "}
               {cursor ? formatCoord(cursor.y, unit) : "0.000"} {suffix}
             </span>
+            {measureMm != null ? (
+              <span className="app-statusbar-measure">
+                {t("status.measure", {
+                  value: formatCoord(measureMm, unit),
+                  unit: suffix,
+                })}
+              </span>
+            ) : null}
+            {measureAngleDeg != null ? (
+              <span className="app-statusbar-measure">
+                {t("status.measureAngle", {
+                  value: measureAngleDeg.toFixed(1),
+                })}
+              </span>
+            ) : null}
           </>
         ) : machineLine ? (
           <span className="app-statusbar-machine app-statusbar-machine--lead">{machineLine}</span>
