@@ -8,6 +8,8 @@ import { plotAabbCenter, viewBoxToPlotAabb } from "./plotBounds";
 const MAX_ISLANDS_TOTAL = 8000;
 const MAX_ISLANDS_PER_LAYER = 2500;
 const MAX_POINTS_PER_RING = 480;
+/** Copper pour outlines keep more verts so isolation channels survive RDP. */
+const MAX_POINTS_COPPER_RING = 6000;
 const MIN_AREA = 1e-8;
 
 function ringArea(points: Point[]): number {
@@ -18,17 +20,6 @@ function ringArea(points: Point[]): number {
     sum += x0 * y1 - x1 * y0;
   }
   return sum * 0.5;
-}
-
-function ringCentroid(points: Point[]): Point {
-  let x = 0;
-  let y = 0;
-  for (const [px, py] of points) {
-    x += px;
-    y += py;
-  }
-  const n = Math.max(1, points.length);
-  return [x / n, y / n];
 }
 
 function pointInRing(point: Point, ring: Point[]): boolean {
@@ -46,9 +37,31 @@ function pointInRing(point: Point, ring: Point[]): boolean {
   return inside;
 }
 
-/** Nest probe — centroid is stabler than the first vertex on silk stroke rings. */
+/**
+ * True if `inner` lies inside `outer`.
+ * Do NOT use the centroid — concave pour cutouts / C-shaped clearances often
+ * have a centroid outside the ring (and sometimes outside the pour), which
+ * drops holes from nesting and ExtrudeGeometry fills them solid.
+ */
 function ringContainedIn(inner: Point[], outer: Point[]): boolean {
-  return pointInRing(ringCentroid(inner), outer);
+  if (inner.length < 3 || outer.length < 3) {
+    return false;
+  }
+  const n = inner.length;
+  const samples = Math.min(n, 16);
+  let hits = 0;
+  for (let s = 0; s < samples; s += 1) {
+    const i = Math.floor((s * n) / samples);
+    const j = (i + 1) % n;
+    const mid: Point = [
+      (inner[i][0] + inner[j][0]) * 0.5,
+      (inner[i][1] + inner[j][1]) * 0.5,
+    ];
+    if (pointInRing(mid, outer)) {
+      hits += 1;
+    }
+  }
+  return hits >= Math.ceil(samples * 0.7);
 }
 
 /**
@@ -63,24 +76,115 @@ function orientRing(points: Point[], clockwise: boolean): Point[] {
   return points.slice().reverse();
 }
 
+function closeRing(points: Point[]): Point[] {
+  if (points.length < 2) {
+    return points;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first[0] === last[0] && first[1] === last[1]) {
+    return points;
+  }
+  return [...points, first];
+}
+
+/** Perpendicular distance from P to segment AB. */
+function distToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-24) {
+    return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  }
+  let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+
+/**
+ * Ramer–Douglas–Peucker — keeps pour isolation channels that uniform
+ * stride-decimation chords across (the “copper triangles” glitch in 3D).
+ */
+function rdpSimplify(points: Point[], epsilon: number): Point[] {
+  if (points.length <= 3 || !(epsilon > 0)) {
+    return points;
+  }
+  // Drop duplicate close vertex for the algorithm, restore after.
+  const closed =
+    points.length > 1 &&
+    points[0][0] === points[points.length - 1][0] &&
+    points[0][1] === points[points.length - 1][1];
+  const ring = closed ? points.slice(0, -1) : points;
+  if (ring.length <= 3) {
+    return points;
+  }
+
+  const keep = new Uint8Array(ring.length);
+  keep[0] = 1;
+  keep[ring.length - 1] = 1;
+
+  const stack: Array<[number, number]> = [[0, ring.length - 1]];
+  while (stack.length > 0) {
+    const [start, end] = stack.pop()!;
+    let maxDist = 0;
+    let maxIdx = -1;
+    const a = ring[start];
+    const b = ring[end];
+    for (let i = start + 1; i < end; i += 1) {
+      const d = distToSegment(ring[i], a, b);
+      if (d > maxDist) {
+        maxDist = d;
+        maxIdx = i;
+      }
+    }
+    if (maxIdx >= 0 && maxDist > epsilon) {
+      keep[maxIdx] = 1;
+      if (maxIdx - start > 1) {
+        stack.push([start, maxIdx]);
+      }
+      if (end - maxIdx > 1) {
+        stack.push([maxIdx, end]);
+      }
+    }
+  }
+
+  const out: Point[] = [];
+  for (let i = 0; i < ring.length; i += 1) {
+    if (keep[i]) {
+      out.push(ring[i]);
+    }
+  }
+  return closeRing(out);
+}
+
+/**
+ * @param maxPoints 0 = keep every vertex (silk). Otherwise RDP down toward
+ * this budget with a floor epsilon so pour holes stay open.
+ */
 function decimateRing(points: Point[], maxPoints: number): Point[] {
   if (!(maxPoints > 0) || points.length <= maxPoints) {
     return points;
   }
-  const step = points.length / maxPoints;
-  const out: Point[] = [];
-  for (let i = 0; i < maxPoints; i += 1) {
-    out.push(points[Math.min(points.length - 1, Math.floor(i * step))]);
+  // Adaptive epsilon from bbox — ~0.5% of the larger span, clamped for PCB mm.
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
   }
-  // Keep the true close — dropping the last vertex often opens a chord fill.
-  if (out.length >= 2) {
-    const first = out[0];
-    const last = out[out.length - 1];
-    if (first[0] !== last[0] || first[1] !== last[1]) {
-      out[out.length - 1] = first;
-    }
+  const span = Math.max(maxX - minX, maxY - minY, 1e-6);
+  let epsilon = Math.min(0.08, Math.max(0.01, span * 0.002));
+  let simplified = rdpSimplify(points, epsilon);
+  // Still too dense (huge pour): gently raise epsilon until near budget.
+  for (let pass = 0; pass < 6 && simplified.length > maxPoints; pass += 1) {
+    epsilon *= 1.6;
+    simplified = rdpSimplify(points, epsilon);
   }
-  return out;
+  return simplified.length >= 3 ? simplified : points;
 }
 
 type ContourNode = {
@@ -386,12 +490,15 @@ export function createBoardMeshGroup(scene: BoardScene, scale: SceneScale): THRE
       if (islandCount >= MAX_ISLANDS_TOTAL || layerCount >= MAX_ISLANDS_PER_LAYER) {
         break;
       }
-      // Silk: keep every vertex — uniform decimation chords sharp corners so
-      // the 3D mesh no longer matches the 2D/CAM silk footprint.
-      const shapes = toShapes(
-        island.contours,
-        layer.type === "silkscreen" ? 0 : MAX_POINTS_PER_RING,
-      );
+      // Silk: every vertex. Copper: RDP with a high budget — uniform stride
+      // used to chord isolation channels into solid triangles across the pour.
+      const maxPts =
+        layer.type === "silkscreen"
+          ? 0
+          : layer.type === "copper"
+            ? MAX_POINTS_COPPER_RING
+            : MAX_POINTS_PER_RING;
+      const shapes = toShapes(island.contours, maxPts);
       for (const shape of shapes) {
         if (islandCount >= MAX_ISLANDS_TOTAL || layerCount >= MAX_ISLANDS_PER_LAYER) {
           break;
