@@ -42,6 +42,11 @@ export interface Messages {
     ribbonGridStep: string;
     ribbonGroupScene: string;
     ribbonExplode: string;
+    ribbonGroupTools: string;
+    ribbonSelect: string;
+    ribbonPan: string;
+    ribbonMeasure: string;
+    ribbonAngle: string;
     ribbonGroupView: string;
     ribbonGroupGrid: string;
     ribbonGroupUnits: string;
@@ -581,6 +586,8 @@ export interface Messages {
   };
   status: {
     zoom: string;
+    measure: string;
+    measureAngle: string;
     dropHint: string;
   };
   patterns: {

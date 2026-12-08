@@ -6,10 +6,18 @@ import { useViewerCamera } from "./viewer/useViewerCamera";
 import { useViewerPaint } from "./viewer/useViewerPaint";
 import { useViewerRefs } from "./viewer/useViewerRefs";
 import { BoardViewer3D } from "./viewer/BoardViewer3D";
+import { ViewerMeasureOverlay } from "./viewer/ViewerMeasureOverlay";
 import type { BoardViewerProps } from "./viewer/viewerTypes";
 import { CAM_BOARD_PAD_PX, resolveViewerProps } from "./viewer/viewerUtils";
 
 export type { ViewerActions } from "./viewer/viewerTypes";
+
+function stageToolClass(tool: string): string {
+  if (tool === "measure-distance" || tool === "measure-angle") {
+    return "viewer-stage--measure";
+  }
+  return "viewer-stage--pan";
+}
 
 function BoardViewer2D(props: BoardViewerProps) {
   const p = resolveViewerProps(props);
@@ -22,6 +30,7 @@ function BoardViewer2D(props: BoardViewerProps) {
     widthPx,
     heightPx,
     isLiveBurnActive,
+    viewerTool: p.viewerTool,
   });
 
   const { resetCamSim } = useCamPlayback(refs, p, {
@@ -51,7 +60,7 @@ function BoardViewer2D(props: BoardViewerProps) {
     <section className="viewer-shell">
       <div
         ref={refs.stageRef}
-        className="viewer-stage viewer-stage--pan"
+        className={`viewer-stage ${stageToolClass(p.viewerTool)}`}
         {...camera.pointerHandlers}
       >
         <canvas ref={refs.gridCanvasRef} className="viewer-stage-grid" aria-hidden />
@@ -75,6 +84,7 @@ function BoardViewer2D(props: BoardViewerProps) {
           />
         </div>
         <canvas ref={refs.headCanvasRef} className="viewer-stage-head" aria-hidden />
+        <ViewerMeasureOverlay measure={camera.measureOverlay} unit={p.unit} />
       </div>
     </section>
   );

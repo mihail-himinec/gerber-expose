@@ -22,7 +22,10 @@ export function machineStatusForProfile(profile: MachineProfile | undefined): Ma
   };
 }
 
-/** Measure/select tools are not implemented yet — keep the canvas on pan. */
+/** Pan + measure tools; select from older projects falls back to pan. */
 export function coerceViewerTool(tool: ViewerTool | undefined): ViewerTool {
-  return tool === "pan" ? "pan" : "pan";
+  if (tool === "pan" || tool === "measure-distance" || tool === "measure-angle") {
+    return tool;
+  }
+  return "pan";
 }

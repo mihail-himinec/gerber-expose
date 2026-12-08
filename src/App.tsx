@@ -112,6 +112,9 @@ function App() {
     viewerCursor,
     viewerZoom,
     viewerTool,
+    setViewerTool,
+    viewerMeasureMm,
+    viewerMeasureAngleDeg,
     flipHorizontal,
     setFlipHorizontal,
     handleViewerStatus,
@@ -246,6 +249,38 @@ function App() {
   const handleViewerActions = useCallback((actions: ViewerActions) => {
     viewerActionsRef.current = actions;
   }, []);
+
+  // H / M / A — pan / length / angle (2D tools; ignored while typing).
+  useEffect(() => {
+    if (!project) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === "h") {
+        setViewerTool("pan");
+      } else if (key === "m") {
+        setViewerTool("measure-distance");
+      } else if (key === "a") {
+        setViewerTool("measure-angle");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [project, setViewerTool]);
 
   const handleRibbonGenerate = useCallback(() => {
     camRibbonHandlersRef.current?.generate();
@@ -440,6 +475,8 @@ function App() {
         onOpenAppSettings={() => setAppSettingsOpen(true)}
         onOpenHelp={() => setHelpOpen(true)}
         useNativeFileMenu={isTauri()}
+        viewerTool={viewerTool}
+        onViewerToolChange={setViewerTool}
         activeOp={activeOp}
         onActiveOpChange={setActiveOp}
         processMenuDisabled={machineBusy}
@@ -749,6 +786,8 @@ function App() {
         unit={displayUnit}
         cursor={viewerCursor}
         zoom={project ? viewerZoom : 100}
+        measureMm={project ? viewerMeasureMm : null}
+        measureAngleDeg={project ? viewerMeasureAngleDeg : null}
         workspaceMode={project ? workspaceMode : "path"}
         hasProject={project !== null}
         machineLine={machineFooterLine}
