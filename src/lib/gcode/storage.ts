@@ -3,6 +3,7 @@ import { appLocalDataDir, join } from "@tauri-apps/api/path";
 import { exists, mkdir, readDir, readTextFile, remove, writeTextFile } from "@tauri-apps/plugin-fs";
 
 import type { GcodeJob } from "../cam/gcode";
+import { newId as makeId } from "../id";
 import type { OperationKind } from "../machine/profile";
 import { openDb, GCODE_FILES_STORE } from "../project/db";
 import { getAppSettings } from "../app/settings";
@@ -34,10 +35,7 @@ export interface SaveGcodeFileInput {
 }
 
 function newId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `gcode-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  return makeId("gcode");
 }
 
 function toMeta(file: StoredGcodeFile): StoredGcodeFileMeta {

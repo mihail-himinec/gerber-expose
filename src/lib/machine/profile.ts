@@ -1,3 +1,4 @@
+import { newId } from "../id";
 import type {
   MachineConnectionKind,
   MachineConnectOptions,
@@ -44,7 +45,7 @@ export function createMachineProfile(
 ): MachineProfile {
   const firmware = partial.firmware ?? "grbl";
   return {
-    id: crypto.randomUUID(),
+    id: newId("machine"),
     firmware,
     connection: partial.connection ?? (firmware === "moonraker" ? "network" : "serial"),
     tool: partial.tool ?? "laser",
