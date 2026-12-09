@@ -1,0 +1,17 @@
+.git
+.github
+.cursor
+.venv-dmg
+dist
+dist-install
+node_modules
+src-tauri/target
+clipper-wasm/target
+clipper-wasm/pkg
+**/pkg
+**/*.dmg
+**/.DS_Store
+agent-transcripts
+terminals
+*.md
+!README.md
